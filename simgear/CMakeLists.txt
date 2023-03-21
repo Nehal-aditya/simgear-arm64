@@ -204,4 +204,7 @@ if(NOT SIMGEAR_HEADLESS)
     else()
         target_include_directories(SimGearScene PRIVATE ${OPENAL_INCLUDE_DIR} )
     endif()
+
+    target_include_directories(SimGearScene PRIVATE PkgConfig::PANGOMM)
+    target_link_libraries(SimGearScene PRIVATE PkgConfig::PANGOMM)
 endif()
