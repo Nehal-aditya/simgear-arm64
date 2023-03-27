@@ -31,37 +31,16 @@
 #include <osg/Vec3>
 #include <osg/Vec4>
 
-#include <glibmm/class.h>
-#include <glibmm/object.h>
-#include <pangomm/context.h>
-#include <pangomm/layout.h>
-#include <pangomm/renderer.h>
-#include <pangomm/private/renderer_p.h>
-
 #include "CanvasElement.hxx"
+#include "PangoRendererCanvas.hxx"
+
+class PangoRendererCanvas;
 
 namespace simgear {
 	namespace canvas {
-		class PangoText;
-
-		class PangoRendererCanvas;
-		class PANGOMM_API PangoRendererCanvas_Class: public Pango::Renderer_Class {
-			public:
-				using CppObjectType = PangoRendererCanvas;
-				friend class PangoRendererCanvas;
-		};
-		class PangoRendererCanvas: public Pango::Renderer {
-			public:
-				using CppClassType = PangoRendererCanvas_Class;
-				PangoRendererCanvas(PangoText* el, Glib::RefPtr<Pango::Context> ctx);
-
-			private:
-				PangoText* _el;
-				static CppClassType pangorenderercanvas_class_;
-		};
-
 		class PangoText: public Element {
 			public:
+				friend class PangoRendererCanvas;
 				static const std::string TYPE_NAME;
 				static void staticInit();
 
@@ -81,6 +60,7 @@ namespace simgear {
 				void setBackgroundColor(const std::string& colorString);
 				void setFontDescription(const std::string& name);
 				void setAlignment(const std::string& align_string);
+				osg::Texture2D* getTexture() { return _texture; }
 
 				int heightForWidth(int w) const;
 				int maxWidth() const;
@@ -112,7 +92,7 @@ namespace simgear {
 			protected:
 				bool setColor(Pango::RenderPart part, const std::string& colorString);
 				virtual osg::StateSet* getOrCreateStateSet();
-			
+
 			private:
 				osg::ref_ptr<osg::Geometry>  _geom;
 				osg::ref_ptr<osg::DrawArrays>_prim;

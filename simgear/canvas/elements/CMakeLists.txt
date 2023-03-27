@@ -8,6 +8,7 @@ set(HEADERS
   CanvasPath.hxx
   CanvasText.hxx
   CanvasPangoText.hxx
+  PangoRendererCanvas.hxx
 )
 
 set(SOURCES
@@ -18,6 +19,7 @@ set(SOURCES
   CanvasPath.cxx
   CanvasText.cxx
   CanvasPangoText.cxx
+  PangoRendererCanvas.cxx
 )
 
 simgear_scene_component(canvas-elements canvas/elements "${SOURCES}" "${HEADERS}")

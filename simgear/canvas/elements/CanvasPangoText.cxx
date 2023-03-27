@@ -19,14 +19,13 @@
 
 #include <string>
 #include <memory>
-
-#include <glibmm/object.h>
-#include <pangomm/init.h>
-#include <pangomm/layout.h>
-#include <pangomm/context.h>
+#include <algorithm>
 
 #include <osg/Vec2>
 #include <osg/StateSet>
+
+#include <pango/pangoft2.h>
+#include <pangomm/init.h>
 
 #include <simgear/canvas/Canvas.hxx>
 #include <simgear/canvas/CanvasSystemAdapter.hxx>
@@ -34,6 +33,7 @@
 #include <simgear/props/props.hxx>
 
 #include "CanvasPangoText.hxx"
+#include "PangoRendererCanvas.hxx"
 
 namespace Pango {
 	std::map<RenderPart, std::string> EnumMapRendererPart = {
@@ -55,13 +55,6 @@ namespace Pango {
 
 namespace simgear {
 	namespace canvas {
-		PangoRendererCanvas::CppClassType PangoRendererCanvas::pangorenderercanvas_class_;
-
-		PangoRendererCanvas::PangoRendererCanvas(PangoText* el, Glib::RefPtr<Pango::Context> ctx):
-			Pango::Renderer(Glib::ConstructParams(PangoRendererCanvas::pangorenderercanvas_class_.init())) {
-			_el = el;
-		}
-
 		const std::string PangoText::TYPE_NAME = "pangotext";
 
 		PangoText::PangoText(
@@ -71,9 +64,13 @@ namespace simgear {
 			ElementWeakPtr parent
 		): Element(canvas, node, parent_style, parent), _texture(new osg::Texture2D()) {
 			staticInit();
-			_context = Glib::wrap(pango_context_new());
+			/*_context = Glib::wrap(pango_context_new());
+			PangoFontMap* fmap = PANGO_FONT_MAP(g_object_new(PANGO_TYPE_FONT_MAP, NULL));
+			_context->set_font_map(Glib::wrap(fmap));*/
+			PangoFontMap* fmap = pango_ft2_font_map_new();
+			_context = Glib::wrap(fmap)->create_context();
 			_layout = Pango::Layout::create(_context);
-			_renderer = std::make_shared<PangoRendererCanvas>(this, _context);
+			_renderer = std::make_shared<PangoRendererCanvas>(this, _layout);
 
 			_geom = new osg::Geometry;
 			_geom->setUseDisplayList(false);
@@ -81,6 +78,13 @@ namespace simgear {
 			osg::StateSet *stateSet = _geom->getOrCreateStateSet();
 			stateSet->setTextureAttributeAndModes(0, _texture.get());
 			stateSet->setDataVariance(osg::Object::STATIC);
+
+			osg::Image* image = new osg::Image;
+			// default to RGBA
+			image->allocateImage(100, 100, 1, GL_RGBA, GL_UNSIGNED_BYTE);
+			image->setInternalTextureFormat(GL_RGBA);
+			image->setDataVariance(osg::Object::DYNAMIC);
+			_texture->setImage(image);
 
 			// allocate arrays for the image
 			_vertices = new osg::Vec3Array(4);
@@ -125,7 +129,8 @@ namespace simgear {
 			Pango::init();
 			addStyle("foreground", "color", &PangoText::setForegroundColor);
 			addStyle("background", "color", &PangoText::setBackgroundColor);
-			//addStyle("stroke", "color", &PangoText::setStroke);
+			addStyle("markup", "", &PangoText::setMarkup);
+			addStyle("text", "", &PangoText::setText);
 		}
 
 		void PangoText::setText(const std::string& text) {
@@ -142,7 +147,7 @@ namespace simgear {
 				);
 				return false;
 			} else {
-				_renderer->set_color(part, color);
+				_renderer->_renderer->set_color(part, color);
 				return true;
 			}
 		}
