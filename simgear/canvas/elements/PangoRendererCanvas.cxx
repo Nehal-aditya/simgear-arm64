@@ -107,10 +107,18 @@ void PangoRendererCanvas::draw_glyph(const Glib::RefPtr<Pango::Font>& font, Pang
 	if (!elImage) {
 		SG_LOG(SG_GUI, SG_ALERT, "Got invalid rendering image from CanvasPangoText");
 	}
-	elImage->setPixelFormat(osgGlyph->getPixelFormat());
-	elImage->setInternalTextureFormat(osgGlyph->getPixelFormat());
-	elImage->copySubImage(x, y, 0, osgGlyph);
-	elImage->dirty();
+	Pango::Color color = _renderer->get_color(Pango::RenderPart::RENDER_PART_FOREGROUND);
+	float alpha = _renderer->get_alpha(Pango::RenderPart::RENDER_PART_FOREGROUND) / 65535;
+	for (int px = 0; px < osgGlyph->s(); px++) {
+		for (int py = 0; py < osgGlyph->t(); py++) {
+			osg::Vec4 osgColor = osgGlyph->getColor(x, y);
+			osgColor[0] = color.get_red() / 65535.f;
+			osgColor[1] = color.get_green() / 65535.f;
+			osgColor[2] = color.get_blue() / 65535.f;
+			osgColor[3] *= alpha;
+			elImage->setColor(osgColor, x + px, y + py);
+		}
+	}
 }
 
 void PangoRendererCanvas::draw_trapezoid(Pango::RenderPart part, double y1, double x11, double x21, double y2, double x12, double x22) {
