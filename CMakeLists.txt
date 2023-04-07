@@ -495,7 +495,7 @@ find_package(c-ares 1.17 REQUIRED)
 set(SIMGEAR_USING_CARES_DNS 1)
 
 find_package(PkgConfig)
-pkg_check_modules(PANGOMM REQUIRED IMPORTED_TARGET pangomm-1.4)
+pkg_check_modules(PANGO REQUIRED IMPORTED_TARGET pango)
 add_subdirectory(3rdparty)
 add_subdirectory(simgear)
 

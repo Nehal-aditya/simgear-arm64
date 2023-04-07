@@ -17,11 +17,10 @@
 // License along with this library; if not, write to the Free Software
 // Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301, USA
 
-#include <glibmm/object.h>
-#include <pangomm/layout.h>
-#include <pangomm/context.h>
-#include <pangomm/renderer.h>
-#include <pangomm/private/renderer_p.h>
+#include <glib-object.h>
+#include <pango/pango-layout.h>
+#include <pango/pango-context.h>
+#include <pango/pango-renderer.h>
 
 #include <osgText/Font>
 #include <osgText/Glyph>
@@ -49,6 +48,7 @@ void renderer_class_init(RendererClass* klass) {
 	object_class->finalize = renderer_finalize;
 	PangoRendererClass* renderer_class = PANGO_RENDERER_CLASS(klass);
 	_pangoClass = static_cast<GObjectClass*>(g_type_class_peek_parent(klass));
+	renderer_class->begin = &PangoRendererCanvas::c_begin;
 	renderer_class->draw_glyphs = &PangoRendererCanvas::c_draw_glyphs;
 	renderer_class->draw_trapezoid = &PangoRendererCanvas::c_draw_trapezoid;
 }
@@ -58,70 +58,117 @@ namespace Pango {
 		double x, y;
 	} Point;
 
-	Point* to_device(Pango::Matrix matrix, double x, double y) {
+	Point* to_device(const PangoMatrix* matrix, double x, double y) {
 		Point* result = new Point;
-		result->x = (x * matrix.xx + y * matrix.xy) / Pango::SCALE + matrix.x0;
-		result->y = (x * matrix.yx + y * matrix.yy) / Pango::SCALE + matrix.y0;
+		if (matrix) {
+			result->x = (x * matrix->xx + y * matrix->xy) / PANGO_SCALE + matrix->x0;
+			result->y = (x * matrix->yx + y * matrix->yy) / PANGO_SCALE + matrix->y0;
+		} else {
+			result->x = x / PANGO_SCALE;
+			result->y = y / PANGO_SCALE;
+		}
 		return result;
 	}
 }
 
 std::map<PangoRenderer*, PangoRendererCanvas*> PangoRendererCanvas::_layoutRendererMap;
 
-PangoRendererCanvas::PangoRendererCanvas(simgear::canvas::PangoText* el, Glib::RefPtr<Pango::Layout> layout):
+PangoRendererCanvas::PangoRendererCanvas(simgear::canvas::PangoText* el, PangoLayout* layout):
 	_el(el)
 {
-	_renderer = Glib::wrap(PANGO_RENDERER(static_cast<Renderer*>(g_object_new(TYPE_RENDERER, 0))));
-	_layoutRendererMap[_renderer->gobj()] = this;
+	_renderer = PANGO_RENDERER(static_cast<Renderer*>(g_object_new(TYPE_RENDERER, 0)));
+	_layoutRendererMap[_renderer] = this;
 }
 PangoRendererCanvas::~PangoRendererCanvas() {
-	_layoutRendererMap.erase(_renderer->gobj());
+	_layoutRendererMap.erase(_renderer);
 }
 
-void PangoRendererCanvas::draw_glyphs(const Glib::RefPtr<Pango::Font>& font, Pango::GlyphString glyphstring, int x, int y) {
+void PangoRendererCanvas::begin() {
+	_glyphs_drawn = 0;
+	_el->_geode->removeDrawables(0, _el->_geode->getNumDrawables());
+}
+
+void PangoRendererCanvas::draw_glyphs(PangoFont* font, PangoGlyphString* glyphs, int x, int y) {
 	SG_LOG(SG_GUI, SG_ALERT, "PangoRendererCanvas::draw_glyphs called");
 	int x_position = 0;
-	std::vector<Pango::GlyphInfo> gi_v = glyphstring.get_glyphs();
-	for (std::vector<Pango::GlyphInfo>::iterator it = gi_v.begin(); it != gi_v.end(); it++) {
+
+	for (int i = 0; i < glyphs->num_glyphs; i++) {
+		PangoGlyphInfo *gi = &glyphs->glyphs[i];
 		Pango::Point* p = Pango::to_device(
-			_renderer->get_matrix(),
-			x + x_position + it->get_geometry().get_x_offset(),
-			y + it->get_geometry().get_y_offset()
+			pango_renderer_get_matrix(_renderer),
+			x + x_position + gi->geometry.x_offset,
+			y + gi->geometry.y_offset
 		);
-		draw_glyph(font, it->get_glyph(), p->x, p->y);
-		x_position += it->get_geometry().get_width();
+
+		draw_glyph(font, gi->glyph, p->x, p->y);
+
+		x_position += gi->geometry.width;
 	}
 }
 
-void PangoRendererCanvas::draw_glyph(const Glib::RefPtr<Pango::Font>& font, Pango::Glyph glyph, int x, int y) {
-	Pango::FontDescription desc = font->describe_with_absolute_size();
-	SG_LOG(SG_GUI, SG_ALERT, "PangoRendererCanvas::draw_glyph called, with font " << desc.get_family() << ", x " << x << ", y " << y);
+void PangoRendererCanvas::draw_glyph(PangoFont* font, PangoGlyph glyph, int x, int y) {
+	glyph = glyph + 29;
+	PangoFontDescription* desc = pango_font_describe_with_absolute_size(font);
 	const SGPath fontPath = simgear::ResourceManager::instance()->findPath("Fonts/Noto/NotoSans-Regular.ttf");
 	osgText::Font* osgFont = osgText::readFontFile(fontPath.utf8Str());
+	osgFont->setTextureSizeHint(2048, 2048);
 	if (!osgFont) {
 		SG_LOG(SG_GUI, SG_ALERT, "osgText::readFontFile failed reading font file '" << fontPath.utf8Str() << "'");
 	}
-	osgText::Glyph* osgGlyph = osgFont->getGlyph({12, 12}, glyph);
+	osgText::Glyph* glyphImage = osgFont->getGlyph({24, 24}, glyph);
 	
-	osg::Image* elImage = _el->getTexture()->getImage();
-	if (!elImage) {
-		SG_LOG(SG_GUI, SG_ALERT, "Got invalid rendering image from CanvasPangoText");
-	}
-	Pango::Color color = _renderer->get_color(Pango::RenderPart::RENDER_PART_FOREGROUND);
-	float alpha = _renderer->get_alpha(Pango::RenderPart::RENDER_PART_FOREGROUND) / 65535;
-	for (int px = 0; px < osgGlyph->s(); px++) {
-		for (int py = 0; py < osgGlyph->t(); py++) {
-			osg::Vec4 osgColor = osgGlyph->getColor(x, y);
-			osgColor[0] = color.get_red() / 65535.f;
-			osgColor[1] = color.get_green() / 65535.f;
-			osgColor[2] = color.get_blue() / 65535.f;
-			osgColor[3] *= alpha;
-			elImage->setColor(osgColor, x + px, y + py);
-		}
-	}
+	PangoColor* color = pango_renderer_get_color(_renderer, PANGO_RENDER_PART_FOREGROUND);
+	float alpha = pango_renderer_get_alpha(_renderer, PANGO_RENDER_PART_FOREGROUND) / 65535;
+	
+	PangoRectangle* glyphSize = new PangoRectangle;
+	pango_font_get_glyph_extents(font, glyph, NULL, glyphSize);
+	SG_LOG(
+		SG_GUI, SG_ALERT,
+		"PangoRendererCanvas::draw_glyph called, with font " << desc->family_name << ", glyph " << glyph <<
+		", x " << x << ", y " << y << ", w " << glyphSize->width / PANGO_SCALE << ", h "<< glyphSize->height / PANGO_SCALE
+	);
+	
+	osg::Texture2D* glyphTexture = new osg::Texture2D(glyphImage);
+
+	osg::Geometry* geom = new osg::Geometry;
+	geom->setUseDisplayList(false);
+
+	osg::StateSet *stateSet = geom->getOrCreateStateSet();
+	stateSet->setTextureAttributeAndModes(0, glyphTexture);
+	stateSet->setDataVariance(osg::Object::DYNAMIC);
+
+	osg::Vec3Array* vertices = new osg::Vec3Array(4);
+	vertices->setDataVariance(osg::Object::DYNAMIC);
+	(*vertices)[0].set(x, y, 0);
+	(*vertices)[1].set(x + glyphSize->width / PANGO_SCALE, y, 0);
+	(*vertices)[2].set(x + glyphSize->width / PANGO_SCALE, y + glyphSize->height / PANGO_SCALE, 0);
+	(*vertices)[3].set(x, y + glyphSize->height / PANGO_SCALE, 0);
+	geom->setVertexArray(vertices);
+
+	osg::Vec2Array* texCoords = new osg::Vec2Array(4);
+	texCoords->setDataVariance(osg::Object::DYNAMIC);
+	(*texCoords)[0].set(0, 1);
+	(*texCoords)[1].set(1, 1);
+	(*texCoords)[2].set(1, 0);
+	(*texCoords)[3].set(0, 0);
+	geom->setTexCoordArray(0, texCoords, osg::Array::BIND_PER_VERTEX);
+
+	osg::Vec4Array* colors = new osg::Vec4Array(1);
+	colors->setDataVariance(osg::Object::DYNAMIC);
+	colors->front().set(0, 100, 250, 250);
+	geom->setColorArray(colors, osg::Array::BIND_OVERALL);
+
+	osg::DrawArrays* prim = new osg::DrawArrays(osg::PrimitiveSet::QUADS);
+	prim->set(osg::PrimitiveSet::QUADS, 0, 4);
+	prim->setDataVariance(osg::Object::DYNAMIC);
+	geom->addPrimitiveSet(prim);
+
+	_el->_geode->addDrawable(geom);
+
+	_glyphs_drawn++;
 }
 
-void PangoRendererCanvas::draw_trapezoid(Pango::RenderPart part, double y1, double x11, double x21, double y2, double x12, double x22) {
+void PangoRendererCanvas::draw_trapezoid(PangoRenderPart part, double y1, double x11, double x21, double y2, double x12, double x22) {
 	SG_LOG(SG_GUI, SG_ALERT, "PangoRendererCanvas::draw_trapezoid called");
 }
 

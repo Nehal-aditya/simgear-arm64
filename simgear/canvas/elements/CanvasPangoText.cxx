@@ -25,7 +25,6 @@
 #include <osg/StateSet>
 
 #include <pango/pangoft2.h>
-#include <pangomm/init.h>
 
 #include <simgear/canvas/Canvas.hxx>
 #include <simgear/canvas/CanvasSystemAdapter.hxx>
@@ -36,15 +35,15 @@
 #include "PangoRendererCanvas.hxx"
 
 namespace Pango {
-	std::map<RenderPart, std::string> EnumMapRendererPart = {
-		{RenderPart::RENDER_PART_FOREGROUND, "foreground"},
-		{RenderPart::RENDER_PART_BACKGROUND, "background"},
-		{RenderPart::RENDER_PART_UNDERLINE, "underline"},
-		{RenderPart::RENDER_PART_STRIKETHROUGH, "strikethrough"},
-		{RenderPart::RENDER_PART_OVERLINE, "overline"},
+	std::map<PangoRenderPart, std::string> EnumMapRendererPart = {
+		{PANGO_RENDER_PART_FOREGROUND, "foreground"},
+		{PANGO_RENDER_PART_BACKGROUND, "background"},
+		{PANGO_RENDER_PART_UNDERLINE, "underline"},
+		{PANGO_RENDER_PART_STRIKETHROUGH, "strikethrough"},
+		{PANGO_RENDER_PART_OVERLINE, "overline"},
 	};
-	std::string enumToString(RenderPart part) {
-		std::map<RenderPart, std::string>::iterator it = EnumMapRendererPart.find(part);
+	std::string enumToString(PangoRenderPart part) {
+		std::map<PangoRenderPart, std::string>::iterator it = EnumMapRendererPart.find(part);
 		if (it != EnumMapRendererPart.end()) {
 			return it->second;
 		} else {
@@ -62,22 +61,23 @@ namespace simgear {
 			const SGPropertyNode_ptr& node,
 			const Style& parent_style,
 			ElementWeakPtr parent
-		): Element(canvas, node, parent_style, parent), _texture(new osg::Texture2D()) {
+		): Element(canvas, node, parent_style, parent), _geode(new osg::Geode()) {
 			staticInit();
+			_scene_group->addChild(_geode);
 			/*_context = Glib::wrap(pango_context_new());
 			PangoFontMap* fmap = PANGO_FONT_MAP(g_object_new(PANGO_TYPE_FONT_MAP, NULL));
 			_context->set_font_map(Glib::wrap(fmap));*/
 			PangoFontMap* fmap = pango_ft2_font_map_new();
-			_context = Glib::wrap(fmap)->create_context();
-			_layout = Pango::Layout::create(_context);
+			_context = pango_font_map_create_context(fmap);
+			_layout = pango_layout_new(_context);
 			_renderer = std::make_shared<PangoRendererCanvas>(this, _layout);
 
-			_geom = new osg::Geometry;
+			/*_geom = new osg::Geometry;
 			_geom->setUseDisplayList(false);
 
 			osg::StateSet *stateSet = _geom->getOrCreateStateSet();
 			stateSet->setTextureAttributeAndModes(0, _texture.get());
-			stateSet->setDataVariance(osg::Object::STATIC);
+			stateSet->setDataVariance(osg::Object::DYNAMIC);
 
 			osg::Image* image = new osg::Image;
 			// default to RGBA
@@ -89,34 +89,28 @@ namespace simgear {
 			// allocate arrays for the image
 			_vertices = new osg::Vec3Array(4);
 			_vertices->setDataVariance(osg::Object::DYNAMIC);
-			(*_vertices)[0].set(0, 0, 0);
-			(*_vertices)[1].set(100, 0, 0);
-			(*_vertices)[2].set(100, 100, 0);
-			(*_vertices)[3].set(0, 100, 0);
 			_geom->setVertexArray(_vertices);
 
 			_texCoords = new osg::Vec2Array(4);
 			_texCoords->setDataVariance(osg::Object::DYNAMIC);
-			(*_texCoords)[0].set(0, 0);
-			(*_texCoords)[1].set(1, 0);
-			(*_texCoords)[2].set(1, 1);
-			(*_texCoords)[3].set(0, 1);
 			_geom->setTexCoordArray(0, _texCoords, osg::Array::BIND_PER_VERTEX);
 
 			_colors = new osg::Vec4Array(1);
 			_colors->setDataVariance(osg::Object::DYNAMIC);
 			_colors->front().set(0, 100, 250, 250);
-			_geom->setColorArray(_colors, osg::Array::BIND_OVERALL);
+			_geom->setColorArray(_colors, osg::Array::BIND_PER_PRIMITIVE_SET);
 
 			_prim = new osg::DrawArrays(osg::PrimitiveSet::QUADS);
 			_prim->set(osg::PrimitiveSet::QUADS, 0, 4);
 			_prim->setDataVariance(osg::Object::DYNAMIC);
 			_geom->addPrimitiveSet(_prim);
-			setDrawable(_geom);
+			setDrawable(_geom);*/
 
 			setupStyle();
 		}
-		PangoText::~PangoText() {}
+
+		PangoText::~PangoText() {
+		}
 
 		void PangoText::updateImpl(double dt) {
 			Element::updateImpl(dt);
@@ -126,7 +120,6 @@ namespace simgear {
 			if (isInit<PangoText>()) {
 				return;
 			}
-			Pango::init();
 			addStyle("foreground", "color", &PangoText::setForegroundColor);
 			addStyle("background", "color", &PangoText::setBackgroundColor);
 			addStyle("markup", "", &PangoText::setMarkup);
@@ -134,34 +127,34 @@ namespace simgear {
 		}
 
 		void PangoText::setText(const std::string& text) {
-			_layout->set_text(text);
+			pango_layout_set_text(_layout, text.c_str(), text.size());
 			_renderer->draw_layout(_layout);
 		}
 
-		bool PangoText::setColor(Pango::RenderPart part, const std::string& colorString) {
-			Pango::Color color;
-			if (!color.parse(colorString)) {
+		bool PangoText::setColor(PangoRenderPart part, const std::string& colorString) {
+			PangoColor* color = new PangoColor;
+			if (!pango_color_parse(color, colorString.c_str())) {
 				SG_LOG(
 					SG_GUI, SG_WARN,
 					"CanvasPangoText::setColor(" << Pango::enumToString(part) << "): failed parsing color specification '" << colorString << "'"
 				);
 				return false;
 			} else {
-				_renderer->_renderer->set_color(part, color);
+				pango_renderer_set_color(_renderer->_renderer, part, color);
 				return true;
 			}
 		}
 
 		void PangoText::setForegroundColor(const std::string& colorString) {
-			setColor(Pango::RenderPart::RENDER_PART_FOREGROUND, colorString);
+			setColor(PANGO_RENDER_PART_FOREGROUND, colorString);
 		}
 
 		void PangoText::setBackgroundColor(const std::string& colorString) {
-			setColor(Pango::RenderPart::RENDER_PART_BACKGROUND, colorString);
+			setColor(PANGO_RENDER_PART_BACKGROUND, colorString);
 		}
 
 		void PangoText::setMarkup(const std::string& markup) {
-			_layout->set_markup(markup);
+			pango_layout_set_markup(_layout, markup.c_str(), markup.size());
 			_renderer->draw_layout(_layout);
 		}
 

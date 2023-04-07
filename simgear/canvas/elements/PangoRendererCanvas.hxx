@@ -20,12 +20,10 @@
 #ifndef PANGO_RENDERER_CANVAS_HXX
 #define PANGO_RENDERER_CANVAS_HXX
 
-#include <glibmm/class.h>
-#include <glibmm/object.h>
-#include <pangomm/context.h>
-#include <pangomm/layout.h>
-#include <pangomm/renderer.h>
-#include <pangomm/private/renderer_p.h>
+#include <glib-object.h>
+#include <pango/pango-context.h>
+#include <pango/pango-layout.h>
+#include <pango/pango-renderer.h>
 
 #include "CanvasPangoText.hxx"
 
@@ -36,6 +34,21 @@ struct Renderer {
 struct RendererClass {
 	PangoRendererClass class_instance;
 };
+typedef struct _PangoFontDescription {
+	char *family_name;
+
+	PangoStyle style;
+	PangoVariant variant;
+	PangoWeight weight;
+	PangoStretch stretch;
+	PangoGravity gravity;
+
+	guint16 mask;
+	guint static_family : 1;
+	guint size_is_absolute : 1;
+
+	int size;
+} PangoFontDescription;
 
 namespace simgear {
 	namespace canvas {
@@ -46,7 +59,7 @@ namespace simgear {
 class PangoRendererCanvas {
 	public:
 		friend class simgear::canvas::PangoText;
-		PangoRendererCanvas(simgear::canvas::PangoText* el, Glib::RefPtr<Pango::Layout> layout);
+		PangoRendererCanvas(simgear::canvas::PangoText* el, PangoLayout* layout);
 		~PangoRendererCanvas();
 
 		static void c_draw_glyphs(PangoRenderer* renderer, PangoFont* font, PangoGlyphString* glyphstring, int x, int y) {
@@ -54,23 +67,31 @@ class PangoRendererCanvas {
 			if (!rendererCanvas) {
 				return;
 			}
-			rendererCanvas->draw_glyphs(Glib::wrap(font), Glib::wrap(glyphstring), x, y);
+			rendererCanvas->draw_glyphs(font, glyphstring, x, y);
 		};
+		static void c_begin(PangoRenderer* renderer) {
+			PangoRendererCanvas* rendererCanvas = getRenderer(renderer);
+			if (!rendererCanvas) {
+				return;
+			}
+			rendererCanvas->begin();
+		}
 		static void c_draw_trapezoid(PangoRenderer* renderer, PangoRenderPart part, double y1, double x11, double x21, double y2, double x12, double x22) {
 			PangoRendererCanvas* rendererCanvas = getRenderer(renderer);
 			if (!rendererCanvas) {
 				return;
 			}
-			rendererCanvas->draw_trapezoid((Pango::RenderPart)part, y1, x11, x21, y2, x12, x22);
+			rendererCanvas->draw_trapezoid(part, y1, x11, x21, y2, x12, x22);
 		}
 
+		void begin();
 		//void draw_shaped_glyphs(Pango::GlyphString& glyphstring, Pango::AttrShape& attr, int x, int y);
-		void draw_layout(Glib::RefPtr<Pango::Layout> layout) {
-			_renderer->draw_layout(layout, 0, 0);
+		void draw_layout(PangoLayout* layout) {
+			pango_renderer_draw_layout(_renderer, layout, 0, 0);
 		}
-		void draw_glyphs(const Glib::RefPtr<Pango::Font>& font, Pango::GlyphString glyphstring, int x, int y);
-		void draw_glyph(const Glib::RefPtr<Pango::Font>& font, Pango::Glyph glyph, int x, int y);
-		void draw_trapezoid(Pango::RenderPart part, double y1, double x11, double x21, double y2, double x12, double x22);
+		void draw_glyphs(PangoFont* font, PangoGlyphString* glyphstring, int x, int y);
+		void draw_glyph(PangoFont* font, PangoGlyph glyph, int x, int y);
+		void draw_trapezoid(PangoRenderPart part, double y1, double x11, double x21, double y2, double x12, double x22);
 		static PangoRendererCanvas* getRenderer(PangoRenderer* renderer) {
 			if (_layoutRendererMap.count(renderer)) {
 				return _layoutRendererMap[renderer];
@@ -79,9 +100,10 @@ class PangoRendererCanvas {
 			}
 		}
 	private:
+		size_t _glyphs_drawn;
 		static std::map<PangoRenderer*, PangoRendererCanvas*> _layoutRendererMap;
 		simgear::canvas::PangoText* _el;
-		Glib::RefPtr<Pango::Renderer> _renderer;
+		PangoRenderer* _renderer;
 };
 		
 #endif

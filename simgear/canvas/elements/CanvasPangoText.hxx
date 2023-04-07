@@ -60,7 +60,6 @@ namespace simgear {
 				void setBackgroundColor(const std::string& colorString);
 				void setFontDescription(const std::string& name);
 				void setAlignment(const std::string& align_string);
-				osg::Texture2D* getTexture() { return _texture; }
 
 				int heightForWidth(int w) const;
 				int maxWidth() const;
@@ -89,20 +88,15 @@ namespace simgear {
 				*/
 				osg::Vec2 getCursorPos(size_t line, size_t character) const;
 
+				osg::ref_ptr<osg::Geode>  _geode;
 			protected:
-				bool setColor(Pango::RenderPart part, const std::string& colorString);
+				bool setColor(PangoRenderPart part, const std::string& colorString);
 				virtual osg::StateSet* getOrCreateStateSet();
 
 			private:
-				osg::ref_ptr<osg::Geometry>  _geom;
-				osg::ref_ptr<osg::DrawArrays>_prim;
-				osg::ref_ptr<osg::Vec3Array> _vertices;
-				osg::ref_ptr<osg::Vec2Array> _texCoords;
-				osg::ref_ptr<osg::Vec4Array> _colors;
-				osg::ref_ptr<osg::Texture2D> _texture;
 				std::shared_ptr<PangoRendererCanvas> _renderer;
-				Glib::RefPtr<Pango::Context> _context;
-				Glib::RefPtr<Pango::Layout> _layout;
+				PangoContext* _context;
+				PangoLayout* _layout;
 		};
 	} // namespace canvas
 } // namespace simgear
