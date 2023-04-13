@@ -92,16 +92,10 @@ class PangoRendererCanvas {
 		void draw_glyphs(PangoFont* font, PangoGlyphString* glyphstring, int x, int y);
 		void draw_glyph(PangoFont* font, PangoGlyph glyph, int x, int y);
 		void draw_trapezoid(PangoRenderPart part, double y1, double x11, double x21, double y2, double x12, double x22);
-		static PangoRendererCanvas* getRenderer(PangoRenderer* renderer) {
-			if (_layoutRendererMap.count(renderer)) {
-				return _layoutRendererMap[renderer];
-			} else {
-				return nullptr;
-			}
-		}
+		static PangoRendererCanvas* getRenderer(PangoRenderer* renderer);
 	private:
 		size_t _glyphs_drawn;
-		static std::map<PangoRenderer*, PangoRendererCanvas*> _layoutRendererMap;
+		static std::map<PangoRenderer*, PangoRendererCanvas*> _rendererMap;
 		simgear::canvas::PangoText* _el;
 		PangoRenderer* _renderer;
 };

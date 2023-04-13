@@ -8,6 +8,7 @@ set(HEADERS
   CanvasPath.hxx
   CanvasText.hxx
   CanvasPangoText.hxx
+  PangoFontMapOSG.hxx
   PangoRendererCanvas.hxx
 )
 
@@ -19,6 +20,7 @@ set(SOURCES
   CanvasPath.cxx
   CanvasText.cxx
   CanvasPangoText.cxx
+  PangoFontMapOSG.cxx
   PangoRendererCanvas.cxx
 )
 

@@ -24,8 +24,6 @@
 #include <osg/Vec2>
 #include <osg/StateSet>
 
-#include <pango/pangoft2.h>
-
 #include <simgear/canvas/Canvas.hxx>
 #include <simgear/canvas/CanvasSystemAdapter.hxx>
 #include <simgear/scene/util/parse_color.hxx>
@@ -33,6 +31,7 @@
 
 #include "CanvasPangoText.hxx"
 #include "PangoRendererCanvas.hxx"
+#include "PangoFontMapOSG.hxx"
 
 namespace Pango {
 	std::map<PangoRenderPart, std::string> EnumMapRendererPart = {
@@ -64,11 +63,11 @@ namespace simgear {
 		): Element(canvas, node, parent_style, parent), _geode(new osg::Geode()) {
 			staticInit();
 			_scene_group->addChild(_geode);
-			/*_context = Glib::wrap(pango_context_new());
-			PangoFontMap* fmap = PANGO_FONT_MAP(g_object_new(PANGO_TYPE_FONT_MAP, NULL));
-			_context->set_font_map(Glib::wrap(fmap));*/
-			PangoFontMap* fmap = pango_ft2_font_map_new();
-			_context = pango_font_map_create_context(fmap);
+
+			_context = pango_context_new();
+			PangoFontMapOSG fmap = PangoFontMapOSG();
+			pango_context_set_font_map(_context, (PangoFontMap*)fmap._fontmap);
+
 			_layout = pango_layout_new(_context);
 			_renderer = std::make_shared<PangoRendererCanvas>(this, _layout);
 
@@ -110,6 +109,7 @@ namespace simgear {
 		}
 
 		PangoText::~PangoText() {
+			_scene_group->removeChild(_geode);
 		}
 
 		void PangoText::updateImpl(double dt) {

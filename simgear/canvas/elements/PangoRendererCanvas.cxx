@@ -71,16 +71,24 @@ namespace Pango {
 	}
 }
 
-std::map<PangoRenderer*, PangoRendererCanvas*> PangoRendererCanvas::_layoutRendererMap;
+std::map<PangoRenderer*, PangoRendererCanvas*> PangoRendererCanvas::_rendererMap;
+
+PangoRendererCanvas* PangoRendererCanvas::getRenderer(PangoRenderer* renderer) {
+	if (_rendererMap.count(renderer)) {
+		return _rendererMap[renderer];
+	} else {
+		return nullptr;
+	}
+}
 
 PangoRendererCanvas::PangoRendererCanvas(simgear::canvas::PangoText* el, PangoLayout* layout):
 	_el(el)
 {
 	_renderer = PANGO_RENDERER(static_cast<Renderer*>(g_object_new(TYPE_RENDERER, 0)));
-	_layoutRendererMap[_renderer] = this;
+	_rendererMap[_renderer] = this;
 }
 PangoRendererCanvas::~PangoRendererCanvas() {
-	_layoutRendererMap.erase(_renderer);
+	_rendererMap.erase(_renderer);
 }
 
 void PangoRendererCanvas::begin() {
