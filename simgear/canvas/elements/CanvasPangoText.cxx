@@ -131,6 +131,7 @@ namespace simgear {
 			addStyle("background", "color", &PangoText::setBackgroundColor);
 			addStyle("markup", "", &PangoText::setMarkup);
 			addStyle("text", "", &PangoText::setText);
+			addStyle("font", "", &PangoText::setFontDescription);
 		}
 
 		void PangoText::setText(const std::string& text) {
@@ -171,7 +172,9 @@ namespace simgear {
 		}
 
 		void PangoText::setFontDescription(const std::string& descString) {
-			
+			PangoFontDescription* desc = pango_font_description_from_string(descString.c_str());
+			pango_context_set_font_description(_context, desc);
+			_renderer->draw_layout(_layout);
 		}
 		void PangoText::setAlignment(const std::string& align_string) {}
 

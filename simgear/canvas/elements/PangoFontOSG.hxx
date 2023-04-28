@@ -107,6 +107,10 @@ class PangoFontOSG {
 		PangoFontDescription* describe_absolute();
 		hb_font_t* create_hb_font();
 
+		osgText::FontResolution getResolution() {
+			return _res;
+		}
+
 		PangoFont* gobj() {
 			return _pangoFont;
 		}
@@ -117,6 +121,9 @@ class PangoFontOSG {
 		std::string _path;
 		std::string _absPath;
 		static std::map<PangoFont*, PangoFontOSG*> _fontMap;
+		int _size;
+		osgText::FontResolution _res;
+		PangoCoverage* _coverage;
 };
 
 #endif // PANGO_FONT_MAP_OSG_HXX

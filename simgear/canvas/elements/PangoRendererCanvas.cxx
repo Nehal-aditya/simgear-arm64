@@ -126,7 +126,7 @@ void PangoRendererCanvas::draw_glyph(PangoFont* pangoFont, PangoGlyph glyph, int
 	PangoFontOSG* font = PangoFontOSG::getFont(pangoFont);
 	osgText::Font* osgFont = font->_osgFont;
 	osgFont->setTextureSizeHint(2048, 2048);
-	osgText::Glyph* glyphImage = osgFont->getGlyph({24, 24}, glyph + 29);
+	osgText::Glyph* glyphImage = osgFont->getGlyph(font->getResolution(), glyph + 29);
 	
 	PangoColor* color = pango_renderer_get_color(_renderer, PANGO_RENDER_PART_FOREGROUND);
 	float alpha = pango_renderer_get_alpha(_renderer, PANGO_RENDER_PART_FOREGROUND);

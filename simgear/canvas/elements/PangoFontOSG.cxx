@@ -85,14 +85,14 @@ PangoFontOSG* PangoFontOSG::getFont(PangoFont* font) {
 	}
 }
 
-int num_glyph_alternates(osgText::Font* font, int code) {
+int num_glyph_alternates(osgText::Font* font, int code, osgText::FontResolution res) {
 	int c = 0;
 	if (code == '-') {
-		if (font->getGlyph({12, 12}, 0x2010)) {
+		if (font->getGlyph(res, 0x2010)) {
 			c++;
 		}
 	} else if (code == 0x2010) {
-		if (font ->getGlyph({12, 12}, '-')) {
+		if (font ->getGlyph(res, '-')) {
 			c++;
 		}
 	}
@@ -103,9 +103,14 @@ PangoFontOSG::PangoFontOSG(PangoFontMapOSG* fontmap, const PangoFontDescription 
 	FontOSG* font = FONT_OSG(g_object_new(TYPE_FONT_OSG, NULL));
 	font->fontmap = fontmap->_fontmap;
 	font->desc = pango_font_description_copy(desc);
+	_size = pango_font_description_get_size(desc) / PANGO_SCALE;
+	_res = osgText::FontResolution(_size, _size);
+	
+	SG_LOG(SG_GENERAL, SG_ALERT, "PangoFontOSG: family=" << pango_font_description_get_family(desc) << " size=" << _size);
+
 	_pangoFont = PANGO_FONT(font);
 	_path = fontmap->path_for_description(desc);
-	SGPath absPath = simgear::ResourceManager::instance()->findPath(_path);
+	SGPath absPath = simgear::ResourceManager::instance()->findPath("Fonts/" + _path);
 	if (absPath.isNull()) {
 		SG_LOG(SG_GUI, SG_ALERT, "PangoFontOSG: failed to find font file 'Fonts/" << _path << "' !");
 		_absPath = "/media/frederic/TOSHIBA_EXT/.fg/fgdata-git/Fonts/LiberationFonts/LiberationSans-Regular.ttf";
@@ -125,8 +130,8 @@ PangoFontOSG::PangoFontOSG(PangoFontMapOSG* fontmap, const PangoFontDescription 
 	hb_blob_destroy(blob);
 	_hbFont = hb_font_create(face);
 	hb_face_destroy(face);
-	hb_font_set_scale(_hbFont, 12 * PANGO_SCALE, 12 * PANGO_SCALE);
-	hb_font_set_ptem(_hbFont, 12);
+	hb_font_set_scale(_hbFont, _size * PANGO_SCALE, _size * PANGO_SCALE);
+	hb_font_set_ptem(_hbFont, _size);
 }
 
 PangoFontOSG::~PangoFontOSG() {
@@ -149,11 +154,11 @@ PangoCoverage* PangoFontOSG::get_coverage(PangoLanguage* language) {
 		return coverage;
 	}
 	for (int i = 0; i < 256 ; i++) {
-		osgText::Glyph* glyph = _osgFont->getGlyph({12, 12}, i);
+		osgText::Glyph* glyph = _osgFont->getGlyph(_res, i + 29);
 		if (glyph) {
 			pango_coverage_set(coverage, i, PANGO_COVERAGE_EXACT);
 		} else {
-			int glyphAlternates = num_glyph_alternates(_osgFont, i);
+			int glyphAlternates = num_glyph_alternates(_osgFont, i, _res);
 			if (glyphAlternates > 0) {
 				pango_coverage_set(coverage, i, PANGO_COVERAGE_APPROXIMATE);
 			} else {
