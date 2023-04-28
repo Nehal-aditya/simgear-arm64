@@ -24,6 +24,8 @@
 #include <osg/Vec2>
 #include <osg/StateSet>
 
+#include <pango/pangoft2.h>
+
 #include <simgear/canvas/Canvas.hxx>
 #include <simgear/canvas/CanvasSystemAdapter.hxx>
 #include <simgear/scene/util/parse_color.hxx>
@@ -65,11 +67,14 @@ namespace simgear {
 			_scene_group->addChild(_geode);
 
 			_context = pango_context_new();
-			PangoFontMapOSG fmap = PangoFontMapOSG();
-			pango_context_set_font_map(_context, (PangoFontMap*)fmap._fontmap);
+			PangoFontMapOSG* fmap = PangoFontMapOSG::instance();
+			pango_context_set_font_map(_context, (PangoFontMap*)fmap->_fontmap);
+			//PangoFontMap* fmap = pango_ft2_font_map_new();
+			//pango_context_set_font_map(_context, fmap);
 
 			_layout = pango_layout_new(_context);
 			_renderer = std::make_shared<PangoRendererCanvas>(this, _layout);
+			setForegroundColor("#000000");
 
 			/*_geom = new osg::Geometry;
 			_geom->setUseDisplayList(false);
@@ -110,6 +115,8 @@ namespace simgear {
 
 		PangoText::~PangoText() {
 			_scene_group->removeChild(_geode);
+			g_object_unref(_layout);
+			g_object_unref(_context);
 		}
 
 		void PangoText::updateImpl(double dt) {
@@ -127,20 +134,25 @@ namespace simgear {
 		}
 
 		void PangoText::setText(const std::string& text) {
+			pango_layout_set_attributes(_layout, nullptr);
 			pango_layout_set_text(_layout, text.c_str(), text.size());
 			_renderer->draw_layout(_layout);
 		}
 
 		bool PangoText::setColor(PangoRenderPart part, const std::string& colorString) {
 			PangoColor* color = new PangoColor;
-			if (!pango_color_parse(color, colorString.c_str())) {
+			short unsigned int alpha = 0;
+			if (!pango_color_parse_with_alpha(color, &alpha, colorString.c_str())) {
 				SG_LOG(
 					SG_GUI, SG_WARN,
 					"CanvasPangoText::setColor(" << Pango::enumToString(part) << "): failed parsing color specification '" << colorString << "'"
 				);
 				return false;
 			} else {
+				pango_renderer_activate(_renderer->_renderer);
 				pango_renderer_set_color(_renderer->_renderer, part, color);
+				pango_renderer_set_alpha(_renderer->_renderer, part, alpha);
+				pango_renderer_deactivate(_renderer->_renderer);
 				return true;
 			}
 		}

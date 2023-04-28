@@ -29,6 +29,7 @@
 #include <simgear/misc/ResourceManager.hxx>
 
 #include "PangoRendererCanvas.hxx"
+#include "PangoFontOSG.hxx"
 
 G_DEFINE_TYPE(Renderer, renderer, PANGO_TYPE_RENDERER);
 #define TYPE_RENDERER (renderer_get_type())
@@ -89,6 +90,7 @@ PangoRendererCanvas::PangoRendererCanvas(simgear::canvas::PangoText* el, PangoLa
 }
 PangoRendererCanvas::~PangoRendererCanvas() {
 	_rendererMap.erase(_renderer);
+	g_object_unref(_renderer);
 }
 
 void PangoRendererCanvas::begin() {
@@ -98,10 +100,15 @@ void PangoRendererCanvas::begin() {
 
 void PangoRendererCanvas::draw_glyphs(PangoFont* font, PangoGlyphString* glyphs, int x, int y) {
 	SG_LOG(SG_GUI, SG_ALERT, "PangoRendererCanvas::draw_glyphs called");
+	if (!font) {
+		SG_LOG(SG_GUI, SG_ALERT, "PangoRendererCanvas::draw_glyph got null font !");
+		return;
+	}
 	int x_position = 0;
 
 	for (int i = 0; i < glyphs->num_glyphs; i++) {
 		PangoGlyphInfo *gi = &glyphs->glyphs[i];
+		SG_LOG(SG_GENERAL, SG_ALERT, "glyph x_offset: " << gi->geometry.x_offset << " glyph width: " << gi->geometry.width);
 		Pango::Point* p = Pango::to_device(
 			pango_renderer_get_matrix(_renderer),
 			x + x_position + gi->geometry.x_offset,
@@ -114,26 +121,27 @@ void PangoRendererCanvas::draw_glyphs(PangoFont* font, PangoGlyphString* glyphs,
 	}
 }
 
-void PangoRendererCanvas::draw_glyph(PangoFont* font, PangoGlyph glyph, int x, int y) {
-	glyph = glyph + 29;
-	PangoFontDescription* desc = pango_font_describe_with_absolute_size(font);
-	const SGPath fontPath = simgear::ResourceManager::instance()->findPath("Fonts/Noto/NotoSans-Regular.ttf");
-	osgText::Font* osgFont = osgText::readFontFile(fontPath.utf8Str());
+void PangoRendererCanvas::draw_glyph(PangoFont* pangoFont, PangoGlyph glyph, int x, int y) {
+	PangoFontDescription* desc = pango_font_describe_with_absolute_size(pangoFont);
+	PangoFontOSG* font = PangoFontOSG::getFont(pangoFont);
+	osgText::Font* osgFont = font->_osgFont;
 	osgFont->setTextureSizeHint(2048, 2048);
-	if (!osgFont) {
-		SG_LOG(SG_GUI, SG_ALERT, "osgText::readFontFile failed reading font file '" << fontPath.utf8Str() << "'");
-	}
-	osgText::Glyph* glyphImage = osgFont->getGlyph({24, 24}, glyph);
+	osgText::Glyph* glyphImage = osgFont->getGlyph({24, 24}, glyph + 29);
 	
 	PangoColor* color = pango_renderer_get_color(_renderer, PANGO_RENDER_PART_FOREGROUND);
-	float alpha = pango_renderer_get_alpha(_renderer, PANGO_RENDER_PART_FOREGROUND) / 65535;
+	float alpha = pango_renderer_get_alpha(_renderer, PANGO_RENDER_PART_FOREGROUND);
 	
-	PangoRectangle* glyphSize = new PangoRectangle;
-	pango_font_get_glyph_extents(font, glyph, NULL, glyphSize);
+	PangoRectangle* glyph_extents = new PangoRectangle;
+	font->get_glyph_extents(glyph, glyph_extents, nullptr);
+	float width = glyph_extents->width / PANGO_SCALE;
+	float height = glyph_extents->height / PANGO_SCALE;
+	float x_offset = glyph_extents->x / PANGO_SCALE;
+	float y_offset = glyph_extents->y / PANGO_SCALE;
 	SG_LOG(
 		SG_GUI, SG_ALERT,
 		"PangoRendererCanvas::draw_glyph called, with font " << desc->family_name << ", glyph " << glyph <<
-		", x " << x << ", y " << y << ", w " << glyphSize->width / PANGO_SCALE << ", h "<< glyphSize->height / PANGO_SCALE
+		", x " << x << ", y " << y << ", w " << width << ", h "<< height <<
+		", x_offset " << x_offset << ", y_offset " << y_offset
 	);
 	
 	osg::Texture2D* glyphTexture = new osg::Texture2D(glyphImage);
@@ -147,10 +155,10 @@ void PangoRendererCanvas::draw_glyph(PangoFont* font, PangoGlyph glyph, int x, i
 
 	osg::Vec3Array* vertices = new osg::Vec3Array(4);
 	vertices->setDataVariance(osg::Object::DYNAMIC);
-	(*vertices)[0].set(x, y, 0);
-	(*vertices)[1].set(x + glyphSize->width / PANGO_SCALE, y, 0);
-	(*vertices)[2].set(x + glyphSize->width / PANGO_SCALE, y + glyphSize->height / PANGO_SCALE, 0);
-	(*vertices)[3].set(x, y + glyphSize->height / PANGO_SCALE, 0);
+	(*vertices)[0].set(x + x_offset, y + y_offset, 0);
+	(*vertices)[1].set(x + x_offset + width, y + y_offset, 0);
+	(*vertices)[2].set(x + x_offset + width, y + y_offset + height, 0);
+	(*vertices)[3].set(x + x_offset, y + y_offset + height, 0);
 	geom->setVertexArray(vertices);
 
 	osg::Vec2Array* texCoords = new osg::Vec2Array(4);
@@ -163,7 +171,8 @@ void PangoRendererCanvas::draw_glyph(PangoFont* font, PangoGlyph glyph, int x, i
 
 	osg::Vec4Array* colors = new osg::Vec4Array(1);
 	colors->setDataVariance(osg::Object::DYNAMIC);
-	colors->front().set(0, 100, 250, 250);
+	//colors->front().set(color->red / 65535, color->green / 65535, color->blue / 65535, alpha / 65535);
+	colors->front().set(255, 255, 255, 255);
 	geom->setColorArray(colors, osg::Array::BIND_OVERALL);
 
 	osg::DrawArrays* prim = new osg::DrawArrays(osg::PrimitiveSet::QUADS);
