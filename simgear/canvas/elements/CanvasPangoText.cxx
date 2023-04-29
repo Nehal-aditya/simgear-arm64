@@ -75,6 +75,7 @@ namespace simgear {
 			_layout = pango_layout_new(_context);
 			_renderer = std::make_shared<PangoRendererCanvas>(this, _layout);
 			setForegroundColor("#000000");
+			setFontDescription("LiberationSans 14px");
 
 			/*_geom = new osg::Geometry;
 			_geom->setUseDisplayList(false);

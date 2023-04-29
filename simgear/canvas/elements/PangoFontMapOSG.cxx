@@ -143,7 +143,20 @@ std::string PangoFontMapOSG::path_for_description(const PangoFontDescription* de
 		return "";
 	}
 	return fontPath.utf8Str();*/
-	return "LiberationFonts/LiberationSans-Regular.ttf";
+	std::string family = pango_font_description_get_family(desc);
+	PangoStyle style = pango_font_description_get_style(desc);
+	PangoWeight weight = pango_font_description_get_weight(desc);
+	std::string path = "LiberationFonts/" + family + "-";
+	if (weight == PANGO_WEIGHT_BOLD) {
+		path += "Bold";
+	}
+	if (style == PANGO_STYLE_ITALIC or style == PANGO_STYLE_OBLIQUE) {
+		path += "Italic";
+	} else if (weight == PANGO_WEIGHT_NORMAL and style == PANGO_STYLE_NORMAL) {
+		path += "Regular";
+	}
+	path += ".ttf";
+	return path;
 }
 
 void PangoFontMapOSG::list_families(PangoFontFamily*** families, int* n_families) {
