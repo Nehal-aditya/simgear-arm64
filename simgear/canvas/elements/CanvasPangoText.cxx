@@ -62,9 +62,10 @@ namespace simgear {
 			const SGPropertyNode_ptr& node,
 			const Style& parent_style,
 			ElementWeakPtr parent
-		): Element(canvas, node, parent_style, parent), _geode(new osg::Geode()) {
+		): Element(canvas, node, parent_style, parent), _glyphs(new osg::Geode()), _bg(new osg::Geode()) {
 			staticInit();
-			_scene_group->addChild(_geode);
+			_scene_group->addChild(_bg);
+			_scene_group->addChild(_glyphs);
 
 			_context = pango_context_new();
 			PangoFontMapOSG* fmap = PangoFontMapOSG::instance();
@@ -74,8 +75,9 @@ namespace simgear {
 
 			_layout = pango_layout_new(_context);
 			_renderer = std::make_shared<PangoRendererCanvas>(this, _layout);
-			setForegroundColor("#000000");
-			setFontDescription("LiberationSans 14px");
+			setForegroundColor("#000f");
+			setBackgroundColor("#0000");
+			setFontDescription("LiberationSans Normal Normal 14px");
 
 			/*_geom = new osg::Geometry;
 			_geom->setUseDisplayList(false);
@@ -115,7 +117,8 @@ namespace simgear {
 		}
 
 		PangoText::~PangoText() {
-			_scene_group->removeChild(_geode);
+			_scene_group->removeChild(_bg);
+			_scene_group->removeChild(_glyphs);
 			g_object_unref(_layout);
 			g_object_unref(_context);
 		}
@@ -144,17 +147,15 @@ namespace simgear {
 		bool PangoText::setColor(PangoRenderPart part, const std::string& colorString) {
 			PangoColor* color = new PangoColor;
 			short unsigned int alpha = 0;
+			SG_LOG(SG_GUI, SG_ALERT, "PangoText::setColor part=" << Pango::enumToString(part) << " colorString=" << colorString);
 			if (!pango_color_parse_with_alpha(color, &alpha, colorString.c_str())) {
 				SG_LOG(
 					SG_GUI, SG_WARN,
-					"CanvasPangoText::setColor(" << Pango::enumToString(part) << "): failed parsing color specification '" << colorString << "'"
+					"Canvas::PangoText::setColor(" << Pango::enumToString(part) << "): failed parsing color specification '" << colorString << "'"
 				);
 				return false;
 			} else {
-				pango_renderer_activate(_renderer->_renderer);
-				pango_renderer_set_color(_renderer->_renderer, part, color);
-				pango_renderer_set_alpha(_renderer->_renderer, part, alpha);
-				pango_renderer_deactivate(_renderer->_renderer);
+				_renderer->set_color(part, color, alpha);
 				return true;
 			}
 		}
@@ -174,6 +175,13 @@ namespace simgear {
 
 		void PangoText::setFontDescription(const std::string& descString) {
 			PangoFontDescription* desc = pango_font_description_from_string(descString.c_str());
+			if (!desc) {
+				SG_LOG(
+					SG_GENERAL, SG_ALERT,
+					"CanvasPangoText::setFontDescription: failed to parse font description '" << descString << "'"
+				);
+				return;
+			}
 			pango_context_set_font_description(_context, desc);
 			_renderer->draw_layout(_layout);
 		}

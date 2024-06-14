@@ -77,7 +77,7 @@ namespace simgear {
 				* return the character to the right.
 				*/
 				osg::Vec2i getNearestCursor(const osg::Vec2& pos) const;
-      
+
 				/**
 				* @brief Map line,char location to the top-left of the
 				* glyph's box.
@@ -88,7 +88,8 @@ namespace simgear {
 				*/
 				osg::Vec2 getCursorPos(size_t line, size_t character) const;
 
-				osg::ref_ptr<osg::Geode>  _geode;
+				osg::ref_ptr<osg::Geode> _glyphs;
+				osg::ref_ptr<osg::Geode> _bg;
 			protected:
 				bool setColor(PangoRenderPart part, const std::string& colorString);
 				virtual osg::StateSet* getOrCreateStateSet();

@@ -85,12 +85,12 @@ PangoFontMapOSG::~PangoFontMapOSG() {
 PangoFont* PangoFontMapOSG::load_font(PangoContext* context, const PangoFontDescription* desc) {
 	char* str = pango_font_description_to_string(desc);
 	SG_LOG(SG_GENERAL, SG_ALERT, "PangoFontMapOSG::load_font family=" << str);
-	g_free(str);
 	if (!_fontCache.count(str)) {
 		_fontCache[str] = new PangoFontOSG(this, desc);
 	}
-	PangoFont* ret = PANGO_FONT(_fontCache[str]->gobj());
+	PangoFont* ret = _fontCache[str]->gobj();
 	SG_LOG(SG_GENERAL, SG_ALERT, "PangoFontMapOSG::load_font ret = " << ret << " " << _fontCache[str]->gobj());
+	g_free(str);
 	return ret;
 }
 

@@ -93,9 +93,29 @@ PangoRendererCanvas::~PangoRendererCanvas() {
 	g_object_unref(_renderer);
 }
 
+void PangoRendererCanvas::set_color(PangoRenderPart renderPart, PangoColor* color, short unsigned int alpha) {
+	_colorMap[renderPart] = {color->red / 65535 * 255, color->green / 65535 * 255, color->blue / 65535 * 255, alpha / 65535 * 255};
+}
+
+osg::Vec4i PangoRendererCanvas::get_color(PangoRenderPart renderPart) {
+	PangoColor* color = pango_renderer_get_color(_renderer, renderPart);
+	short unsigned int alpha = pango_renderer_get_alpha(_renderer, renderPart) / 65535 * 255;
+	if (color) {
+		return {
+			color->red / 65535 * 255,
+			color->green / 65535 * 255,
+			color->blue / 65535 * 255,
+			alpha > 0 ? alpha : _colorMap[renderPart].a()
+		};
+	} else {
+		return _colorMap[renderPart];
+	}
+}
+
 void PangoRendererCanvas::begin() {
 	_glyphs_drawn = 0;
-	_el->_geode->removeDrawables(0, _el->_geode->getNumDrawables());
+	_el->_glyphs->removeChildren(0, _el->_glyphs->getNumChildren());
+	_el->_bg->removeChildren(0, _el->_bg->getNumChildren());
 }
 
 void PangoRendererCanvas::draw_glyphs(PangoFont* font, PangoGlyphString* glyphs, int x, int y) {
@@ -108,7 +128,6 @@ void PangoRendererCanvas::draw_glyphs(PangoFont* font, PangoGlyphString* glyphs,
 
 	for (int i = 0; i < glyphs->num_glyphs; i++) {
 		PangoGlyphInfo *gi = &glyphs->glyphs[i];
-		SG_LOG(SG_GENERAL, SG_ALERT, "glyph x_offset: " << gi->geometry.x_offset << " glyph width: " << gi->geometry.width);
 		Pango::Point* p = Pango::to_device(
 			pango_renderer_get_matrix(_renderer),
 			x + x_position + gi->geometry.x_offset,
@@ -121,15 +140,16 @@ void PangoRendererCanvas::draw_glyphs(PangoFont* font, PangoGlyphString* glyphs,
 	}
 }
 
+std::ostream& operator<<(std::ostream& os, const osg::Vec4i& v) {
+	os << "[" << v.r() << ", " << v.g() << ", " << v.b() << ", " << v.a() << "]";
+	return os;
+}
+
 void PangoRendererCanvas::draw_glyph(PangoFont* pangoFont, PangoGlyph glyph, int x, int y) {
 	PangoFontDescription* desc = pango_font_describe_with_absolute_size(pangoFont);
 	PangoFontOSG* font = PangoFontOSG::getFont(pangoFont);
-	osgText::Font* osgFont = font->_osgFont;
-	osgFont->setTextureSizeHint(2048, 2048);
-	osgText::Glyph* glyphImage = osgFont->getGlyph(font->getResolution(), glyph + 29);
 	
-	PangoColor* color = pango_renderer_get_color(_renderer, PANGO_RENDER_PART_FOREGROUND);
-	float alpha = pango_renderer_get_alpha(_renderer, PANGO_RENDER_PART_FOREGROUND);
+	osg::Vec4i color = get_color(PANGO_RENDER_PART_FOREGROUND);
 	
 	PangoRectangle* glyph_extents = new PangoRectangle;
 	font->get_glyph_extents(glyph, glyph_extents, nullptr);
@@ -141,51 +161,85 @@ void PangoRendererCanvas::draw_glyph(PangoFont* pangoFont, PangoGlyph glyph, int
 		SG_GUI, SG_ALERT,
 		"PangoRendererCanvas::draw_glyph called, with font " << desc->family_name << ", glyph " << glyph <<
 		", x " << x << ", y " << y << ", w " << width << ", h "<< height <<
-		", x_offset " << x_offset << ", y_offset " << y_offset
+		", x_offset " << x_offset << ", y_offset " << y_offset <<
+		", color " << color
 	);
-	
-	osg::Texture2D* glyphTexture = new osg::Texture2D(glyphImage);
 
-	osg::Geometry* geom = new osg::Geometry;
-	geom->setUseDisplayList(false);
+	if (color.a() > 0) {
+		osgText::Glyph* glyphImage = font->_osgFont->getGlyph(font->getResolution(), glyph + 29);
+		osg::Texture2D* glyphTexture = new osg::Texture2D(glyphImage);
 
-	osg::StateSet *stateSet = geom->getOrCreateStateSet();
-	stateSet->setTextureAttributeAndModes(0, glyphTexture);
-	stateSet->setDataVariance(osg::Object::DYNAMIC);
+		osg::Geometry* geom = new osg::Geometry;
+		geom->setUseDisplayList(false);
 
-	osg::Vec3Array* vertices = new osg::Vec3Array(4);
-	vertices->setDataVariance(osg::Object::DYNAMIC);
-	(*vertices)[0].set(x + x_offset, y + y_offset, 0);
-	(*vertices)[1].set(x + x_offset + width, y + y_offset, 0);
-	(*vertices)[2].set(x + x_offset + width, y + y_offset + height, 0);
-	(*vertices)[3].set(x + x_offset, y + y_offset + height, 0);
-	geom->setVertexArray(vertices);
+		osg::StateSet *stateSet = geom->getOrCreateStateSet();
+		stateSet->setTextureAttributeAndModes(0, glyphTexture);
+		stateSet->setDataVariance(osg::Object::DYNAMIC);
 
-	osg::Vec2Array* texCoords = new osg::Vec2Array(4);
-	texCoords->setDataVariance(osg::Object::DYNAMIC);
-	(*texCoords)[0].set(0, 1);
-	(*texCoords)[1].set(1, 1);
-	(*texCoords)[2].set(1, 0);
-	(*texCoords)[3].set(0, 0);
-	geom->setTexCoordArray(0, texCoords, osg::Array::BIND_PER_VERTEX);
+		osg::Vec3Array* vertices = new osg::Vec3Array(4);
+		vertices->setDataVariance(osg::Object::DYNAMIC);
+		(*vertices)[0].set(x + x_offset, y + y_offset, 0);
+		(*vertices)[1].set(x + x_offset + width, y + y_offset, 0);
+		(*vertices)[2].set(x + x_offset + width, y + y_offset + height, 0);
+		(*vertices)[3].set(x + x_offset, y + y_offset + height, 0);
+		geom->setVertexArray(vertices);
 
-	osg::Vec4Array* colors = new osg::Vec4Array(1);
-	colors->setDataVariance(osg::Object::DYNAMIC);
-	//colors->front().set(color->red / 65535, color->green / 65535, color->blue / 65535, alpha / 65535);
-	colors->front().set(255, 255, 255, 255);
-	geom->setColorArray(colors, osg::Array::BIND_OVERALL);
+		osg::Vec2Array* texCoords = new osg::Vec2Array(4);
+		texCoords->setDataVariance(osg::Object::DYNAMIC);
+		(*texCoords)[0].set(0, 1);
+		(*texCoords)[1].set(1, 1);
+		(*texCoords)[2].set(1, 0);
+		(*texCoords)[3].set(0, 0);
+		geom->setTexCoordArray(0, texCoords, osg::Array::BIND_PER_VERTEX);
 
-	osg::DrawArrays* prim = new osg::DrawArrays(osg::PrimitiveSet::QUADS);
-	prim->set(osg::PrimitiveSet::QUADS, 0, 4);
-	prim->setDataVariance(osg::Object::DYNAMIC);
-	geom->addPrimitiveSet(prim);
+		osg::Vec4Array* colors = new osg::Vec4Array(1);
+		colors->setDataVariance(osg::Object::DYNAMIC);
+		colors->front().set(color.r(), color.g(), color.b(), color.a());
+		geom->setColorArray(colors, osg::Array::BIND_OVERALL);
 
-	_el->_geode->addDrawable(geom);
+		osg::DrawArrays* prim = new osg::DrawArrays(osg::PrimitiveSet::QUADS);
+		prim->set(osg::PrimitiveSet::QUADS, 0, 4);
+		prim->setDataVariance(osg::Object::DYNAMIC);
+		geom->addPrimitiveSet(prim);
+
+		_el->_glyphs->addDrawable(geom);
+	}
 
 	_glyphs_drawn++;
 }
 
 void PangoRendererCanvas::draw_trapezoid(PangoRenderPart part, double y1, double x11, double x21, double y2, double x12, double x22) {
-	SG_LOG(SG_GUI, SG_ALERT, "PangoRendererCanvas::draw_trapezoid called");
+	osg::Vec4i color = get_color(part);
+	SG_LOG(
+		SG_GUI, SG_ALERT, "PangoRendererCanvas::draw_trapezoid called, color " << color <<
+		" y1 " << y1 << " x11 " << x11 << " x12 " << x12 << " y2 " << y2 << " x21 " << x21 << " x22 " << x22
+	);
+	if (color.a() > 0) {
+		osg::Geometry* geom = new osg::Geometry;
+		geom->setUseDisplayList(false);
+
+		osg::StateSet *stateSet = geom->getOrCreateStateSet();
+		stateSet->setDataVariance(osg::Object::DYNAMIC);
+
+		osg::Vec3Array* vertices = new osg::Vec3Array(4);
+		vertices->setDataVariance(osg::Object::DYNAMIC);
+		(*vertices)[0].set(x11, y1, 0);
+		(*vertices)[1].set(x21, y1, 0);
+		(*vertices)[2].set(x22, y2, 0);
+		(*vertices)[3].set(x12, y2, 0);
+		geom->setVertexArray(vertices);
+
+		osg::Vec4Array* colors = new osg::Vec4Array(1);
+		colors->setDataVariance(osg::Object::DYNAMIC);
+		colors->front().set(color.r(), color.g(), color.b(), color.a());
+		geom->setColorArray(colors, osg::Array::BIND_OVERALL);
+
+		osg::DrawArrays* prim = new osg::DrawArrays(osg::PrimitiveSet::QUADS);
+		prim->set(osg::PrimitiveSet::QUADS, 0, 4);
+		prim->setDataVariance(osg::Object::DYNAMIC);
+		geom->addPrimitiveSet(prim);
+
+		_el->_bg->addDrawable(geom);
+	}
 }
 

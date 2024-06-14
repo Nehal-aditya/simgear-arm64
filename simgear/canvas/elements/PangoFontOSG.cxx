@@ -121,6 +121,7 @@ PangoFontOSG::PangoFontOSG(PangoFontMapOSG* fontmap, const PangoFontDescription 
 	_fontMap[_pangoFont] = this;
 
 	_osgFont = simgear::canvas::Canvas::getSystemAdapter()->getFont(_path);
+	_osgFont->setTextureSizeHint(2048, 2048);
 
 	hb_blob_t* blob = hb_blob_create_from_file(_absPath.c_str());
 	if (blob == hb_blob_get_empty()) {
