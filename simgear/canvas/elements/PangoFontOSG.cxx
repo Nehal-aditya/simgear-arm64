@@ -41,18 +41,16 @@ G_DEFINE_TYPE(FontOSG, font_osg, PANGO_TYPE_FONT);
 #define TYPE_FONT_OSG (font_osg_get_type())
 #define FONT_OSG(obj) (G_TYPE_CHECK_INSTANCE_CAST((obj), TYPE_FONT_OSG, FontOSG))
 #define IS_FONT_OSG(object) (G_TYPE_CHECK_INSTANCE_TYPE((object), TYPE_FONT_OSG))
+#define FONT_OSG_CLASS(klass) (G_TYPE_CHECK_CLASS_CAST ((klass), TYPE_FONT_OSG, FontOSGClass))
+#define IS_FONT_OSG_CLASS(klass) (G_TYPE_CHECK_CLASS_TYPE ((klass), TYPE_FONT_OSG))
+#define FONT_OSG_GET_CLASS(obj) (G_TYPE_INSTANCE_GET_CLASS ((obj), TYPE_FONT_OSG, FontOSGClass))
 
-void font_osg_init(FontOSG* self) {
-	self->desc = nullptr;
+void font_osg_init(FontOSG* font) {
 }
 
 void font_osg_finalize(GObject* object) {
 	FontOSG *font = FONT_OSG(object);
-	if (font->desc) {
-		pango_font_description_free(font->desc);
-	}
-	font->desc = nullptr;
-
+	pango_font_description_free(font->desc);
 	PANGO_FONT_CLASS(font_osg_parent_class)->parent_class.finalize(object);
 }
 
@@ -65,21 +63,18 @@ void font_osg_class_init(FontOSGClass* klass) {
 	font_class->get_font_map = &PangoFontOSG::c_get_font_map;
 	font_class->get_features = &PangoFontOSG::c_get_features;
 	font_class->get_coverage = &PangoFontOSG::c_get_coverage;
-	font_class->describe_absolute = &describe_absolute;
-	font_class->describe = &describe_absolute;
+	font_class->describe_absolute = &PangoFontOSG::c_describe_absolute;
+	font_class->describe = &PangoFontOSG::c_describe_absolute;
 	font_class->create_hb_font = &PangoFontOSG::c_create_hb_font;
 }
 
-PangoFontDescription* describe_absolute(PangoFont* font) {
-	SG_LOG(SG_GENERAL, SG_ALERT, "font describe_absolute");
-	return pango_font_description_copy(FONT_OSG(font)->desc);
-}
-
-std::map<PangoFont*, PangoFontOSG*> PangoFontOSG::_fontMap;
+std::map<std::string, PangoFontOSG*> PangoFontOSG::_fontMap;
 
 PangoFontOSG* PangoFontOSG::getFont(PangoFont* font) {
-	if (_fontMap.count(font)) {
-		return _fontMap[font];
+	FontOSG* fontOsg = FONT_OSG(font);
+	std::string desc = std::string(pango_font_description_to_string(fontOsg->desc));
+	if (_fontMap.count(desc)) {
+		return _fontMap[desc];
 	} else {
 		return nullptr;
 	}
@@ -100,15 +95,15 @@ int num_glyph_alternates(osgText::Font* font, int code, osgText::FontResolution 
 }
 
 PangoFontOSG::PangoFontOSG(PangoFontMapOSG* fontmap, const PangoFontDescription *desc) {
-	FontOSG* font = FONT_OSG(g_object_new(TYPE_FONT_OSG, NULL));
-	font->fontmap = fontmap->_fontmap;
-	font->desc = pango_font_description_copy(desc);
+	_pangoFont = nullptr;
+	_pangoFontDesc = pango_font_description_copy(desc);
+	_descStr = std::string(pango_font_description_to_string(desc));
+	_fontMap[_descStr] = this;
 	_size = pango_font_description_get_size(desc) / PANGO_SCALE;
 	_res = osgText::FontResolution(_size, _size);
 	
 	SG_LOG(SG_GENERAL, SG_ALERT, "PangoFontOSG: family=" << pango_font_description_get_family(desc) << " size=" << _size);
 
-	_pangoFont = PANGO_FONT(font);
 	_path = fontmap->path_for_description(desc);
 	SGPath absPath = simgear::ResourceManager::instance()->findPath("Fonts/" + _path);
 	if (absPath.isNull()) {
@@ -118,10 +113,12 @@ PangoFontOSG::PangoFontOSG(PangoFontMapOSG* fontmap, const PangoFontDescription 
 		_absPath = absPath.utf8Str();
 	}
 
-	_fontMap[_pangoFont] = this;
-
 	_osgFont = simgear::canvas::Canvas::getSystemAdapter()->getFont(_path);
-	_osgFont->setTextureSizeHint(2048, 2048);
+	if (!_osgFont) {
+		SG_LOG(SG_GUI, SG_ALERT, "PangoFontOSG: Failed to load font from " << _path);
+	} else {
+		_osgFont->setTextureSizeHint(2048, 2048);
+	}
 
 	hb_blob_t* blob = hb_blob_create_from_file(_absPath.c_str());
 	if (blob == hb_blob_get_empty()) {
@@ -136,17 +133,17 @@ PangoFontOSG::PangoFontOSG(PangoFontMapOSG* fontmap, const PangoFontDescription 
 }
 
 PangoFontOSG::~PangoFontOSG() {
-	font_osg_finalize((GObject*)_pangoFont);
-	_fontMap.erase(_pangoFont);
+	g_object_unref(_pangoFont);
+	_fontMap.erase(_descStr);
 	hb_font_destroy(_hbFont);
 }
 
 PangoFontMap* PangoFontOSG::get_font_map() {
-	return PANGO_FONT_MAP(FONT_OSG(_pangoFont)->fontmap);
+	return PANGO_FONT_MAP(PangoFontMapOSG::instance()->gobj());
 }
 
 PangoFontDescription* PangoFontOSG::describe_absolute() {
-	return pango_font_description_copy(FONT_OSG(_pangoFont)->desc);
+	return pango_font_description_copy(_pangoFontDesc);
 }
 
 PangoCoverage* PangoFontOSG::get_coverage(PangoLanguage* language) {
@@ -253,3 +250,14 @@ void PangoFontOSG::get_features(hb_feature_t* features, guint len, guint* num_fe
 hb_font_t* PangoFontOSG::create_hb_font() {
 	return _hbFont;
 }
+
+PangoFont* PangoFontOSG::gobj() {
+	if (_pangoFont) {
+		g_object_unref(_pangoFont);
+	}
+	_pangoFont = FONT_OSG(g_object_new(TYPE_FONT_OSG, NULL));
+	_pangoFont->desc = pango_font_description_copy(_pangoFontDesc);
+	g_object_ref(_pangoFont);
+	return PANGO_FONT(_pangoFont);
+}
+

@@ -50,24 +50,23 @@ class PangoFontMapOSG {
 		void operator=(PangoFontMapOSG const&) = delete;
 
 		~PangoFontMapOSG();
-		static PangoFontMapOSG* getFontMap(PangoFontMap*);
 
 		static void c_list_families(PangoFontMap* fontmap, PangoFontFamily*** families, int* n_families) {
-			PangoFontMapOSG* fontmapOSG = getFontMap(fontmap);
+			PangoFontMapOSG* fontmapOSG = instance();
 			if (!fontmapOSG) {
 				return;
 			}
 			fontmapOSG->list_families(families, n_families);
 		};
 		static PangoFont* c_load_font(PangoFontMap* fontmap, PangoContext* context, const PangoFontDescription* desc) {
-			PangoFontMapOSG* fontmapOSG = getFontMap(fontmap);
+			PangoFontMapOSG* fontmapOSG = instance();
 			if (!fontmapOSG) {
 				return nullptr;
 			}
 			return fontmapOSG->load_font(context, desc);
 		};
 		static PangoFontset* c_load_fontset(PangoFontMap* fontmap, PangoContext* context, const PangoFontDescription* desc, PangoLanguage* language) {
-			PangoFontMapOSG* fontmapOSG = getFontMap(fontmap);
+			PangoFontMapOSG* fontmapOSG = instance();
 			if (!fontmapOSG) {
 				return nullptr;
 			}
@@ -79,12 +78,14 @@ class PangoFontMapOSG {
 		void list_families(PangoFontFamily*** families, int* n_families);
 
 		std::string path_for_description(const PangoFontDescription* desc);
+		
+		PangoFontMap* gobj() {
+			return _fontmap;
+		}
 
-		PangoFontMap* _fontmap;
 	private:
+		PangoFontMap* _fontmap;
 		PangoFontMapOSG();
-
-		static std::map<PangoFontMap*, PangoFontMapOSG*> _fontmapMap;
 		std::map<std::string, PangoFontOSG*> _fontCache;
 };
 

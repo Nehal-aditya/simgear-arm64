@@ -69,14 +69,14 @@ namespace simgear {
 
 			_context = pango_context_new();
 			PangoFontMapOSG* fmap = PangoFontMapOSG::instance();
-			pango_context_set_font_map(_context, (PangoFontMap*)fmap->_fontmap);
+			pango_context_set_font_map(_context, fmap->gobj());
 			//PangoFontMap* fmap = pango_ft2_font_map_new();
 			//pango_context_set_font_map(_context, fmap);
 
 			_layout = pango_layout_new(_context);
 			_renderer = std::make_shared<PangoRendererCanvas>(this, _layout);
 			setForegroundColor("#000f");
-			setBackgroundColor("#0000");
+			setBackgroundColor("#f00f");
 			setFontDescription("LiberationSans Normal Normal 14px");
 
 			/*_geom = new osg::Geometry;
@@ -117,8 +117,8 @@ namespace simgear {
 		}
 
 		PangoText::~PangoText() {
-			_scene_group->removeChild(_bg);
-			_scene_group->removeChild(_glyphs);
+			//_scene_group->removeChild(_bg);
+			//_scene_group->removeChild(_glyphs);
 			g_object_unref(_layout);
 			g_object_unref(_context);
 		}

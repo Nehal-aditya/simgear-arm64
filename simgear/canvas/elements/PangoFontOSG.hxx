@@ -27,21 +27,21 @@
 
 #include <osgText/Font>
 
+#include <simgear/canvas/canvas_fwd.hxx>
 #include "PangoFontMapOSG.hxx"
 
 PangoFontMetrics* pango_font_metrics_new();
 
 struct FontOSG {
 	PangoFont parent_instance;
-	PangoFontMap* fontmap;
 	PangoFontDescription* desc;
 };
 //! Another internal-use-only struct for interfacing with Pango. Ignore this.
 struct FontOSGClass {
-	PangoFontClass class_instance;
+	PangoFontClass parent_class;
 };
 
-PangoFontDescription* describe_absolute(PangoFont* font);
+PangoFontDescription* font_osg_describe_absolute(PangoFont* font);
 
 class PangoFontOSG {
 	public:
@@ -111,16 +111,16 @@ class PangoFontOSG {
 			return _res;
 		}
 
-		PangoFont* gobj() {
-			return _pangoFont;
-		}
-		osgText::Font* _osgFont;
+		PangoFont* gobj();
+		simgear::canvas::FontPtr _osgFont;
 		hb_font_t* _hbFont;
 	private:
-		PangoFont* _pangoFont;
+		FontOSG* _pangoFont;
+		PangoFontDescription* _pangoFontDesc;
+		std::string _descStr;
 		std::string _path;
 		std::string _absPath;
-		static std::map<PangoFont*, PangoFontOSG*> _fontMap;
+		static std::map<std::string, PangoFontOSG*> _fontMap;
 		int _size;
 		osgText::FontResolution _res;
 		PangoCoverage* _coverage;

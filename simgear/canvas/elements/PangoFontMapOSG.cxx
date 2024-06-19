@@ -63,23 +63,11 @@ void font_map_osg_class_init(FontMapOSGClass* klass) {
 	font_map_class->shape_engine_type = "PangoRendererCanvas";
 }
 
-std::map<PangoFontMap*, PangoFontMapOSG*> PangoFontMapOSG::_fontmapMap;
-
-PangoFontMapOSG* PangoFontMapOSG::getFontMap(PangoFontMap* fontmap) {
-	if (_fontmapMap.count(fontmap)) {
-		return _fontmapMap[fontmap];
-	} else {
-		return nullptr;
-	}
-}
-
 PangoFontMapOSG::PangoFontMapOSG() {
 	_fontmap = PANGO_FONT_MAP(static_cast<FontMapOSG*>(g_object_new(TYPE_FONT_MAP_OSG, 0)));
-	_fontmapMap[_fontmap] = this;
 }
 
 PangoFontMapOSG::~PangoFontMapOSG() {
-	_fontmapMap.erase(_fontmap);
 }
 
 PangoFont* PangoFontMapOSG::load_font(PangoContext* context, const PangoFontDescription* desc) {
@@ -89,8 +77,7 @@ PangoFont* PangoFontMapOSG::load_font(PangoContext* context, const PangoFontDesc
 		_fontCache[str] = new PangoFontOSG(this, desc);
 	}
 	PangoFont* ret = _fontCache[str]->gobj();
-	SG_LOG(SG_GENERAL, SG_ALERT, "PangoFontMapOSG::load_font ret = " << ret << " " << _fontCache[str]->gobj());
-	g_free(str);
+	SG_LOG(SG_GENERAL, SG_ALERT, "PangoFontMapOSG::load_font ret = " << ret);
 	return ret;
 }
 
