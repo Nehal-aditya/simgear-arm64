@@ -30,6 +30,7 @@
 
 #include "PangoRendererCanvas.hxx"
 #include "PangoFontOSG.hxx"
+#include "pango-utils.hxx"
 
 G_DEFINE_TYPE(Renderer, renderer, PANGO_TYPE_RENDERER);
 #define TYPE_RENDERER (renderer_get_type())
@@ -52,24 +53,6 @@ void renderer_class_init(RendererClass* klass) {
 	renderer_class->begin = &PangoRendererCanvas::c_begin;
 	renderer_class->draw_glyphs = &PangoRendererCanvas::c_draw_glyphs;
 	renderer_class->draw_trapezoid = &PangoRendererCanvas::c_draw_trapezoid;
-}
-
-namespace Pango {
-	typedef struct Point {
-		double x, y;
-	} Point;
-
-	Point* to_device(const PangoMatrix* matrix, double x, double y) {
-		Point* result = new Point;
-		if (matrix) {
-			result->x = (x * matrix->xx + y * matrix->xy) / PANGO_SCALE + matrix->x0;
-			result->y = (x * matrix->yx + y * matrix->yy) / PANGO_SCALE + matrix->y0;
-		} else {
-			result->x = x / PANGO_SCALE;
-			result->y = y / PANGO_SCALE;
-		}
-		return result;
-	}
 }
 
 std::map<PangoRenderer*, PangoRendererCanvas*> PangoRendererCanvas::_rendererMap;
@@ -95,6 +78,12 @@ PangoRendererCanvas::~PangoRendererCanvas() {
 
 void PangoRendererCanvas::set_color(PangoRenderPart renderPart, PangoColor* color, short unsigned int alpha) {
 	_colorMap[renderPart] = {color->red / 65535 * 255, color->green / 65535 * 255, color->blue / 65535 * 255, alpha / 65535 * 255};
+	SG_LOG(
+		SG_GUI, SG_ALERT,
+		"PangoRendererCanvas::setColor(" << Pango::enumToString(renderPart) << "): (red=" <<
+		_colorMap[renderPart].r() << ", green=" << _colorMap[renderPart].g() << ", blue=" <<
+		_colorMap[renderPart].b() << ", alpha=" << _colorMap[renderPart].a() << ")"
+	);
 }
 
 osg::Vec4i PangoRendererCanvas::get_color(PangoRenderPart renderPart) {

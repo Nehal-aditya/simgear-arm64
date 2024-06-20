@@ -34,24 +34,7 @@
 #include "CanvasPangoText.hxx"
 #include "PangoRendererCanvas.hxx"
 #include "PangoFontMapOSG.hxx"
-
-namespace Pango {
-	std::map<PangoRenderPart, std::string> EnumMapRendererPart = {
-		{PANGO_RENDER_PART_FOREGROUND, "foreground"},
-		{PANGO_RENDER_PART_BACKGROUND, "background"},
-		{PANGO_RENDER_PART_UNDERLINE, "underline"},
-		{PANGO_RENDER_PART_STRIKETHROUGH, "strikethrough"},
-		{PANGO_RENDER_PART_OVERLINE, "overline"},
-	};
-	std::string enumToString(PangoRenderPart part) {
-		std::map<PangoRenderPart, std::string>::iterator it = EnumMapRendererPart.find(part);
-		if (it != EnumMapRendererPart.end()) {
-			return it->second;
-		} else {
-			return "";
-		}
-	}
-}
+#include "pango-utils.hxx"
 
 namespace simgear {
 	namespace canvas {
@@ -76,7 +59,7 @@ namespace simgear {
 			_layout = pango_layout_new(_context);
 			_renderer = std::make_shared<PangoRendererCanvas>(this, _layout);
 			setForegroundColor("#000f");
-			setBackgroundColor("#f00f");
+			setBackgroundColor("#0000");
 			setFontDescription("LiberationSans Normal Normal 14px");
 
 			/*_geom = new osg::Geometry;
@@ -155,6 +138,12 @@ namespace simgear {
 				);
 				return false;
 			} else {
+				SG_LOG(
+					SG_GUI, SG_ALERT,
+					"Canvas::PangoText::setColor(" << Pango::enumToString(part) <<
+						"): setting color to (red=" << color->red << ", green=" << color->green <<
+						", blue=" << color->blue << ", alpha=" << alpha
+				);
 				_renderer->set_color(part, color, alpha);
 				return true;
 			}
@@ -162,10 +151,12 @@ namespace simgear {
 
 		void PangoText::setForegroundColor(const std::string& colorString) {
 			setColor(PANGO_RENDER_PART_FOREGROUND, colorString);
+			_renderer->draw_layout(_layout);
 		}
 
 		void PangoText::setBackgroundColor(const std::string& colorString) {
 			setColor(PANGO_RENDER_PART_BACKGROUND, colorString);
+			_renderer->draw_layout(_layout);
 		}
 
 		void PangoText::setMarkup(const std::string& markup) {
