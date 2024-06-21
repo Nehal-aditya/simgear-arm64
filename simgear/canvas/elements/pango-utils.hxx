@@ -6,6 +6,9 @@
 
 #include <pango/pango.h>
 
+#define PANGO_N_RENDER_PARTS 5
+
+
 namespace Pango {
 	static const std::map<PangoRenderPart, std::string> EnumMapRendererPart = {
 		{PANGO_RENDER_PART_FOREGROUND, "foreground"},
@@ -21,6 +24,18 @@ namespace Pango {
 	} Point;
 
 	Point* to_device(const PangoMatrix* matrix, double x, double y);
+
 }
+
+typedef struct _LineState LineState;
+struct _PangoRendererPrivate {
+	PangoColor color[PANGO_N_RENDER_PARTS];
+	gboolean color_set[PANGO_N_RENDER_PARTS];
+	guint16 alpha[PANGO_N_RENDER_PARTS];
+
+	PangoLayoutLine *line;
+	LineState *line_state;
+	PangoOverline overline;
+};
 
 #endif

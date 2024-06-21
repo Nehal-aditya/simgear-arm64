@@ -115,6 +115,9 @@ void PangoRendererCanvas::draw_glyphs(PangoFont* font, PangoGlyphString* glyphs,
 	}
 	int x_position = 0;
 
+	PangoRectangle overall_rect;
+	pango_layout_line_get_extents(_renderer->priv->line, NULL, &overall_rect);
+	
 	for (int i = 0; i < glyphs->num_glyphs; i++) {
 		PangoGlyphInfo *gi = &glyphs->glyphs[i];
 		Pango::Point* p = Pango::to_device(
@@ -122,6 +125,14 @@ void PangoRendererCanvas::draw_glyphs(PangoFont* font, PangoGlyphString* glyphs,
 			x + x_position + gi->geometry.x_offset,
 			y + gi->geometry.y_offset
 		);
+		
+		if (!_renderer->priv->color_set[PANGO_RENDER_PART_BACKGROUND]) {
+			pango_renderer_draw_rectangle(
+				_renderer, PANGO_RENDER_PART_BACKGROUND,
+				x + x_position, y + overall_rect.y,
+				gi->geometry.width, overall_rect.height
+			);
+		}
 
 		draw_glyph(font, gi->glyph, p->x, p->y);
 
