@@ -248,6 +248,7 @@ void PangoFontOSG::get_features(hb_feature_t* features, guint len, guint* num_fe
 }
 
 hb_font_t* PangoFontOSG::create_hb_font() {
+	hb_font_reference(_hbFont);
 	return _hbFont;
 }
 
