@@ -107,6 +107,10 @@ macos-build:
       job: macos-build
       ref: $OSG_REF
       artifacts: true
+    - project: flightgear/macos-3rd-party
+      job: macos-build
+      ref: main
+      artifacts: true
   artifacts:
     paths:
       - $PREFIX_DIR
@@ -140,6 +144,10 @@ macos-x64-build:
     - project: flightgear/openscenegraph
       job: macos-build
       ref: $OSG_REF
+      artifacts: true
+    - project: flightgear/macos-3rd-party
+      job: macos-build
+      ref: main
       artifacts: true
   artifacts:
     paths:
