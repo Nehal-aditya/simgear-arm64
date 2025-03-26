@@ -197,7 +197,7 @@ public:
     {
         SGPath fpath(absolutePath());
         fpath.append(".dirindex");
-        updatedFileContents(fpath, hash);
+        updatedFileContents(fpath, "SELF", hash);
 
         children.clear();
         parseDirIndex(children);
@@ -280,7 +280,7 @@ public:
             child.path.set_cached(true);
 
             std::string hash = computeHashForPath(child.path);
-            updatedFileContents(child.path, hash);
+            updatedFileContents(child.path, child.name, hash);
         }
     }
 
@@ -324,6 +324,10 @@ public:
 
         const bool isNew = (p == fsChildren.end());
         const bool upToDate = hashForChild(c) == c.hash;
+
+        if (!upToDate) {
+            SG_LOG(SG_TERRASYNC, SG_DEBUG, "Hash mismatch for " << c.name);
+        }
 
         if (!isNew) {
           orphans.erase(std::remove(orphans.begin(), orphans.end(), *p),
@@ -551,7 +555,7 @@ public:
                     _relativePath + "/" + file,
                     HTTPRepository::REPO_ERROR_CHECKSUM);
             } else {
-                updatedFileContents(it->path, hash);
+                updatedFileContents(it->path, file, hash);
                 _repository->updatedChildSuccessfully(_relativePath + "/" +
                                                       file);
 
@@ -559,43 +563,48 @@ public:
                 SGPath p = SGPath(absolutePath(), file);
 
                 if (it->type == HTTPRepository::TarballType) {
-                    // We require that any compressed files have the same filename as the file or directory
-                    // they expand to, so we can remove the old file/directory before extracting the new
-                    // data.
-                    SGPath removePath = SGPath(p.base());
-                    bool pathAvailable = true;
-                    if (removePath.exists()) {
-                        if (removePath.isDir()) {
-                            simgear::Dir pd(removePath);
-                            pathAvailable = pd.removeChildren();
-                        } else {
-                            pathAvailable = removePath.remove();
-                        }
-                    }
-
-                    if (pathAvailable) {
-                        // we use a Task helper to extract tarballs incrementally.
-                        // without this, archive extraction blocks here, which
-                        // prevents other repositories downloading / updating.
-                        // Unfortunately due Windows AV (Defender, etc) we cna block
-                        // here for many minutes.
-
-                        // use a lambda to own this shared_ptr; this means when the
-                        // lambda is destroyed, the ArchiveExtraTask will get
-                        // cleaned up.
-                        ArchiveExtractTaskPtr t =
-                            std::make_shared<ArchiveExtractTask>(p, _relativePath);
-                        auto cb = [t](HTTPRepoPrivate* repo) {
-                            return t->run(repo);
-                        };
-                        _repository->bytesToExtract += t->archiveSizeBytes();
-                        _repository->addTask(cb);
-                    } else {
-                        SG_LOG(SG_TERRASYNC, SG_ALERT, "Unable to remove old file/directory " << removePath);
-                    } // of pathAvailable
+                    didUpdateTarballFile(p);
                 }     // of handling archive files
             } // of hash matches
         } // of found in child list
+    }
+
+    void didUpdateTarballFile(SGPath p)
+    {
+        // We require that any compressed files have the same filename as the file or directory
+        // they expand to, so we can remove the old file/directory before extracting the new
+        // data.
+        SGPath removePath = SGPath(p.base());
+        bool pathAvailable = true;
+        if (removePath.exists()) {
+            if (removePath.isDir()) {
+                simgear::Dir pd(removePath);
+                pathAvailable = pd.removeChildren();
+            } else {
+                pathAvailable = removePath.remove();
+            }
+        }
+
+        if (pathAvailable) {
+            // we use a Task helper to extract tarballs incrementally.
+            // without this, archive extraction blocks here, which
+            // prevents other repositories downloading / updating.
+            // Unfortunately due Windows AV (Defender, etc) we cna block
+            // here for many minutes.
+
+            // use a lambda to own this shared_ptr; this means when the
+            // lambda is destroyed, the ArchiveExtraTask will get
+            // cleaned up.
+            ArchiveExtractTaskPtr t =
+                std::make_shared<ArchiveExtractTask>(p, _relativePath);
+            auto cb = [t](HTTPRepoPrivate* repo) {
+                return t->run(repo);
+            };
+            _repository->bytesToExtract += t->archiveSizeBytes();
+            _repository->addTask(cb);
+        } else {
+            SG_LOG(SG_TERRASYNC, SG_ALERT, "Unable to remove old file/directory " << removePath);
+        } // of pathAvailable
     }
 
     void didFailToUpdateFile(const std::string& file,
@@ -606,25 +615,10 @@ public:
         _repository->failedToUpdateChild(fpath, status);
     }
 
-    std::string hashForPath(const SGPath& p) const
+    std::string hashForSelf() const
     {
-        const auto ps = p.utf8Str();
-        auto it = hashes.find(ps);
-        if (it != hashes.end()) {
-            const auto& entry = it->second;
-            // ensure data on disk hasn't changed.
-            // we could also use the file type here if we were paranoid
-            if ((p.sizeInBytes() == entry.lengthBytes) && (p.modTime() == entry.modTime)) {
-                return entry.hashHex;
-            }
-
-            // entry in the cache, but it's stale so remove and fall through
-            hashes.erase(it);
-        }
-
-        std::string hash = computeHashForPath(p);
-        updatedFileContents(p, hash);
-        return hash;
+        const SGPath p = absolutePath() / ".dirindex";
+        return hashForPath(p, "SELF");
     }
 
     bool isHashCacheDirty() const
@@ -654,6 +648,29 @@ public:
 
 private:
 
+    std::string hashForPath(const SGPath& p, const std::string& key) const
+    {
+        auto it = hashes.find(key);
+        if (it != hashes.end()) {
+            const auto& entry = it->second;
+            // ensure data on disk hasn't changed.
+            // we could also use the file type here if we were paranoid
+            if ((p.sizeInBytes() == entry.lengthBytes) && (p.modTime() == entry.modTime)) {
+                return entry.hashHex;
+            } else {
+                SG_LOG(SG_TERRASYNC, SG_DEBUG, key << ": File is modified:" << p <<
+                    "\n\t" << entry.lengthBytes << " vs " << p.sizeInBytes() <<
+                    "\n\t" << entry.modTime << " vs " << p.modTime());
+            }
+
+            // entry in the cache, but it's stale so remove and fall through
+            hashes.erase(it);
+        }
+
+        std::string hash = computeHashForPath(p);
+        updatedFileContents(p, key, hash);
+        return hash;
+    }
     struct ChildWithName
     {
         ChildWithName(const std::string& n) : name(n) {}
@@ -680,8 +697,7 @@ private:
 
     bool parseDirIndex(ChildInfoList& children)
     {
-        SGPath p(absolutePath());
-        p.append(".dirindex");
+        const SGPath p = absolutePath() / ".dirindex";
         if (!p.exists()) {
             return false;
         }
@@ -775,7 +791,7 @@ private:
             ok = _repository->deleteDirectory(fpath, path);
         } else {
             // remove the hash cache entry
-            updatedFileContents(path, std::string());
+            updatedFileContents(path, path.file(), {});
             ok = path.remove();
         }
 
@@ -791,7 +807,51 @@ private:
       if (child.type == HTTPRepository::DirectoryType) {
           p.append(".dirindex");
       }
-      return hashForPath(p);
+      return hashForPath(p, child.name);
+    }
+
+    /**
+     * @brief helper function to deal with changed encoding of file names in the dirhash
+     * Previously we encoded the file absolute path, but this is annoying when files
+     * are relocated on disk. Now we store just the relative file name, and special value
+     * 'SELF' for the directory itself.
+     * 
+     * @param path candidate path from existing dirhash entry
+     * @return std::string updated hask entry key
+     */
+    std::string fixupEntryName(const std::string& path)
+    {
+        const auto lastSep = path.rfind('/');
+        if (lastSep == std::string::npos) {
+            // path doesn't contain any seperators, this means it's already fixed
+            return path;
+        }
+
+        // beyond this point, we are modifying, so mark the cache as dirty
+        hashCacheDirty = true;
+
+        const auto lastSegment =  path.substr(lastSep+1);
+        if (lastSegment != ".dirindex") {
+            // path is a regular file (or tarball), not a dir-index: use it directly
+            // since we know it will be unique
+            return lastSegment;
+        }
+
+        // 10 is length of the '/.dirindex' suffix which is not included in _relativePath
+        // but is included in (old style) hash cache entries
+        const auto pos = path.length() - (_relativePath.length() + 10);
+
+        // check if entry is for us, by comparing the with our relative path in the repo.
+        if (path.compare(pos, _relativePath.length(), _relativePath) == 0) {
+            return "SELF";
+        }
+
+        // we're dealing with a path of a directory, we need to establish the parent is us
+        // or a child directory
+        const auto penultimateSep = path.rfind('/', lastSep);
+        const auto dirSegment = path.substr(penultimateSep+1, penultimateSep - lastSep);
+
+        return dirSegment;
     }
 
     void parseHashCache()
@@ -816,7 +876,8 @@ private:
                 SG_LOG(SG_TERRASYNC, SG_WARN, "invalid entry in '" << cachePath << "': '" << line << "' (ignoring line)");
                 continue;
             }
-            const std::string nameData = simgear::strutils::strip(tokens[0]);
+            
+            const auto nameData = fixupEntryName(simgear::strutils::strip(tokens[0]));
             const std::string timeData = simgear::strutils::strip(tokens[1]);
             const std::string sizeData = simgear::strutils::strip(tokens[2]);
             const std::string hashData = simgear::strutils::strip(tokens[3]);
@@ -835,11 +896,10 @@ private:
         }
     }
 
-    void updatedFileContents(const SGPath& p, const std::string& newHash) const
+    void updatedFileContents(const SGPath& p, const std::string& key, const std::string& newHash) const
     {
         // remove the existing entry
-        const auto ps = p.utf8Str();
-        auto it = hashes.find(ps);
+        auto it = hashes.find(key);
         if (it != hashes.end()) {
             hashes.erase(it);
             hashCacheDirty = true;
@@ -855,11 +915,11 @@ private:
         p2.set_cached(true);
 
         HashCacheEntry entry;
-        entry.filePath = ps;
+        entry.filePath = key;
         entry.hashHex = newHash;
         entry.modTime = p2.modTime();
         entry.lengthBytes = p2.sizeInBytes();
-        hashes.insert(std::make_pair(ps, entry));
+        hashes.insert(std::make_pair(key, entry));
 
         hashCacheDirty = true;
     }
@@ -948,10 +1008,9 @@ void HTTPRepository::process()
 
 void HTTPRepoPrivate::checkForComplete()
 {
-  if (pendingTasks.empty() && activeRequests.empty() &&
-      queuedRequests.empty()) {
-    isUpdating = false;
-  }
+    if (pendingTasks.empty() && activeRequests.empty() && queuedRequests.empty()) {
+        isUpdating = false;
+    }
 }
 
 size_t HTTPRepository::bytesToDownload() const
@@ -1217,7 +1276,7 @@ HTTPRepository::failure() const
               return;
             }
 
-            std::string curHash = _directory->hashForPath(path());
+            std::string curHash = _directory->hashForSelf();
             if (hash != curHash) {
               simgear::Dir d(_directory->absolutePath());
               if (!d.exists()) {
