@@ -210,7 +210,6 @@ void VPBTechnique::init(int dirtyMask, bool assumeMultiThreaded)
             buffer->_landGeode->setStateSet(landStateset);
             osg::StateSet* seaStateset = read_buffer->_seaGeode->getStateSet();
             buffer->_seaGeode->setStateSet(seaStateset);
-            buffer->_waterRasterTexture = read_buffer->_waterRasterTexture;
             buffer->_BVHMaterialMap = read_buffer->_BVHMaterialMap;
         }
         else
@@ -262,7 +261,7 @@ void VPBTechnique::init(int dirtyMask, bool assumeMultiThreaded)
 Locator* VPBTechnique::computeMasterLocator()
 {
     osgTerrain::Layer* elevationLayer = _terrainTile->getElevationLayer();
-    osgTerrain::Layer* colorLayer = _terrainTile->getColorLayer(0);
+    osgTerrain::Layer* colorLayer = _terrainTile->getColorLayer(LANDCLASS_RASTER_INDEX);
 
     Locator* elevationLocator = elevationLayer ? elevationLayer->getLocator() : 0;
     Locator* colorLocator = colorLayer ? colorLayer->getLocator() : 0;
@@ -282,7 +281,7 @@ osg::Vec3d VPBTechnique::computeCenter(BufferData& buffer)
     if (!buffer._masterLocator) return osg::Vec3d(0.0,0.0,0.0);
 
     osgTerrain::Layer* elevationLayer = _terrainTile->getElevationLayer();
-    osgTerrain::Layer* colorLayer = _terrainTile->getColorLayer(0);
+    osgTerrain::Layer* colorLayer = _terrainTile->getColorLayer(LANDCLASS_RASTER_INDEX);
 
     Locator* elevationLocator = elevationLayer ? elevationLayer->getLocator() : 0;
     Locator* colorLocator = colorLayer ? colorLayer->getLocator() : 0;
@@ -870,7 +869,7 @@ void VPBTechnique::generateGeometry(BufferData& buffer, const osg::Vec3d& center
 
     Terrain* terrain = _terrainTile->getTerrain();
     osgTerrain::Layer* elevationLayer = _terrainTile->getElevationLayer();
-    osgTerrain::Layer* colorLayer = _terrainTile->getColorLayer(0);
+    osgTerrain::Layer* colorLayer = _terrainTile->getColorLayer(LANDCLASS_RASTER_INDEX);
 
     // Determine the correct Effect for this, based on a material lookup taking into account
     // the lat/lon of the center.
@@ -1563,8 +1562,8 @@ void VPBTechnique::applyColorLayers(BufferData& buffer, osg::ref_ptr<SGMaterialC
             landStateset->setTextureAttributeAndModes(1, atlas->getImage(), osg::StateAttribute::ON);
 
             // Get a coastline texture, if available.
-            buffer._waterRasterTexture = getCoastlineTexture(bucket);
-            landStateset->setTextureAttributeAndModes(7, buffer._waterRasterTexture, osg::StateAttribute::ON);
+            osg::Texture2D* waterRasterTexture = getCoastlineTexture(bucket);
+            landStateset->setTextureAttributeAndModes(7, waterRasterTexture, osg::StateAttribute::ON);
             
             // Generate a water texture so we can use the water shader
             osg::ref_ptr<osg::Texture2D> waterTexture  = new osg::Texture2D;
@@ -1584,7 +1583,7 @@ void VPBTechnique::applyColorLayers(BufferData& buffer, osg::ref_ptr<SGMaterialC
             osg::StateSet* seaStateset = buffer._seaGeode->getOrCreateStateSet();
             seaStateset->setTextureAttributeAndModes(0, texture);
             seaStateset->setTextureAttributeAndModes(1, atlas->getImage(), osg::StateAttribute::ON);
-            seaStateset->setTextureAttributeAndModes(7, buffer._waterRasterTexture, osg::StateAttribute::ON);
+            seaStateset->setTextureAttributeAndModes(7, waterRasterTexture, osg::StateAttribute::ON);
             seaStateset->setTextureAttributeAndModes(8, waterTexture);
             seaStateset->addUniform(new osg::Uniform(VPBTechnique::PHOTO_SCENERY, true));
             seaStateset->addUniform(new osg::Uniform(VPBTechnique::MODEL_OFFSET, (osg::Vec3f) buffer._transform->getMatrix().getTrans()));
@@ -1598,7 +1597,7 @@ void VPBTechnique::applyColorLayers(BufferData& buffer, osg::ref_ptr<SGMaterialC
     if (!photoScenery) {
         // Either photoscenery is turned off, or we failed to find a suitable texture.
 
-        osgTerrain::Layer* colorLayer = _terrainTile->getColorLayer(0);
+        osgTerrain::Layer* colorLayer = _terrainTile->getColorLayer(LANDCLASS_RASTER_INDEX);
         if (!colorLayer) return;
 
         osg::Image* image = colorLayer->getImage();
@@ -1647,14 +1646,14 @@ void VPBTechnique::applyColorLayers(BufferData& buffer, osg::ref_ptr<SGMaterialC
 
         texture2D->setWrap(osg::Texture::WRAP_S,osg::Texture::CLAMP_TO_EDGE);
         texture2D->setWrap(osg::Texture::WRAP_T,osg::Texture::CLAMP_TO_EDGE);
-
-        buffer._waterRasterTexture = getCoastlineTexture(bucket);
+        
+        osg::Texture2D* waterRasterTexture = getCoastlineTexture(bucket);
 
         osg::StateSet* landStateset = buffer._landGeode->getOrCreateStateSet();
 
         landStateset->setTextureAttributeAndModes(0, texture2D, osg::StateAttribute::ON);
         landStateset->setTextureAttributeAndModes(1, atlas->getImage(), osg::StateAttribute::ON);
-        landStateset->setTextureAttributeAndModes(7, buffer._waterRasterTexture, osg::StateAttribute::ON);
+        landStateset->setTextureAttributeAndModes(7, waterRasterTexture, osg::StateAttribute::ON);
         landStateset->addUniform(new osg::Uniform(VPBTechnique::PHOTO_SCENERY, false));
         landStateset->addUniform(new osg::Uniform(VPBTechnique::MODEL_OFFSET, (osg::Vec3f) buffer._transform->getMatrix().getTrans()));
         atlas->addUniforms(landStateset);
@@ -1663,47 +1662,59 @@ void VPBTechnique::applyColorLayers(BufferData& buffer, osg::ref_ptr<SGMaterialC
         osg::StateSet* seaStateset = buffer._seaGeode->getOrCreateStateSet();
         seaStateset->setTextureAttributeAndModes(0, texture2D, osg::StateAttribute::ON);
         seaStateset->setTextureAttributeAndModes(1, atlas->getImage(), osg::StateAttribute::ON);
-        seaStateset->setTextureAttributeAndModes(7, buffer._waterRasterTexture, osg::StateAttribute::ON);
+        seaStateset->setTextureAttributeAndModes(7, waterRasterTexture, osg::StateAttribute::ON);
         seaStateset->addUniform(new osg::Uniform(VPBTechnique::PHOTO_SCENERY, false));
         seaStateset->addUniform(new osg::Uniform(VPBTechnique::MODEL_OFFSET, (osg::Vec3f) buffer._transform->getMatrix().getTrans()));
         atlas->addUniforms(seaStateset);
     }
 }
 
-// Get a pre-generated coastline texture.  There are two possible locations
+// Get a pre-generated coastline texture.  There are three possible locations
+//  - Attached to the terrain tile already (from a previous rendering)
 //  - Inside the vpb directory adjacent to this tile file.
 //  - Inside a 1x1 degree zipped file, which we can access using OSGs archive loader.
 osg::Texture2D* VPBTechnique::getCoastlineTexture(const SGBucket bucket)
 {
-    auto tileID = _terrainTile->getTileID();
-    std::string filePath = "vpb/" + bucket.gen_vpb_filename(tileID.level, tileID.x, tileID.y, "coastline") + ".png";
-    std::string archiveFilePath = "vpb/" + bucket.gen_vpb_archive_filename(tileID.level, tileID.x, tileID.y, "coastline") + ".png";
-    SG_LOG(SG_TERRAIN, SG_DEBUG, "Looking for coastline texture in " << filePath << " and " << archiveFilePath);
-
-    // Check for the normal file first.  We go straight to the implementation here because we're already deep within
-    // the registry code stack.
-    osgDB::Registry* registry = osgDB::Registry::instance();
-    osgDB::ReaderWriter::ReadResult result = registry->readImageImplementation(filePath, _options);
-    if (result.notFound()) {
-        // Check for the archive file next.  Note we only go down this path on a notFound() to avoid
-        // masking errors.
-        result = registry->readImageImplementation(archiveFilePath, _options);
-    }
-
+    osgTerrain::ImageLayer* coastLayer = static_cast<osgTerrain::ImageLayer*>(_terrainTile->getColorLayer(COASTLINE_RASTER_INDEX));
     osg::Image* coastImage;
 
-    if (result.success()) {
-        SG_LOG(SG_TERRAIN, SG_DEBUG, "Loaded coastline texture from " << filePath << " or " << archiveFilePath << " " << result.statusMessage());
-        coastImage = result.getImage();
+    if ((coastLayer != nullptr) && (coastLayer->getImage() != nullptr)) {
+        coastImage = coastLayer->getImage();
     } else {
-        // Create a simple image so there's something to query which will be land.
-        coastImage = new osg::Image();
-        coastImage->allocateImage(1, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE);
-        coastImage->setColor(osg::Vec4f(0.0f,0.0f,0.0f,0.0f), 0,0);
+        auto tileID = _terrainTile->getTileID();
+        std::string filePath = "vpb/" + bucket.gen_vpb_filename(tileID.level, tileID.x, tileID.y, "coastline") + ".png";
+        std::string archiveFilePath = "vpb/" + bucket.gen_vpb_archive_filename(tileID.level, tileID.x, tileID.y, "coastline") + ".png";
+        SG_LOG(SG_TERRAIN, SG_DEBUG, "Looking for coastline texture in " << filePath << " and " << archiveFilePath);
+
+        // Check for the normal file first.  We go straight to the implementation here because we're already deep within
+        // the registry code stack.
+        osgDB::Registry* registry = osgDB::Registry::instance();
+        osgDB::ReaderWriter::ReadResult result = registry->readImageImplementation(filePath, _options);
+        if (result.notFound()) {
+            // Check for the archive file next.  Note we only go down this path on a notFound() to avoid
+            // masking errors.
+            result = registry->readImageImplementation(archiveFilePath, _options);
+        }
+
+        if (result.success()) {
+            SG_LOG(SG_TERRAIN, SG_DEBUG, "Loaded coastline texture from " << filePath << " or " << archiveFilePath << " " << result.statusMessage());
+            coastImage = result.getImage();
+            coastImage->flipVertical();
+        } else {
+            // Create a simple image so there's something to query which will be land.
+            coastImage = new osg::Image();
+            coastImage->allocateImage(1, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE);
+            coastImage->setColor(osg::Vec4f(0.0f,0.0f,0.0f,0.0f), 0,0);
+        }
+
+        if (coastLayer == nullptr) coastLayer = new osgTerrain::ImageLayer(coastImage);
+        else coastLayer->setImage(coastImage);      
+
+        // Now save off into the terrain Tile for future use
+        _terrainTile->setColorLayer(COASTLINE_RASTER_INDEX, coastLayer);
     }
 
     osg::Texture2D* coastlineTexture = new osg::Texture2D(coastImage);
-    coastlineTexture->getImage()->flipVertical();
     coastlineTexture->setMaxAnisotropy(16.0f);
     coastlineTexture->setResizeNonPowerOfTwoHint(false);
     coastlineTexture->setFilter(osg::Texture::MIN_FILTER, osg::Texture::NEAREST_MIPMAP_NEAREST);
@@ -1720,14 +1731,38 @@ double VPBTechnique::det2(const osg::Vec2d a, const osg::Vec2d b)
 
 const int VPBTechnique::getLandclass(const osg::Vec2d p)
 {
-    osgTerrain::Layer* colorLayer = _terrainTile->getColorLayer(0);
+    // Two sources of landclass data - the coastline texture and the main landclass raster.
+    // Check the coastline first, as it over-rides the landclass raster
+
+    const osgTerrain::Layer* coastlineLayer = _terrainTile->getColorLayer(COASTLINE_RASTER_INDEX);
+    if (coastlineLayer) {
+        const osg::Image* coastImage = coastlineLayer->getImage();
+        if (coastImage && coastImage->valid()) {
+            unsigned int tx = (unsigned int) (coastImage->s() * p.x()) % coastImage->s();
+            unsigned int ty = (unsigned int) (coastImage->t() * p.y()) % coastImage->t();
+            const osg::Vec4 tc = coastImage->getColor(tx, ty);
+
+            if (tc.b() > 0.5f) {
+                // It's water of some kind
+                if (tc.g() > 0.5f) {
+                    // It's inland water.  
+                    return INLAND_WATER_LANDCLASS;
+                } else {
+                    // It's coastline
+                    return OCEAN_LANDCLASS;
+                }
+            }
+        }
+    }
+
+    const osgTerrain::Layer* colorLayer = _terrainTile->getColorLayer(LANDCLASS_RASTER_INDEX);
 
     if (!colorLayer) {
         SG_LOG(SG_TERRAIN, SG_ALERT, "No landclass image for " << _terrainTile->getTileID().x << " " << _terrainTile->getTileID().y << " " << _terrainTile->getTileID().level);
         return 0;
     }
 
-    osg::Image* image = colorLayer->getImage();
+    const osg::Image* image = colorLayer->getImage();
     if (!image || ! image->valid()) {
         SG_LOG(SG_TERRAIN, SG_ALERT, "No landclass image for " << _terrainTile->getTileID().x << " " << _terrainTile->getTileID().y << " " << _terrainTile->getTileID().level);
         return 0;
@@ -1765,7 +1800,7 @@ void VPBTechnique::applyMaterialsTesselated(BufferData& buffer, osg::ref_ptr<SGM
     assert(_useTessellation);
     if (!matcache) return;
 
-    osgTerrain::Layer* colorLayer = _terrainTile->getColorLayer(0);
+    osgTerrain::Layer* colorLayer = _terrainTile->getColorLayer(LANDCLASS_RASTER_INDEX);
 
     if (!colorLayer) {
         SG_LOG(SG_TERRAIN, SG_ALERT, "No landclass image for " << _terrainTile->getTileID().x << " " << _terrainTile->getTileID().y << " " << _terrainTile->getTileID().level);
@@ -2022,7 +2057,7 @@ void VPBTechnique::applyMaterialsTriangles(BufferData& buffer, osg::ref_ptr<SGMa
 
     const osg::Array* vertices = buffer._landGeometry->getVertexArray();
     const osg::Array* texture_coords = buffer._landGeometry->getTexCoordArray(0);
-    osgTerrain::Layer* colorLayer = _terrainTile->getColorLayer(0);
+    osgTerrain::Layer* colorLayer = _terrainTile->getColorLayer(LANDCLASS_RASTER_INDEX);
 
     if (!colorLayer) {
         SG_LOG(SG_TERRAIN, SG_ALERT, "No landclass image for " << _terrainTile->getTileID().x << " " << _terrainTile->getTileID().y << " " << _terrainTile->getTileID().level);
@@ -2236,7 +2271,7 @@ void VPBTechnique::applyMaterialsTriangles(BufferData& buffer, osg::ref_ptr<SGMa
 osg::Image* VPBTechnique::generateWaterTexture(Atlas* atlas) {  
     osg::Image* waterTexture = new osg::Image();
 
-    osgTerrain::Layer* colorLayer = _terrainTile->getColorLayer(0);
+    osgTerrain::Layer* colorLayer = _terrainTile->getColorLayer(LANDCLASS_RASTER_INDEX);
     if (!colorLayer) return waterTexture;
 
     osg::Image* image = colorLayer->getImage();
@@ -2413,8 +2448,10 @@ bool VPBTechnique::checkAgainstElevationConstraints(osg::Vec3d origin, osg::Vec3
 
 bool VPBTechnique::checkAgainstWaterConstraints(BufferData& buffer, osg::Vec2d point)
 {
-    if (! buffer._waterRasterTexture) return false;
-    osg::Image* waterRaster = buffer._waterRasterTexture->getImage();
+
+    osgTerrain::Layer* coastLayer = _terrainTile->getColorLayer(COASTLINE_RASTER_INDEX);
+    if (coastLayer == nullptr) return false;
+    osg::Image* waterRaster = coastLayer->getImage();
     if (waterRaster && waterRaster->getColor(point).b() > 0.05f) {
         // B channel contains water information.
         return true;

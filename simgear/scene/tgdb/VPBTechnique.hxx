@@ -386,6 +386,15 @@ class VPBTechnique : public TerrainTechnique
         inline static std::map<int, LoadStat> _loadStats;
         inline static SGPropertyNode* _statsPropertyNode;
         inline static SGPropertyNode* _useTessellationPropNode;
+
+        inline static const int LANDCLASS_RASTER_INDEX = 0;
+        inline static const int COASTLINE_RASTER_INDEX = 1;
+
+        // Landclasses to use for coastline/water rasters.  Ideally the coastline/water raster
+        // would use landclass values itself, but as it doesn't we have to do the mapping in the
+        // code.
+        inline static const int INLAND_WATER_LANDCLASS = 41;
+        inline static const int OCEAN_LANDCLASS = 44;
 };
 
 };
