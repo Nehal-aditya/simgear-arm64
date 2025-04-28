@@ -1549,7 +1549,7 @@ void VPBTechnique::applyColorLayers(BufferData& buffer, osg::ref_ptr<SGMaterialC
             // Get a coastline texture, if available.
             osg::Texture2D* waterRasterTexture = getCoastlineTexture(bucket);
             landStateset->setTextureAttributeAndModes(7, waterRasterTexture, osg::StateAttribute::ON);
-
+            
             // Generate a water texture so we can use the water shader
             osg::ref_ptr<osg::Texture2D> waterTexture  = new osg::Texture2D;
             waterTexture->setImage(generateWaterTexture(atlas));
