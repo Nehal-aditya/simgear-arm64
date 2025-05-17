@@ -291,7 +291,7 @@ class VPBTechnique : public TerrainTechnique
                 return true;
             }
 
-            bool hasSea() { return _hasSea; }
+            bool hasSea() { return _hasSea; } 
 
             Locator*                        _masterLocator;
             const osg::Vec3d                _centerModel;
