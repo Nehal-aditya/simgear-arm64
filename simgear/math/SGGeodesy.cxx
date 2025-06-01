@@ -638,15 +638,27 @@ SGGeodesy::intersection(const SGGeod& e1, const SGGeod& e2,
   auto cand1 = SGGeod::fromRad(lon, lat);
   auto cand2 = cand1.opposing();
 
-  double minDist1 = distanceM(cand1, e1);
-  minDist1 = std::min(minDist1, distanceM(cand1, e2));
-  minDist1 = std::min(minDist1, distanceM(cand1, e3));
-  minDist1 = std::min(minDist1, distanceM(cand1, e4));
+  double minDist1 = SGLimits<double>::max();
+  try {
+      minDist1 = std::min(minDist1, distanceM(cand1, e1));
+      minDist1 = std::min(minDist1, distanceM(cand1, e2));
+      minDist1 = std::min(minDist1, distanceM(cand1, e3));
+      minDist1 = std::min(minDist1, distanceM(cand1, e4));
+  } catch (const std::exception& e) {
+      // Don't care
+  }
 
-  double minDist2 = distanceM(cand2, e1);
-  minDist2 = std::min(minDist2, distanceM(cand2, e2));
-  minDist2 = std::min(minDist2, distanceM(cand2, e3));
-  minDist2 = std::min(minDist2, distanceM(cand2, e4));
+
+  double minDist2 = SGLimits<double>::max();
+  try {
+      minDist2 = std::min(minDist2, distanceM(cand2, e1));
+      minDist2 = std::min(minDist2, distanceM(cand2, e2));
+      minDist2 = std::min(minDist2, distanceM(cand2, e3));
+      minDist2 = std::min(minDist2, distanceM(cand2, e4));
+  } catch (const std::exception& e) {
+      // Don't care
+  }
+
 
   if (minDist1 < minDist2) {
     return cand1;
