@@ -100,6 +100,8 @@ macos-build:
       -D ENABLE_SIMD=OFF
       -D CMAKE_PREFIX_PATH="$CI_PROJECT_DIR/osg-dist;$CI_PROJECT_DIR/dist"
       -D CMAKE_OSX_ARCHITECTURES=arm64
+      -D ENABLE_VIDEO_RECORD:BOOL=OFF
+
     - cmake --build $BUILD_DIR
     - cmake --build $BUILD_DIR --target install
   needs:
@@ -137,7 +139,9 @@ macos-x64-build:
       -D CMAKE_INSTALL_PREFIX=$PREFIX_DIR
       -D CMAKE_PREFIX_PATH="$CI_PROJECT_DIR/osg-dist;$CI_PROJECT_DIR/dist"
       -D CMAKE_OSX_ARCHITECTURES=x86_64
-      -DENABLE_TESTS:BOOL=OFF
+      -D ENABLE_TESTS:BOOL=OFF
+      -D ENABLE_VIDEO_RECORD:BOOL=OFF
+
     - cmake --build $BUILD_DIR
     - cmake --build $BUILD_DIR --target install
   needs:
