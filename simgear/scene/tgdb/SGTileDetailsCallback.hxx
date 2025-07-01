@@ -22,6 +22,7 @@
 // $Id$
 
 
+#include <memory>
 #ifdef HAVE_CONFIG_H
 #  include <simgear_config.h>
 #endif
@@ -323,12 +324,11 @@ public:
             
             if ((building_coverage == 0) && (group_count ==0))
                 continue;
-            
-            SGBuildingBin* bin = NULL;
-            
+
+            SGBuildingBinRef bin;
             if (building_coverage > 0) {
                 // REVIEW: Memory Leak - 317,405 (544 direct, 316,861 indirect) bytes in 4 blocks are definitely lost
-                bin = new SGBuildingBin(mat, useVBOs);                
+                bin = std::make_shared<SGBuildingBin>(mat, useVBOs);
                 randomBuildings.push_back(bin);
             }
             

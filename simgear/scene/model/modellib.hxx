@@ -46,6 +46,9 @@ class SGModelLib final
 public:
     typedef osg::Node *(*panel_func)(SGPropertyNode *);
 
+    using NodeRef = osg::ref_ptr<osg::Node>;
+    using PagedLODRef = osg::ref_ptr<osg::PagedLOD>;
+
     static void init(const std::string &root_dir, SGPropertyNode* root);
 
     static void resetPropertyRoot();
@@ -54,34 +57,34 @@ public:
 
     // Load a 3D model (any format)
     // data->modelLoaded() will be called after the model is loaded
-    static osg::Node* loadModel(const std::string &path,
-                                SGPropertyNode *prop_root = NULL,
-                                SGModelData *data=0, bool load2DPanels=false,
-                                bool autoTooltipsMaster=false,
-                                int autoTooltipsMasterMax=0);
+    static NodeRef loadModel(const std::string& path,
+                             SGPropertyNode* prop_root = NULL,
+                             SGModelData* data = 0, bool load2DPanels = false,
+                             bool autoTooltipsMaster = false,
+                             int autoTooltipsMasterMax = 0);
 
     // Load a 3D model (any format) through the DatabasePager.
     // This function initially just returns a proxy node that refers to
     // the model file. Once the viewer steps onto that node the
     // model will be loaded.
-    static osg::Node* loadDeferredModel(const std::string &path,
-                                        SGPropertyNode *prop_root = NULL,
-                                        SGModelData *data=0);
+    static NodeRef loadDeferredModel(const std::string& path,
+                                     SGPropertyNode* prop_root = NULL,
+                                     SGModelData* data = 0);
     // Load a 3D model (any format) through the DatabasePager.
     // This function initially just returns a PagedLOD node that refers to
     // the model file. Once the viewer steps onto that node the
     // model will be loaded. When the viewer does no longer reference this
     // node for a long time the node is unloaded again.
-    static osg::PagedLOD* loadPagedModel(SGPropertyNode *prop_root,
-                                      SGModelData *data,
+    static PagedLODRef loadPagedModel(SGPropertyNode* prop_root,
+                                      SGModelData* data,
                                       SGModelLOD model_lods);
-    static osg::PagedLOD* loadPagedModel(const std::string &path,
-                                     SGPropertyNode *prop_root = NULL,
-                                     SGModelData *data=0);
+    static PagedLODRef loadPagedModel(const std::string& path,
+                                      SGPropertyNode* prop_root = NULL,
+                                      SGModelData* data = 0);
 
-    static osg::PagedLOD* loadPagedModel(std::vector<std::string> paths,
-                                         SGPropertyNode* prop_root = NULL,
-                                         SGModelData* data = 0);
+    static PagedLODRef loadPagedModel(std::vector<std::string> paths,
+                                      SGPropertyNode* prop_root = NULL,
+                                      SGModelData* data = 0);
 
     static std::string findDataFile(const std::string& file,
       const osgDB::Options* opts = nullptr,

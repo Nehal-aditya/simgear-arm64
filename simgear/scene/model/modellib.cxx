@@ -99,39 +99,32 @@ std::string SGModelLib::findDataFile(const SGPath& file,
 }
 
 
-SGModelLib::SGModelLib()
-{
-}
+SGModelLib::SGModelLib() = default;
 
-SGModelLib::~SGModelLib()
-{
-}
+SGModelLib::~SGModelLib() = default;
 
 namespace
 {
-osg::Node* loadFile(const string& path, SGReaderWriterOptions* options)
+
+SGModelLib::NodeRef loadFile(const string& path, SGReaderWriterOptions* options)
 {
     using namespace osg;
-    using namespace osgDB;
     if (boost::iends_with(path, ".ac") || boost::iends_with(path, ".obj")) {
         options->setInstantiateEffects(true);
     }
 
-    ref_ptr<Node> model = readRefNodeFile(path, options);
-    if (!model)
-        return 0;
-    else
-     return model.release();
-}
+    return osgDB::readRefNodeFile(path, options);
 }
 
-osg::Node*
-SGModelLib::loadModel(const string &path,
-                       SGPropertyNode *prop_root,
-                       SGModelData *data,
-                       bool load2DPanels,
-                       bool autoTooltipsMaster,
-                       int autoTooltipsMasterMax)
+} // namespace
+
+SGModelLib::NodeRef
+SGModelLib::loadModel(const string& path,
+                      SGPropertyNode* prop_root,
+                      SGModelData* data,
+                      bool load2DPanels,
+                      bool autoTooltipsMaster,
+                      int autoTooltipsMasterMax)
 {
     osg::ref_ptr<SGReaderWriterOptions> opt;
     opt = SGReaderWriterOptions::copyOrCreate(osgDB::Registry::instance()->getOptions());
@@ -146,18 +139,17 @@ SGModelLib::loadModel(const string &path,
     opt->setAutoTooltipsMaster(autoTooltipsMaster);
     opt->setAutoTooltipsMasterMax(autoTooltipsMasterMax);
 
-    osg::Node *n = loadFile(path, opt.get());
+    auto n = loadFile(path, opt.get());
     if (n && n->getName().empty())
         n->setName("Direct loaded model \"" + path + "\"");
     return n;
-
 }
 
-osg::Node*
-SGModelLib::loadDeferredModel(const string &path, SGPropertyNode *prop_root,
-                             SGModelData *data)
+SGModelLib::NodeRef
+SGModelLib::loadDeferredModel(const string& path, SGPropertyNode* prop_root,
+                              SGModelData* data)
 {
-    osg::ProxyNode* proxyNode = new osg::ProxyNode;
+    osg::ref_ptr<osg::ProxyNode> proxyNode = new osg::ProxyNode;
     proxyNode->setLoadingExternalReferenceMode(osg::ProxyNode::DEFER_LOADING_TO_DATABASE_PAGER);
     proxyNode->setFileName(0, path);
 
@@ -186,11 +178,11 @@ SGModelLib::loadDeferredModel(const string &path, SGPropertyNode *prop_root,
  * Load a set of models at different LOD range_nearest
  *
  */
-osg::PagedLOD*
-SGModelLib::loadPagedModel(SGPropertyNode *prop_root, SGModelData *data, SGModelLOD model_lods)
+SGModelLib::PagedLODRef
+SGModelLib::loadPagedModel(SGPropertyNode* prop_root, SGModelData* data, SGModelLOD model_lods)
 {
     unsigned int simple_models = 0;
-    osg::PagedLOD *plod = new osg::PagedLOD;
+    PagedLODRef plod = new osg::PagedLOD;
 
     osg::ref_ptr<SGReaderWriterOptions> opt;
     opt = SGReaderWriterOptions::copyOrCreate(osgDB::Registry::instance()->getOptions());
@@ -224,18 +216,18 @@ SGModelLib::loadPagedModel(SGPropertyNode *prop_root, SGModelData *data, SGModel
     return plod;
 }
 
-osg::PagedLOD*
-SGModelLib::loadPagedModel(const string &path, SGPropertyNode *prop_root,
-                           SGModelData *data)
+SGModelLib::PagedLODRef
+SGModelLib::loadPagedModel(const string& path, SGPropertyNode* prop_root,
+                           SGModelData* data)
 {
     SGModelLOD model_lods;
     model_lods.insert(path, 0.0, 50.0*SG_NM_TO_METER);
     return SGModelLib::loadPagedModel(prop_root, data, model_lods);
 }
 
-osg::PagedLOD*
-SGModelLib::loadPagedModel(std::vector<string> paths, SGPropertyNode *prop_root,
-                           SGModelData *data)
+SGModelLib::PagedLODRef
+SGModelLib::loadPagedModel(std::vector<string> paths, SGPropertyNode* prop_root,
+                           SGModelData* data)
 {
     SGModelLOD model_lods;
     for(unsigned int i = 0; i < paths.size(); i++) {

@@ -19,6 +19,7 @@
 // Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
 //
 
+#include <memory>
 #ifdef HAVE_CONFIG_H
 #  include <simgear_config.h>
 #endif
@@ -301,7 +302,7 @@ struct ReaderWriterSTG::_ModelBin {
                         }
 
                         const auto path = SGPath(b._filename);
-                        SGBuildingBin* buildingBin = new SGBuildingBin(path, mat, useVBOs);
+                        auto buildingBin = std::make_shared<SGBuildingBin>(path, mat, useVBOs);
 
                         SGBuildingBinList bbList;
                         bbList.push_back(buildingBin);
@@ -312,10 +313,6 @@ struct ReaderWriterSTG::_ModelBin {
                         matrixTransform->setDataVariance(osg::Object::STATIC);
                         matrixTransform->addChild(createRandomBuildings(bbList, osg::Matrix::identity(), _options));
                         group->addChild(matrixTransform);
-
-                        std::for_each(bbList.begin(), bbList.end(), [](SGBuildingBin* bb) {
-                            delete bb;
-                        });
                     }
                 }
             }

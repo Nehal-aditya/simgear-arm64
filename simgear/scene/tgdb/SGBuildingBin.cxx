@@ -950,7 +950,7 @@ typedef QuadTreeBuilder<LOD*, SGBuildingBin::BuildingInstance, MakeBuildingLeaf,
       SGBuildingBinList::iterator i;
 
       for (i = buildings.begin(); i != buildings.end(); ++i) {
-          SGBuildingBin* bin = *i;
+          SGBuildingBinRef bin = *i;
           ref_ptr<Group> group = bin->createBuildingsGroup(transInv, options);
 
           for (size_t j = 0; j < group->getNumChildren(); ++j) {

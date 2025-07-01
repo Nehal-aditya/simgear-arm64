@@ -218,8 +218,10 @@ public:
 
 };
 
+using SGBuildingBinRef = std::shared_ptr<SGBuildingBin>;
+
 // List of buildings
-typedef std::list<SGBuildingBin*> SGBuildingBinList;
+typedef std::vector<SGBuildingBinRef> SGBuildingBinList;
 
 
 osg::Group* createRandomBuildings(SGBuildingBinList& buildinglist, const osg::Matrix& transform,
