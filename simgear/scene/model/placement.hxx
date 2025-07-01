@@ -41,10 +41,10 @@ public:
   SGModelPlacement ();
   virtual ~SGModelPlacement ();
 
-  virtual void init( osg::Node* model );
+  virtual void init(osg::ref_ptr<osg::Node> model);
   void clear();
-  void add( osg::Node* model );
-  
+  void add(osg::ref_ptr<osg::Node> model);
+
   virtual void update();
 
   virtual osg::Node* getSceneGraph () { return _selector.get(); }

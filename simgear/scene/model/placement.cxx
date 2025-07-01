@@ -33,8 +33,7 @@ SGModelPlacement::~SGModelPlacement ()
 {
 }
 
-void
-SGModelPlacement::init( osg::Node * model )
+void SGModelPlacement::init(osg::ref_ptr<osg::Node> model)
 {
   // remove previous models (in case of reinit)
   _transform->removeChild(0, _transform->getNumChildren());
@@ -44,8 +43,7 @@ SGModelPlacement::init( osg::Node * model )
   _selector->setValue(0, 1);
 }
 
-void
-SGModelPlacement::add( osg::Node* model )
+void SGModelPlacement::add(osg::ref_ptr<osg::Node> model)
 {
     if (model != 0) {
         _transform->addChild(model);
