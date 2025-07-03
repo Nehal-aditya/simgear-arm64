@@ -53,12 +53,14 @@
 typedef std::list<SGLightBin> SGLightListBin;
 typedef std::list<SGDirectionalLightBin> SGDirectionalLightListBin;
 
+using NodeRef = osg::ref_ptr<osg::Node>;
+
 using namespace simgear;
 
 using ReadResult = osgDB::ReaderWriter::ReadResult;
 
 // QuadTreeBuilder is used by Random Objects Generator
-typedef std::pair<osg::Node*, int> ModelLOD;
+typedef std::pair<NodeRef, int> ModelLOD;
 struct MakeQuadLeaf {
     osg::LOD* operator() () const { return new osg::LOD; }
 };
@@ -974,7 +976,7 @@ public:
           SGMatModelBin::MatModel obj = randomModels.getMatModel(i);
 
           SGPropertyNode* root = _options->getPropertyNode()->getRootNode();
-          osg::ref_ptr<osg::Node> node = obj.model->get_random_model(root, &seed);
+          NodeRef node = obj.model->get_random_model(root, &seed);
 
           // Create a matrix to place the object in the correct
           // location, and then apply the rotation matrix created
@@ -996,8 +998,8 @@ public:
                                                      osg::Vec3d(0.0, 0.0, 1.0)));
           }
 
-          osg::MatrixTransform* position =
-            new osg::MatrixTransform(transformMat);
+          osg::ref_ptr<osg::MatrixTransform> position =
+              new osg::MatrixTransform(transformMat);
           position->setName("positionRandomModel");
           position->addChild(node);
           models.push_back(ModelLOD(position, obj.lod));
@@ -1046,7 +1048,7 @@ public:
     /// The original options to use for this bunch of models
     osg::ref_ptr<SGReaderWriterOptions>     _options;
     string                                  _path;
-    osg::ref_ptr<osg::Node>                 _rootNode;
+    NodeRef _rootNode;
     SGVec3d                                 _gbs_center;
     bool                                    _randomSurfaceLightsComputed;
     bool                                    _tileRandomObjectsComputed;

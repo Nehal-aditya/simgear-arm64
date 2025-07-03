@@ -109,7 +109,7 @@ SGMatModel::load_models( SGPropertyNode *prop_root )
     // Load model only on demand
     if (!_models_loaded) {
         for (unsigned int i = 0; i < _paths.size(); i++) {
-            osg::Node* entity = SGModelLib::loadModel(_paths[i], prop_root);
+            auto entity = SGModelLib::loadModel(_paths[i], prop_root);
             if (entity != 0) {
                 // FIXME: this stuff can be handled
                 // in the XML wrapper as well (at least,
