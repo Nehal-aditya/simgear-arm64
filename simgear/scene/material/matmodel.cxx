@@ -141,12 +141,12 @@ SGMatModel::load_models( SGPropertyNode *prop_root )
   _models_loaded = true;
 }
 
-osg::Node*
-SGMatModel::get_random_model( SGPropertyNode *prop_root, mt* seed )
+osg::ref_ptr<osg::Node>
+SGMatModel::get_random_model(SGPropertyNode* prop_root, mt* seed)
 {
   load_models( prop_root ); // comment this out if preloading models
   int nModels = _models.size();
-  return _models[mt_rand(seed) * nModels].get();
+  return _models[mt_rand(seed) * nModels];
 }
 
 double

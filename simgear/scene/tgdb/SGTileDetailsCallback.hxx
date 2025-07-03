@@ -974,7 +974,7 @@ public:
           SGMatModelBin::MatModel obj = randomModels.getMatModel(i);
 
           SGPropertyNode* root = _options->getPropertyNode()->getRootNode();
-          osg::Node* node = obj.model->get_random_model(root, &seed);
+          osg::ref_ptr<osg::Node> node = obj.model->get_random_model(root, &seed);
 
           // Create a matrix to place the object in the correct
           // location, and then apply the rotation matrix created
