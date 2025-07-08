@@ -474,8 +474,8 @@ SGSampleGroup *SGSoundMgr::find( const std::string &refname, bool create ) {
     if ( sample_grp_it == d->_sample_groups.end() ) {
         // sample group was not found.
         if (create) {
+            // creating a group implicitly calls add()
             SGSampleGroup* sgrp = new SGSampleGroup(this, refname);
-            add( sgrp, refname );
             return sgrp;
         }
         else 
