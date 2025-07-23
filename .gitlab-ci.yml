@@ -22,7 +22,7 @@ workflow:
     - if: $CI_COMMIT_REF_PROTECTED == "true"
 
 linux-build:
-  image: registry.gitlab.com/flightgear/flightgear/stable-build
+  image: ${CI_REGISTRY}/flightgear/flightgear-ci-docker/flightgear:2024.1
   stage: build
   script:
     - rm -f $BUILD_DIR/CMakeCache.txt
@@ -162,7 +162,7 @@ macos-x64-build:
 
 # run tests using the binary built before
 test:
-  image: registry.gitlab.com/flightgear/flightgear/stable-build
+  image: ${CI_REGISTRY}/flightgear/flightgear-ci-docker/flightgear:2024.1
   stage: test
   needs:
     # needed so we have the OSG libs
