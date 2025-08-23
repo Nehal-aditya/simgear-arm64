@@ -594,7 +594,7 @@ void SGPath::updateCachedAttributes() const
 
 #else
   struct stat buf ;
-
+  memset(&buf, 0, sizeof(struct stat));
   if (stat(path.c_str(), &buf ) < 0) {
     _exists = false;
     _canRead = false;

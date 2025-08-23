@@ -163,7 +163,9 @@ typedef struct
             }
 
             if (newState >= ERROR_STATE) {
-                SG_LOG(SG_IO, SG_WARN, "ArchiveExtract entered error state");
+                SG_LOG(SG_IO, SG_WARN, "ArchiveExtract entered error state:" << static_cast<int>(newState));
+                currentFile->close();
+                currentFile.reset();
             }
 
             state = newState;
@@ -320,35 +322,35 @@ typedef struct
 
         void processBytes(const char* bytes, size_t count)
         {
-            if ((state >= ERROR_STATE) || (state == END_OF_ARCHIVE)) {
-                return;
-            }
-
-            size_t curBytes = std::min(bytesRemaining, count);
-            if (state == READING_FILE) {
-                if (currentFile) {
-                    currentFile->write(bytes, curBytes);
-                    sha1_write(&hashState, bytes, curBytes);
+            while (count > 0) {
+                if ((state >= ERROR_STATE) || (state == END_OF_ARCHIVE)) {
+                    return;
                 }
-                bytesRemaining -= curBytes;
-            } else if ((state == READING_HEADER) || (state == PRE_END_OF_ARCHVE) || (state == END_OF_ARCHIVE)) {
-                memcpy(headerPtr, bytes, curBytes);
-                bytesRemaining -= curBytes;
-                headerPtr += curBytes;
-            } else if (state == READING_PADDING) {
-                bytesRemaining -= curBytes;
-            } else if ((state == READING_PAX_FILE_ATTRIBUTES) || (state == READING_PAX_GLOBAL_ATTRIBUTES)) {
-                bytesRemaining -= curBytes;
-                paxAttributes.append(bytes, curBytes);
-            } else if (state == READING_GNU_LONGNAME) {
-              bytesRemaining -= curBytes;
-              gnuLongName.append(bytes, curBytes);
-            }
 
-            checkEndOfState();
-            if (count > curBytes) {
-                // recurse with unprocessed bytes
-                processBytes(bytes + curBytes, count - curBytes);
+                size_t curBytes = std::min(bytesRemaining, count);
+                if (state == READING_FILE) {
+                    if (currentFile) {
+                        currentFile->write(bytes, curBytes);
+                        sha1_write(&hashState, bytes, curBytes);
+                    }
+                    bytesRemaining -= curBytes;
+                } else if ((state == READING_HEADER) || (state == PRE_END_OF_ARCHVE) || (state == END_OF_ARCHIVE)) {
+                    memcpy(headerPtr, bytes, curBytes);
+                    bytesRemaining -= curBytes;
+                    headerPtr += curBytes;
+                } else if (state == READING_PADDING) {
+                    bytesRemaining -= curBytes;
+                } else if ((state == READING_PAX_FILE_ATTRIBUTES) || (state == READING_PAX_GLOBAL_ATTRIBUTES)) {
+                    bytesRemaining -= curBytes;
+                    paxAttributes.append(bytes, curBytes);
+                } else if (state == READING_GNU_LONGNAME) {
+                    bytesRemaining -= curBytes;
+                    gnuLongName.append(bytes, curBytes);
+                }
+
+                bytes += curBytes;
+                count -= curBytes;
+                checkEndOfState();
             }
         }
 
@@ -501,6 +503,7 @@ public:
 
         auto ret = lzma_stream_decoder(&_xzStream, UINT64_MAX, LZMA_TELL_ANY_CHECK);
         if (ret != LZMA_OK) {
+            SG_LOG(SG_IO, SG_WARN, "XZTarExtractor: lzma_stream_decoder failed to create:" << ret);
             setState(BAD_ARCHIVE);
             return;
         }
@@ -535,6 +538,7 @@ public:
                 setState(END_OF_ARCHIVE);
                 break;
             } else if (ret != LZMA_OK) {
+                SG_LOG(SG_IO, SG_WARN, "XZTarExtractor:extractBytes lzma_code returned error:" << ret);
                 setState(BAD_ARCHIVE);
                 break;
             }
@@ -545,6 +549,7 @@ public:
     {
         const auto ret = lzma_code(&_xzStream, LZMA_FINISH);
         if (ret != LZMA_STREAM_END) {
+            SG_LOG(SG_IO, SG_WARN, "XZTarExtractor:flush lzma_code returned error:" << ret);
             setState(BAD_ARCHIVE);
         }
     }
