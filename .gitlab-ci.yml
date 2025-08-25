@@ -170,6 +170,8 @@ test:
       job: linux-build
       ref: $OSG_REF
       artifacts: true
+    - job: linux-build
+      artifacts: false
   script:
     - cd $BUILD_DIR
     # some tests need OSG libraries
