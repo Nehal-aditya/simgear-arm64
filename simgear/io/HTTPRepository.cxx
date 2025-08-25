@@ -848,8 +848,8 @@ private:
 
         // we're dealing with a path of a directory, we need to establish the parent is us
         // or a child directory
-        const auto penultimateSep = path.rfind('/', lastSep);
-        const auto dirSegment = path.substr(penultimateSep+1, penultimateSep - lastSep);
+        const auto penultimateSep = path.rfind('/', lastSep - 1);
+        const auto dirSegment = path.substr(penultimateSep + 1, lastSep - (penultimateSep + 1));
 
         return dirSegment;
     }
