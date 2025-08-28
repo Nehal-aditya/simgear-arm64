@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 // SPDX-FileCopyrightText: 2010 James Turner <james@flightgear.com>
 
-#ifndef SG_PROPERTY_OBJECT
-#define SG_PROPERTY_OBJECT
+#pragma once
 
 #include <simgear/props/props.hxx>
 
@@ -13,32 +12,33 @@ class PropertyObjectBase
 {
 public:
   static void setDefaultRoot(SGPropertyNode* aRoot);
-  
+
   PropertyObjectBase();
-  
-  PropertyObjectBase(const PropertyObjectBase& aOther);
-    
-  PropertyObjectBase(const char* aChild);
-  
-  PropertyObjectBase(SGPropertyNode* aNode, const char* aChild = NULL);
-  
-  SGPropertyNode* node(bool aCreate) const;
+
+  PropertyObjectBase(const PropertyObjectBase& other);
+
+  PropertyObjectBase(const std::string& aChild);
+
+  PropertyObjectBase(SGPropertyNode* aNode, const std::string& aChild = {});
+
+  SGPropertyNode_ptr node(bool aCreate) const;
 
   /**
    * Resolve the property node, or throw an exception if it could not
    * be resolved.
    */
-  SGPropertyNode* getOrThrow() const;
-protected:
-  mutable const char* _path;
+  SGPropertyNode_ptr getOrThrow() const;
+
+  protected:
+  mutable std::string _path;
 
   /**
    * Important - if _path is NULL, this is the actual prop.
    * If path is non-NULL, this is the parent which path should be resolved
    * against (or NULL, if _path is absolute). Use node() instead of accessing
-   * this directly, and the above is handled automatically. 
+   * this directly, and the above is handled automatically.
    */
-  mutable SGPropertyNode* _prop;
+  mutable SGPropertyNode_ptr _prop;
 };
 
 template <typename T>
@@ -47,37 +47,33 @@ class PropertyObject : PropertyObjectBase
 public:
   PropertyObject()
   {}
-  
+
   /**
    * Create from path relative to the default root, and option default value
    */
-  explicit PropertyObject(const char* aChild) :
-    PropertyObjectBase(aChild)
+  explicit PropertyObject(const std::string& aChild) : PropertyObjectBase(aChild)
   { }
-  
+
   /**
    * Create from a node, with optional relative path
    */
-  explicit PropertyObject(SGPropertyNode* aNode, const char* aChild = NULL) :
-    PropertyObjectBase(aNode, aChild)
+  explicit PropertyObject(SGPropertyNode* aNode, const std::string& aChild = {}) : PropertyObjectBase(aNode, aChild)
   {
-  
   }
-  
+
 // copy-constructor
-  PropertyObject(const PropertyObject<T>& aOther) :
-    PropertyObjectBase(aOther)
+  PropertyObject(const PropertyObject<T>& other) : PropertyObjectBase(other)
   {
   }
 
 // create() form creates the property immediately
-  static PropertyObject<T> create(const char* aPath, T aValue)
+  static PropertyObject<T> create(const std::string& aPath, T aValue)
   {
     PropertyObject<T> p(aPath);
     p = aValue;
     return p;
   }
-  
+
   static PropertyObject<T> create(SGPropertyNode_ptr aNode)
   {
     PropertyObject<T> p(aNode);
@@ -91,13 +87,13 @@ public:
     return p;
   }
 
-  static PropertyObject<T> create(SGPropertyNode* aNode, const char* aChild, T aValue)
+  static PropertyObject<T> create(SGPropertyNode* aNode, const std::string& aChild, T aValue)
   {
     PropertyObject<T> p(aNode, aChild);
     p = aValue;
     return p;
   }
-  
+
 // conversion operators
   operator T () const
   {
@@ -106,21 +102,21 @@ public:
 
   T operator=(const T& aValue)
   {
-    SGPropertyNode* n = PropertyObjectBase::node(true);
-    if( !n )
-      return aValue;
+      SGPropertyNode_ptr n = PropertyObjectBase::node(true);
+      if (!n)
+          return aValue;
 
-    n->setValue<T>(aValue);
-    return aValue;
+      n->setValue<T>(aValue);
+      return aValue;
   }
 
-#define SG_DEF_ASSIGN_OP(op)\
-  T operator op##=(const T rhs)\
-  {\
-    SGPropertyNode* n = getOrThrow();\
-    T new_val = n->getValue<T>() op rhs;\
-    n->setValue<T>(new_val);\
-    return new_val;\
+#define SG_DEF_ASSIGN_OP(op)               \
+  T operator op##=(const T rhs)            \
+  {                                        \
+      SGPropertyNode_ptr n = getOrThrow(); \
+      T new_val = n->getValue<T>() op rhs; \
+      n->setValue<T>(new_val);             \
+      return new_val;                      \
   }
 
   SG_DEF_ASSIGN_OP(+)
@@ -136,7 +132,7 @@ public:
 
 #undef SG_DEF_ASSIGN_OP
 
-  SGPropertyNode* node(bool aCreate = false) const
+  SGPropertyNode_ptr node(bool aCreate = false) const
   {
     return PropertyObjectBase::node(aCreate);
   }
@@ -151,32 +147,28 @@ class PropertyObject<std::string> : PropertyObjectBase
 public:
   PropertyObject() = default;
 
-  explicit PropertyObject(const char* aChild) :
-    PropertyObjectBase(aChild)
-  { }
-  
-
-  
-  explicit PropertyObject(SGPropertyNode* aNode, const char* aChild = NULL) :
-    PropertyObjectBase(aNode, aChild)
+  explicit PropertyObject(const std::string& aChild) : PropertyObjectBase(aChild)
   {
-  
   }
-  
+
+
+  explicit PropertyObject(SGPropertyNode* aNode, const std::string& aChild = {}) : PropertyObjectBase(aNode, aChild)
+  {
+  }
+
 // copy-constructor
-  PropertyObject(const PropertyObject<std::string>& aOther) :
-    PropertyObjectBase(aOther)
+  PropertyObject(const PropertyObject<std::string>& other) : PropertyObjectBase(other)
   {
   }
 
 // create form
-  static PropertyObject<std::string> create(const char* aPath, const std::string& aValue)
+  static PropertyObject<std::string> create(const std::string& aPath, const std::string& aValue)
   {
     PropertyObject<std::string> p(aPath);
     p = aValue;
     return p;
   }
-  
+
   static PropertyObject<std::string> create(SGPropertyNode_ptr aNode)
   {
     PropertyObject<std::string> p(aNode);
@@ -190,54 +182,54 @@ public:
     return p;
   }
 
-  static PropertyObject<std::string> create(SGPropertyNode* aNode, const char* aChild, const std::string& aValue)
+  static PropertyObject<std::string> create(SGPropertyNode* aNode, const std::string& aChild, const std::string& aValue)
   {
     PropertyObject<std::string> p(aNode, aChild);
     p = aValue;
     return p;
   }
-  
-  
+
+
   operator std::string () const
   {
     return getOrThrow()->getStringValue();
   }
-  
+
   const char* operator=(const char* aValue)
   {
-    SGPropertyNode* n = PropertyObjectBase::node(true);
-    if (!n) {
-      return aValue;
-    }
-    
+      auto n = PropertyObjectBase::node(true);
+      if (!n) {
+          return aValue;
+      }
+
     n->setStringValue(aValue);
     return aValue;
   }
-  
+
   std::string operator=(const std::string& aValue)
   {
-    SGPropertyNode* n = PropertyObjectBase::node(true);
-    if (!n) {
-      return aValue;
-    }
-    
+      auto n = PropertyObjectBase::node(true);
+      if (!n) {
+          return aValue;
+      }
+
     n->setStringValue(aValue);
     return aValue;
   }
-  
+
   bool operator==(const char* value) const
   {
     std::string s(*this);
-    return (s == value);    
+    return (s == value);
   }
 
   bool operator==(const std::string& value) const
   {
     std::string s(*this);
-    return (s == value);    
+    return (s == value);
   }
 
-  SGPropertyNode* node(bool aCreate = false) const
+  SGPropertyNode_ptr node(bool aCreate = false) const
   {
     return PropertyObjectBase::node(aCreate);
   }
@@ -250,5 +242,3 @@ typedef simgear::PropertyObject<double> SGPropObjDouble;
 typedef simgear::PropertyObject<bool> SGPropObjBool;
 typedef simgear::PropertyObject<std::string> SGPropObjString;
 typedef simgear::PropertyObject<long> SGPropObjInt;
-
-#endif

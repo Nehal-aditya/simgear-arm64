@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 // SPDX-FileCopyrightText: 2010 James Turner <james@flightgear.com>
 
-#ifdef HAVE_CONFIG_H
-#  include "simgear_config.h"
-#endif
+#include "simgear/props/props.hxx"
+#include "simgear_config.h"
 
 #include "propertyObject.hxx"
 
@@ -18,74 +17,63 @@ void PropertyObjectBase::setDefaultRoot(SGPropertyNode* aRoot)
 {
   static_defaultRoot = aRoot;
 }
-  
-PropertyObjectBase::PropertyObjectBase() :
-  _path(NULL),
-  _prop(NULL)
-{
-    
-}
 
-PropertyObjectBase::PropertyObjectBase(const PropertyObjectBase& aOther) :
-  _path(aOther._path),
-  _prop(aOther._prop)
+PropertyObjectBase::PropertyObjectBase() = default;
+
+PropertyObjectBase::PropertyObjectBase(const PropertyObjectBase& other) : _path(other._path),
+                                                                          _prop(other._prop)
 {
 
 }
 
-PropertyObjectBase::PropertyObjectBase(const char* aChild) :
-  _path(aChild),
-  _prop(NULL)
+PropertyObjectBase::PropertyObjectBase(const std::string& aChild) : _path(aChild)
 {
 }
-  
-PropertyObjectBase::PropertyObjectBase(SGPropertyNode* aNode, const char* aChild) :
-  _path(aChild),
-  _prop(aNode)
+
+PropertyObjectBase::PropertyObjectBase(SGPropertyNode* aNode, const std::string& aChild) : _path(aChild),
+                                                                                           _prop(aNode)
 {
 
 }
-  
-SGPropertyNode* PropertyObjectBase::node(bool aCreate) const
+
+SGPropertyNode_ptr PropertyObjectBase::node(bool aCreate) const
 {
-  if (_path == NULL) { // already resolved
-    return _prop;
-  }
-  
-  SGPropertyNode *r = _prop ? _prop : static_defaultRoot,
-                 *prop = r->getNode(_path, aCreate);
-  
-  if( prop )
-  {
-    // resolve worked, we will cache from now on, so clear _path and cache prop
-    _path = NULL;
-    _prop = prop;
-  }
+    if (_path.empty()) { // already resolved
+        return _prop;
+    }
+
+    SGPropertyNode_ptr r = _prop.valid() ? _prop.get() : static_defaultRoot;
+    auto prop = r->getNode(_path, aCreate);
+
+    if (prop) {
+        // resolve worked, we will cache from now on, so clear _path and cache prop
+        _path.clear();
+        _prop = prop;
+    }
 
   return prop;
 }
 
-SGPropertyNode* PropertyObjectBase::getOrThrow() const
+SGPropertyNode_ptr PropertyObjectBase::getOrThrow() const
 {
-  SGPropertyNode* n = node(false);
-  if (!n) {
-    std::string path;
-    if (_prop) {
-      path = _prop->getPath();
-      if (_path) {
-        path += '/';      
-      }
-    }
+    auto n = node(false);
+    if (!n) {
+        std::string path;
+        if (_prop) {
+            path = _prop->getPath();
+            if (!_path.empty()) {
+                path += '/';
+            }
+        }
 
-    if (_path) {
-      path += _path;
-    }
+        if (!_path.empty()) {
+            path += _path;
+        }
 
-    throw sg_exception("Unknown property:" + path);
-  }
+        throw sg_exception("PropertyObjectBase::getOrThrow: Unknown property:" + path);
+    }
 
   return n;
 }
 
-} // of namespace simgear
-
+} // namespace simgear
