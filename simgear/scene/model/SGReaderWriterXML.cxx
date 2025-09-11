@@ -444,7 +444,19 @@ static std::optional<SGPath> isModelWithRemovedXMLWrapper(const SGPath& model)
     const auto names = std::vector<std::string>{
         "marker",
         "ndb",
-    };
+        "trigpoint",
+        "tacan",
+        "GenericStorageTank40m",
+        "GenericStorageTank30m",
+        "Fence-50m",
+        "vhf_direction_finder",
+        "hangar",
+        "hangar2",
+        "hangar3",
+        "hangar4",
+        "hangar5",
+        "hangar_barn",
+        "tower-microwave-1"};
 
     const auto it = std::find(names.begin(), names.end(), model.file_base());
     if (it != names.end()) {
