@@ -284,9 +284,9 @@ struct TreeTransformer
 // that we should avoid constructing the leaves in the first place,
 // but this node visitor tries to clean up after the fact.
 
-struct QuadTreeCleaner : public osg::NodeVisitor
+struct TreeQuadTreeCleaner : public osg::NodeVisitor
 {
-    QuadTreeCleaner() : NodeVisitor(NodeVisitor::TRAVERSE_ALL_CHILDREN)
+    TreeQuadTreeCleaner() : NodeVisitor(NodeVisitor::TRAVERSE_ALL_CHILDREN)
     {
     }
     void apply(LOD& lod)
@@ -311,14 +311,15 @@ struct QuadTreeCleaner : public osg::NodeVisitor
                 }
                 for (unsigned k = 0; k < geom->getNumPrimitiveSets(); k++) {
                     const PrimitiveSet* ps = geom->getPrimitiveSet(k);
-                    if (ps->getNumIndices() > 0) {
+                    if (ps->getNumInstances() > 0) {
                         geodeEmpty = false;
                         break;
                     }
                 }
             }
-            if (geodeEmpty)
+            if (geodeEmpty) {
                 lod.removeChildren(i, 1);
+            }
         }
     }
 };
@@ -408,7 +409,7 @@ osg::Group* createForest(SGTreeBinList& forestList, const osg::Matrix& transform
     }
 
     forestList.clear();
-    QuadTreeCleaner cleaner;
+    TreeQuadTreeCleaner cleaner;
     mt->accept(cleaner);
     return mt;
 }
