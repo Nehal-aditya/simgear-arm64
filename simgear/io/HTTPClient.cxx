@@ -40,11 +40,12 @@
 
 #include <simgear/io/sg_netChat.hxx>
 
-#include <simgear/misc/strutils.hxx>
 #include <simgear/compiler.h>
 #include <simgear/debug/logstream.hxx>
-#include <simgear/timing/timestamp.hxx>
+#include <simgear/misc/strutils.hxx>
 #include <simgear/structure/exception.hxx>
+#include <simgear/timing/timestamp.hxx>
+#include <string>
 
 #include "HTTPClient_private.hxx"
 #include "HTTPTestApi_private.hxx"
@@ -56,6 +57,8 @@
 #    define SIMGEAR_VERSION "simgear-development"
 #  endif
 #endif
+
+using namespace std::string_literals;
 
 namespace simgear
 {
