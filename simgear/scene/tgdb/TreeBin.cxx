@@ -56,8 +56,8 @@
 #include "ShaderGeometry.hxx"
 #include "TreeBin.hxx"
 
-#define SG_TREE_QUAD_TREE_DEPTH 3
-#define SG_TREE_FADE_OUT_LEVELS 10
+#define SG_TREE_QUAD_TREE_DEPTH 1
+#define SG_TREE_FADE_OUT_LEVELS 4
 
 const int TREE_INSTANCE_POSITIONS = 6;  // (x,y,z) See also tree.eff
 const int TREE_INSTANCE_TERRAIN_NORMALS = 7; // (x,y,z) See also tree.eff
@@ -79,7 +79,8 @@ struct TreeInstanceBoundingBoxCallback : public Drawable::ComputeBoundingBoxCall
     TreeInstanceBoundingBoxCallback() {}
     TreeInstanceBoundingBoxCallback(const TreeInstanceBoundingBoxCallback&, const CopyOp&) {}
     META_Object(simgear, TreeInstanceBoundingBoxCallback);
-    virtual BoundingBox computeBound(const Drawable& drawable) const
+
+    BoundingBox computeBound(const Drawable& drawable) const override
     {
         BoundingBox bb;
         const Geometry* geometry = static_cast<const Geometry*>(&drawable);
@@ -103,94 +104,166 @@ struct TreeInstanceBoundingBoxCallback : public Drawable::ComputeBoundingBoxCall
     }
 };
 
-
-EffectGeode* createTreeGeode(TreeBin* forest)
+class TreeLODNode : public osg::LOD
 {
-
-    Geometry* geometry = new Geometry;
-    geometry->setUseDisplayList(false);
-    geometry->setUseVertexBufferObjects(true);
-    geometry->setComputeBoundingBoxCallback(new TreeInstanceBoundingBoxCallback);
-
-    Vec3Array* vertexArray = new Vec3Array;
-    Vec2Array* texCoords   = new Vec2Array;
-
-    vertexArray->reserve(12);
-    texCoords->reserve(12);
-
-    // Create the vertices
-    osg::Vec3 v0(0.0f, -0.5f, 0.0f);
-    osg::Vec3 v1(0.0f,  0.5f, 0.0f);
-    osg::Vec3 v2(0.0f,  0.5f, 1.0f);
-    osg::Vec3 v3(0.0f, -0.5f, 1.0f);
-    vertexArray->push_back(v0); vertexArray->push_back(v1); vertexArray->push_back(v2); // 1st triangle
-    vertexArray->push_back(v0); vertexArray->push_back(v2); vertexArray->push_back(v3); // 2nd triangle
-
-    osg::Vec3 v4(-0.5f, 0.0f, 0.0f);
-    osg::Vec3 v5( 0.5f, 0.0f, 0.0f);
-    osg::Vec3 v6( 0.5f, 0.0f, 1.0f);
-    osg::Vec3 v7(-0.5f, 0.0f, 1.0f);
-    vertexArray->push_back(v4); vertexArray->push_back(v5); vertexArray->push_back(v6); // 3rd triangle
-    vertexArray->push_back(v4); vertexArray->push_back(v6); vertexArray->push_back(v7); // 4th triangle
-
-    // The texture coordinate range is not the entire coordinate
-    // space, as the texture has a number of different trees on
-    // it. We let the shader choose the variety.
-    osg::Vec2 t0(0.0f, 0.0f);
-    osg::Vec2 t1(1.0f, 0.0f);
-    osg::Vec2 t2(1.0f, 0.234f);
-    osg::Vec2 t3(0.0f, 0.234f);
-    texCoords->push_back(t0); texCoords->push_back(t1); texCoords->push_back(t2); // 1st triangle
-    texCoords->push_back(t0); texCoords->push_back(t2); texCoords->push_back(t3); // 2nd triangle
-    texCoords->push_back(t0); texCoords->push_back(t1); texCoords->push_back(t2); // 3rd triangle
-    texCoords->push_back(t0); texCoords->push_back(t2); texCoords->push_back(t3); // 4th triangle
-
-    if (use_tree_shadows || use_tree_normals) {
-        // Tree shadows are simply another set of triangles that will be rotated into position
-        // by the vertex shader based on the terrain normal.
-        vertexArray->push_back(v0); vertexArray->push_back(v1); vertexArray->push_back(v2); // 5th triangle
-        vertexArray->push_back(v0); vertexArray->push_back(v2); vertexArray->push_back(v3); // 6th triangle
-
-        // Generate texture coordinates for the additional pair of triangles
-        texCoords->push_back(t0); texCoords->push_back(t1); texCoords->push_back(t2); // 5th triangle
-        texCoords->push_back(t0); texCoords->push_back(t2); texCoords->push_back(t3); // 6th triangle
-
-        // If we have enabled tree shadows then we also need to add some color information
-        // to identify the shadow triangles
-        Vec4Array* colors = new Vec4Array;
-        for (unsigned int c = 0; c < 12; ++c) colors->push_back(Vec4(0.0,0.0,0.0,0.0));  // Triangles 1-4
-        for (unsigned int c = 0; c <  6; ++c) colors->push_back(Vec4(1.0,0.0,0.0,0.0));  // Triangles 5-6
-        geometry->setColorArray(colors, Array::BIND_PER_VERTEX);
-
-        osg::Vec3Array* tnormals = new osg::Vec3Array;
-        geometry->setVertexAttribArray(TREE_INSTANCE_TERRAIN_NORMALS, tnormals, Array::BIND_PER_VERTEX);
+public:
+    TreeLODNode(TreeBin* f, Effect* e) : _forest(f),
+                                         _effect(e)
+    {
+        _geodes.resize(SG_TREE_FADE_OUT_LEVELS);
     }
 
-    geometry->setVertexArray(vertexArray);
-    geometry->setTexCoordArray(0, texCoords, Array::BIND_PER_VERTEX);
+    Geode* getGeodeForPosition(const SGVec3f& treePosition)
+    {
+        auto index = static_cast<int>(treePosition.x() * 10.0f) % SG_TREE_FADE_OUT_LEVELS;
+        if (index < 0) {
+            index += SG_TREE_FADE_OUT_LEVELS;
+        }
 
-    Vec3Array* params = new Vec3Array;
-    params->push_back(Vec3(forest->width, forest->height, (float)forest->texture_varieties));
-    geometry->setNormalArray(params, Array::BIND_OVERALL);
+        if (!_geodes[index]) {
+            _geodes[index] = createTreeGeode(index);
+        }
 
-    osg::Vec3Array* positions = new osg::Vec3Array;
-    geometry->setVertexAttribArray(TREE_INSTANCE_POSITIONS, positions, Array::BIND_PER_VERTEX);
-
-
-    DrawArrays* primset = new DrawArrays(GL_TRIANGLES, 0, vertexArray->size());
-
-    geometry->addPrimitiveSet(primset);
-
-    EffectGeode* result = new EffectGeode;
-    result->addDrawable(geometry);
-    StateSet* ss = result->getOrCreateStateSet();
-    ss->setAttributeAndModes(new osg::VertexAttribDivisor(TREE_INSTANCE_POSITIONS, 1));
-    if (use_tree_shadows || use_tree_normals) {
-        ss->setAttributeAndModes(new osg::VertexAttribDivisor(TREE_INSTANCE_TERRAIN_NORMALS, 1));
+        return _geodes.at(index);
     }
-    
-    return result;
-}
+
+private:
+    Geode* createTreeGeode(int fadeOutLevel)
+    {
+        initializeSharedVertexData();
+
+        Geometry* geometry = new Geometry;
+
+        geometry->setUseDisplayList(false);
+        geometry->setUseVertexBufferObjects(true);
+        geometry->setComputeBoundingBoxCallback(new TreeInstanceBoundingBoxCallback);
+        geometry->setVertexArray(_vertexData);
+        geometry->setTexCoordArray(0, _texData, Array::BIND_PER_VERTEX);
+        geometry->setNormalArray(_parameters, Array::BIND_OVERALL);
+
+        if (use_tree_shadows || use_tree_normals) {
+            geometry->setColorArray(_shadowColorData, Array::BIND_PER_VERTEX);
+            geometry->setVertexAttribArray(TREE_INSTANCE_TERRAIN_NORMALS, _normals, Array::BIND_PER_VERTEX);
+        }
+
+        osg::Vec3Array* positions = new osg::Vec3Array;
+        geometry->setVertexAttribArray(TREE_INSTANCE_POSITIONS, positions, Array::BIND_PER_VERTEX);
+
+        DrawArrays* primset = new DrawArrays(GL_TRIANGLES, 0, _vertexData->size());
+        geometry->addPrimitiveSet(primset);
+
+        EffectGeode* result = new EffectGeode;
+        result->addDrawable(geometry);
+        StateSet* ss = result->getOrCreateStateSet();
+        ss->setAttributeAndModes(new osg::VertexAttribDivisor(TREE_INSTANCE_POSITIONS, 1));
+        if (use_tree_shadows || use_tree_normals) {
+            ss->setAttributeAndModes(new osg::VertexAttribDivisor(TREE_INSTANCE_TERRAIN_NORMALS, 1));
+        }
+
+        result->setEffect(_effect.get());
+        const auto lodLevel = _forest->range * (1.0f + fadeOutLevel / (SG_TREE_FADE_OUT_LEVELS - 1.0f));
+        addChild(result, 0, lodLevel);
+        return result;
+    }
+
+    void initializeSharedVertexData()
+    {
+        if (!_vertexData) {
+            const auto addShadowNormalData = use_tree_shadows || use_tree_normals;
+
+            _vertexData = new Vec3Array;
+            _texData = new Vec2Array;
+            _vertexData->reserve(addShadowNormalData ? 18 : 12);
+            _texData->reserve(addShadowNormalData ? 18 : 12);
+
+            // Create the vertices
+            osg::Vec3 v0(0.0f, -0.5f, 0.0f);
+            osg::Vec3 v1(0.0f, 0.5f, 0.0f);
+            osg::Vec3 v2(0.0f, 0.5f, 1.0f);
+            osg::Vec3 v3(0.0f, -0.5f, 1.0f);
+            _vertexData->push_back(v0);
+            _vertexData->push_back(v1);
+            _vertexData->push_back(v2); // 1st triangle
+            _vertexData->push_back(v0);
+            _vertexData->push_back(v2);
+            _vertexData->push_back(v3); // 2nd triangle
+
+            osg::Vec3 v4(-0.5f, 0.0f, 0.0f);
+            osg::Vec3 v5(0.5f, 0.0f, 0.0f);
+            osg::Vec3 v6(0.5f, 0.0f, 1.0f);
+            osg::Vec3 v7(-0.5f, 0.0f, 1.0f);
+            _vertexData->push_back(v4);
+            _vertexData->push_back(v5);
+            _vertexData->push_back(v6); // 3rd triangle
+            _vertexData->push_back(v4);
+            _vertexData->push_back(v6);
+            _vertexData->push_back(v7); // 4th triangle
+
+            // The texture coordinate range is not the entire coordinate
+            // space, as the texture has a number of different trees on
+            // it. We let the shader choose the variety.
+            osg::Vec2 t0(0.0f, 0.0f);
+            osg::Vec2 t1(1.0f, 0.0f);
+            osg::Vec2 t2(1.0f, 0.234f);
+            osg::Vec2 t3(0.0f, 0.234f);
+            _texData->push_back(t0);
+            _texData->push_back(t1);
+            _texData->push_back(t2); // 1st triangle
+            _texData->push_back(t0);
+            _texData->push_back(t2);
+            _texData->push_back(t3); // 2nd triangle
+            _texData->push_back(t0);
+            _texData->push_back(t1);
+            _texData->push_back(t2); // 3rd triangle
+            _texData->push_back(t0);
+            _texData->push_back(t2);
+            _texData->push_back(t3); // 4th triangle
+
+
+            if (addShadowNormalData) {
+                // Tree shadows are simply another set of triangles that will be rotated into position
+                // by the vertex shader based on the terrain normal.
+                _vertexData->push_back(v0);
+                _vertexData->push_back(v1);
+                _vertexData->push_back(v2); // 5th triangle
+                _vertexData->push_back(v0);
+                _vertexData->push_back(v2);
+                _vertexData->push_back(v3); // 6th triangle
+
+                // Generate texture coordinates for the additional pair of triangles
+                _texData->push_back(t0);
+                _texData->push_back(t1);
+                _texData->push_back(t2); // 5th triangle
+                _texData->push_back(t0);
+                _texData->push_back(t2);
+                _texData->push_back(t3); // 6th triangle
+
+                // If we have enabled tree shadows then we also need to add some color information
+                // to identify the shadow triangles
+                _shadowColorData = new Vec4Array;
+                for (unsigned int c = 0; c < 12; ++c) _shadowColorData->push_back(Vec4(0.0, 0.0, 0.0, 0.0)); // Triangles 1-4
+                for (unsigned int c = 0; c < 6; ++c) _shadowColorData->push_back(Vec4(1.0, 0.0, 0.0, 0.0));  // Triangles 5-6
+
+                _normals = new osg::Vec3Array;
+            }
+
+            _parameters = new Vec3Array;
+            _parameters->push_back(Vec3(_forest->width, _forest->height, (float)_forest->texture_varieties));
+        }
+    }
+
+    // non-owning, these are all added as children of the LOD/Group
+    std::vector<Geode*> _geodes;
+
+    osg::ref_ptr<Vec3Array> _vertexData;
+    osg::ref_ptr<Vec2Array> _texData;
+    osg::ref_ptr<Vec3Array> _parameters;
+    osg::ref_ptr<Vec4Array> _shadowColorData;
+    osg::ref_ptr<Vec3Array> _normals;
+
+    TreeBin* _forest = nullptr;
+    ref_ptr<Effect> _effect;
+};
 
 typedef std::map<std::string, osg::observer_ptr<Effect> > EffectMap;
 
@@ -205,26 +278,9 @@ struct MakeTreesLeaf
     MakeTreesLeaf(simgear::TreeBin* forest, ref_ptr<Effect> effect):
         _forest(forest), _effect(effect) {}
 
-    MakeTreesLeaf(const MakeTreesLeaf& rhs) :
-        _forest(rhs._forest), _effect(rhs._effect) {}
-
-    LOD* operator() () const
+    TreeLODNode* operator()() const
     {
-        if (LOD* result = new LOD; result) {
-            // Create a series of LOD nodes so trees cover decreases slightly
-            // gradually with distance from _range to 2*_range
-            for (float i = 0.0f; i < SG_TREE_FADE_OUT_LEVELS; ++i)
-            {
-                if (EffectGeode* geode = createTreeGeode(_forest); geode) {
-                    geode->setEffect(_effect.get());
-                    result->addChild(geode, 0, _forest->range * (1.0f + i / (SG_TREE_FADE_OUT_LEVELS - 1.0f)));
-                }
-            }
-
-            return result;
-        }
-
-        return nullptr;
+        return new TreeLODNode(_forest, _effect);
     }
 
     simgear::TreeBin* _forest;
@@ -233,9 +289,9 @@ struct MakeTreesLeaf
 
 struct AddTreesLeafObject
 {
-    void operator() (LOD* lod, const TreeBin::Tree& tree) const
+    void operator()(TreeLODNode* lod, const TreeBin::Tree& tree) const
     {
-        Geode* geode = static_cast<Geode*>(lod->getChild(int(tree.position.x() * 10.0f) % lod->getNumChildren()));
+        Geode* geode = lod->getGeodeForPosition(tree.position);
         Vec3d pos = toOsg(tree.position);
         Vec3d ter = toOsg(tree.tnormal);
         Geometry* geom = static_cast<Geometry*>(geode->getDrawable(0));
@@ -264,8 +320,9 @@ struct GetTreeCoord
     }
 };
 
-typedef QuadTreeBuilder<LOD*, TreeBin::Tree, MakeTreesLeaf, AddTreesLeafObject,
-                        GetTreeCoord> ShaderGeometryQuadtree;
+typedef QuadTreeBuilder<TreeLODNode*, TreeBin::Tree, MakeTreesLeaf, AddTreesLeafObject,
+                        GetTreeCoord>
+    ShaderGeometryQuadtree;
 }
 
 struct TreeTransformer
@@ -278,50 +335,6 @@ struct TreeTransformer
         return TreeBin::Tree(toSG(pos * mat),toSG(norm * mat));
     }
     Matrix mat;
-};
-
-// We may end up with a quadtree with many empty leaves. One might say
-// that we should avoid constructing the leaves in the first place,
-// but this node visitor tries to clean up after the fact.
-
-struct TreeQuadTreeCleaner : public osg::NodeVisitor
-{
-    TreeQuadTreeCleaner() : NodeVisitor(NodeVisitor::TRAVERSE_ALL_CHILDREN)
-    {
-    }
-    void apply(LOD& lod)
-    {
-        for (int i  = lod.getNumChildren() - 1; i >= 0; --i) {
-            EffectGeode* geode = dynamic_cast<EffectGeode*>(lod.getChild(i));
-            // EffectGeode* geode = nullptr;
-            // try {
-            //     geode = dynamic_cast<EffectGeode*>(lod.getChild(i));
-            // }
-            // catch (std::bad_cast) {
-            //     SG_LOG(SG_TERRAIN, SG_ALERT, "caught bad_cast exception " << typeof(lod.getChild(i)));
-            // }
-            if (!geode)
-                continue;
-            bool geodeEmpty = true;
-            for (unsigned j = 0; j < geode->getNumDrawables(); ++j) {
-                const Geometry* geom = dynamic_cast<Geometry*>(geode->getDrawable(j));
-                if (!geom) {
-                    geodeEmpty = false;
-                    break;
-                }
-                for (unsigned k = 0; k < geom->getNumPrimitiveSets(); k++) {
-                    const PrimitiveSet* ps = geom->getPrimitiveSet(k);
-                    if (ps->getNumInstances() > 0) {
-                        geodeEmpty = false;
-                        break;
-                    }
-                }
-            }
-            if (geodeEmpty) {
-                lod.removeChildren(i, 1);
-            }
-        }
-    }
 };
 
 // This actually returns a MatrixTransform node. If we rotate the whole
@@ -409,8 +422,6 @@ osg::Group* createForest(SGTreeBinList& forestList, const osg::Matrix& transform
     }
 
     forestList.clear();
-    TreeQuadTreeCleaner cleaner;
-    mt->accept(cleaner);
     return mt;
 }
 
