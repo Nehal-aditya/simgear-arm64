@@ -79,8 +79,9 @@ public:
   size_t bytesExtracted = 0;
   SGPath lastUpdatedDir;
   HTTPRepository::SyncPredicate syncPredicate;
+  bool isRecheckTimeoutEnabled = true;
 
-  HTTP::Request_ptr updateFile(HTTPDirectory *dir, const std::string &name,
+  HTTP::Request_ptr updateFile(HTTPDirectory* dir, const std::string& name,
                                size_t sz);
   HTTP::Request_ptr updateDir(HTTPDirectory *dir, const std::string &hash,
                               size_t sz);
