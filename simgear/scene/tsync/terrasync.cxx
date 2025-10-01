@@ -2,28 +2,14 @@
 //
 // Started by Curtis Olson, November 2002.
 //
-// Copyright (C) 2002  Curtis L. Olson  - http://www.flightgear.org/~curt
-// Copyright (C) 2008  Alexander R. Perry <alex.perry@ieee.org>
-// Copyright (C) 2011  Thorsten Brehm <brehmt@gmail.com>
-//
-// This program is free software; you can redistribute it and/or
-// modify it under the terms of the GNU General Public License as
-// published by the Free Software Foundation; either version 2 of the
-// License, or (at your option) any later version.
-//
-// This program is distributed in the hope that it will be useful, but
-// WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
-// General Public License for more details.
-//
-// You should have received a copy of the GNU General Public License
-// along with this program; if not, write to the Free Software
-// Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
-//
-// $Id$
+// SPDX-License-Identifier: LGPL-2.1-or-later
+// SPDX-FileCopyrightText: 2002 Curtis L. Olson
+// SPDX-FileCopyrightText: 2008 Alexander R. Perry <alex.perry@ieee.org>
+// SPDX-FileCopyrightText: 2011 Thorsten Brehm <brehmt@gmail.com>
 
 #include <simgear_config.h>
 #include <simgear/compiler.h>
+#include <thread>
 
 #ifdef HAVE_WINDOWS_H
 #include <windows.h>
@@ -47,6 +33,7 @@
 #include <iostream>
 #include <map>
 #include <string>
+#include <chrono>
 
 #include <simgear/version.h>
 
@@ -67,9 +54,12 @@
 #include <simgear/io/DNSClient.hxx>
 #include <simgear/structure/exception.hxx>
 #include <simgear/math/sg_random.hxx>
+#include <simgear/debug/ErrorReportingCallback.hxx>
 
 using namespace simgear;
 using std::string;
+using namespace std::string_literals;
+using namespace std::chrono_literals;
 
 namespace UpdateInterval
 {
@@ -551,10 +541,18 @@ std::string SGTerraSync::WorkerThread::dnsSelectServerForService(const std::stri
         dnsClient.update(0);
     }
 
-    if( naptrRequest->entries.empty() ) {
-        SG_LOG(SG_TERRASYNC, SG_ALERT, "Warning: no DNS entry found for '" << _dnsdn << "' '" << naptrRequest->qservice << "'" );
+    if (naptrRequest->hasError()) {
+        simgear::reportFailure(simgear::LoadFailure::NetworkError, simgear::ErrorCode::TerraSync,
+                        "DNS query failed for DNSDN:"s + _dnsdn + ":" + naptrRequest->errorMessage());
         return {};
     }
+
+    if( naptrRequest->entries.empty() ) {
+        simgear::reportFailure(simgear::LoadFailure::NetworkError, simgear::ErrorCode::TerraSync,
+                        "No DNS entries found for DNSDN:"s + _dnsdn + " with service '"s + naptrRequest->qservice + "'"s);
+        return {};
+    }
+
 
     // walk through responses, they are ordered by 1. order and 2. preference
     // For now, only take entries with lowest order
@@ -838,6 +836,7 @@ void SGTerraSync::WorkerThread::runInternal()
 
                 SG_LOG(SG_TERRASYNC, SG_INFO, "terrasync scenery provider of the day is '" << _httpServer << "'");
             } else {
+                std::this_thread::sleep_for(1s);
                 std::lock_guard<std::mutex> g(_stateLock);
                 _state._consecutive_errors++;
             }
@@ -1183,7 +1182,7 @@ void SGTerraSync::reinit()
             if (ns == "google") {
                 ns = "8.8.8.8";
             }
-            
+
             SG_LOG(SG_TERRASYNC,SG_INFO,"DNS server override:" << ns);
             _workerThread->setDNSServer(ns);
         }
@@ -1230,7 +1229,7 @@ void SGTerraSync::bind()
 
     //_terraRoot->getNode("use-built-in-svn", true)->setAttribute(SGPropertyNode::USERARCHIVE,false);
     //_terraRoot->getNode("use-svn", true)->setAttribute(SGPropertyNode::USERARCHIVE,false);
-    _terraRoot->getNode("intialized", true)->setBoolValue(true);
+    _terraRoot->getNode("initialized", true)->setBoolValue(true);
 
     // stalled is used as a signal handler (to connect listeners triggering GUI pop-ups)
     _stalledNode = _terraRoot->getNode("stalled", true);
