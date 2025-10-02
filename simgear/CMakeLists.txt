@@ -194,6 +194,10 @@ if(NOT SIMGEAR_HEADLESS)
         ${FFMPEG_LIBRARIES}
         FGTinyGLTF)
 
+    if (SIMGEAR_USE_FFMPEG)
+        target_link_libraries(SimGearScene PRIVATE FFmpeg::avcodec FFmpeg::avformat FFmpeg::swscale FFmpeg::avutil)
+    endif()
+
     # ToDo: define an ALIAS target for the sound backend, to get
     # rid of this logic here
     if (ENABLE_SOUND)

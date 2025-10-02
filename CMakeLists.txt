@@ -163,7 +163,8 @@ else()
                 message(STATUS "Sound requested to use OpenAL-soft: ensure Config.cmake files are in CMAKE_PREFIX_PATH")
                find_package(OpenAL REQUIRED CONFIG)
                if (TARGET OpenAL::OpenAL)
-                set(SG_SOUND_USES_OPENALSOFT ON)
+                # set in the cache so superbuild can find the value
+                set(SG_SOUND_USES_OPENALSOFT ON CACHE BOOL "True if OpenAL appears to be OpenAL-soft")
                endif()
             else()
               # regular OpenAL is found via the CMake distro-suppling FindOpenAL
@@ -240,6 +241,9 @@ if (ENABLE_VIDEO_RECORD)
   if (FFmpeg_FOUND)
   # set this so it's picked up in simgear_config.h
     set(SG_FFMPEG 1)
+    set(SIMGEAR_USE_FFMPEG ON)
+    include(CreateFFmpegImportedTargets)
+    message(STATUS "FFmpeg found, Video recording enabled")
   else()
     message(STATUS "Video recording was requested, but required FFmpeg/avcodec libraries not found")
   endif()
@@ -468,7 +472,11 @@ install(
   COMPONENT Devel
 )
 
-install (FILES CMakeModules/CreateOSGImportedTargets.cmake  DESTINATION ${ConfigPackageLocation})
+# helper files needed when importing
+install (FILES
+    CMakeModules/CreateOSGImportedTargets.cmake
+    CMakeModules/CreateFFmpegImportedTargets.cmake
+         DESTINATION ${ConfigPackageLocation})
 
 
 #-----------------------------------------------------------------------------
