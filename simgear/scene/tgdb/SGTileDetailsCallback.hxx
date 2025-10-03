@@ -1024,6 +1024,13 @@ public:
         if (!randomForest.empty()) {
           forestNode = createForest(randomForest, osg::Matrix::identity(),_options);
           forestNode->setName("Random trees");
+
+          std::for_each(randomForest.begin(), randomForest.end(), [](TreeBin* bb) {
+            // We're finished with the intermediate data structure, so just delete it.
+            delete bb;
+          });
+
+          randomForest.clear();
         }
       }
 
