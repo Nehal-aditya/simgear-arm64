@@ -55,7 +55,7 @@ namespace simgear
 }
 
 /**
- * A layer of 3D clouds, defined by lat/long/alt.
+ * A layer of 3D clouds, defined by lat/lon/alt.
  */
 class SGCloudField {
 
@@ -74,13 +74,13 @@ private:
   osg::ref_ptr<osg::Group> placed_root;
   osg::ref_ptr<osg::PositionAttitudeTransform> field_transform;
   osg::ref_ptr<osg::PositionAttitudeTransform> altitude_transform;
-
+  
+  // Heigh of the voxel maps
+  unsigned int _roughVoxelMapHeight;
+  unsigned int _detailedVoxelMapHeight;
   osg::ref_ptr<osg::Image> _roughVoxelData;
   osg::ref_ptr<osg::Image> _detailedVoxelData;
 
-
-  static float _view_distance;
-  
   CloudPlacementMap _cloudPlacementMap;
   bool _fieldDirty;
   SGGeod _center;
@@ -98,15 +98,15 @@ public:
 
   // Detailed field size in voxel units.  10km x 10km x 3000m
   const static unsigned int DETAILED_FIELD_WIDTH_M = 10000;
-  const static unsigned int DETAILED_FIELD_HEIGHT_M = 3000;
+  //const static unsigned int DETAILED_FIELD_HEIGHT_M = 3000;
   constexpr static unsigned int DETAILED_FIELD_WIDTH = DETAILED_FIELD_WIDTH_M / DETAILED_VOXEL_SIZE_M;
-  constexpr static unsigned int DETAILED_FIELD_HEIGHT = DETAILED_FIELD_HEIGHT_M / DETAILED_VOXEL_SIZE_M;
+  //constexpr static unsigned int DETAILED_FIELD_HEIGHT = DETAILED_FIELD_HEIGHT_M / DETAILED_VOXEL_SIZE_M;
 
   // Rough field size in voxel units. 100km x 100km x 3000m
   const static unsigned int ROUGH_FIELD_WIDTH_M = 100000;
-  const static unsigned int ROUGH_FIELD_HEIGHT_M = 3000;
+  //const static unsigned int ROUGH_FIELD_HEIGHT_M = 3000;
   constexpr static unsigned int ROUGH_FIELD_WIDTH = ROUGH_FIELD_WIDTH_M / DETAILED_VOXEL_SIZE_M;
-  constexpr static unsigned int ROUGH_FIELD_HEIGHT = ROUGH_FIELD_HEIGHT_M / DETAILED_VOXEL_SIZE_M;
+  //constexpr static unsigned int ROUGH_FIELD_HEIGHT = ROUGH_FIELD_HEIGHT_M / DETAILED_VOXEL_SIZE_M;
 
 	SGCloudField();
 	virtual ~SGCloudField();
@@ -133,7 +133,6 @@ public:
 
   void buildField(SGGeod center);
 
-
   /**
     * reposition the cloud layer at the specified origin and
     * orientation.
@@ -159,6 +158,7 @@ public:
   static double timer_dt;
   static float fieldSize;
   static bool wrap;
+  static float _view_distance;
 
   static bool getWrap(void) { return wrap; }
   static void setWrap(bool w) { wrap = w; }

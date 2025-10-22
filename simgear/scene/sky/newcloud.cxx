@@ -90,7 +90,7 @@ osg::ref_ptr<osg::Image> SGNewCloud::generateCloudVoxelData(bool detailed) {
     osg::ref_ptr<osg::Image> voxelData = new osg::Image();
     voxelData->allocateImage(length, width, height, GL_RGB, GL_UNSIGNED_BYTE);
 
-    // Assign the data based on the property values.
+    // Assign the data based on the property values.  This should really be consistent between the detailed and rough in some way.
     for (unsigned int k = 0; k < height; ++k) {
         for (unsigned int j = 0; j < width; ++j) {
             for (unsigned int i = 0; i < length; ++i) {

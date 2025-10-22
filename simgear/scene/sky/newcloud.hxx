@@ -11,11 +11,9 @@
 #include <simgear/compiler.h>
 #include <string>
 #include <vector>
-#include <osg/Fog>
+#include <osg/Image>
 
 #include <simgear/math/sg_random.hxx>
-#include <simgear/scene/material/Effect.hxx>
-#include <simgear/scene/material/EffectGeode.hxx>
 
 using std::string;
 using std::vector;
@@ -46,8 +44,6 @@ public:
         osg::ref_ptr<osg::Image> getRoughCloudVoxelData();
     
 private:
-
-
         // RNG seed for this cloud
         mt* seed;
 
@@ -55,7 +51,6 @@ private:
         osg::ref_ptr<osg::Image> _roughCloudVoxelData;
 
         osg::ref_ptr<osg::Image> generateCloudVoxelData(bool detailed);
-
 };
 
 #endif // _NEWCLOUD_HXX
