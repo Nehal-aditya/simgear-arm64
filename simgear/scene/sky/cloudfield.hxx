@@ -44,17 +44,15 @@ namespace osg
 #include <simgear/misc/sg_path.hxx>
 #include <simgear/structure/Singleton.hxx>
 #include <simgear/math/SGMath.hxx>
+#include <simgear/scene/sky/newcloud.hxx>
 
 using std::vector;
 
-class SGNewCloud;
 
 namespace simgear
 {
     class EffectGeode;
 }
-
-typedef std::map<int, osg::ref_ptr<osg::PositionAttitudeTransform> > CloudHash;
 
 /**
  * A layer of 3D clouds, defined by lat/long/alt.
@@ -62,18 +60,12 @@ typedef std::map<int, osg::ref_ptr<osg::PositionAttitudeTransform> > CloudHash;
 class SGCloudField {
 
 private:
-	class Cloud  {
-	public:
-		SGNewCloud	*aCloud;
-		SGVec3f		pos;
-		bool		visible;
-	};
+
+  typedef std::tuple<SGNewCloud, osg::Vec3f> CloudPlacement;
+
+  typedef std::unordered_map<int, CloudPlacement> CloudPlacementMap;
 
   float Rnd(float);
-        
-  // Theoretical maximum cloud depth, used for fudging the LoD
-  // ranges to ensure that clouds become visible at maximum range
-  static float MAX_CLOUD_DEPTH;
 
   // this is a relative position only, with that we can move all clouds at once
   SGVec3f relative_position;
@@ -82,19 +74,39 @@ private:
   osg::ref_ptr<osg::Group> placed_root;
   osg::ref_ptr<osg::PositionAttitudeTransform> field_transform;
   osg::ref_ptr<osg::PositionAttitudeTransform> altitude_transform;
-  osg::ref_ptr<osg::LOD> field_lod;
+
+  osg::ref_ptr<osg::Image> _roughVoxelData;
+  osg::ref_ptr<osg::Image> _detailedVoxelData;
+
+
+  static float _view_distance;
+  
+  CloudPlacementMap _cloudPlacementMap;
+  bool _fieldDirty;
+  SGGeod _center;
 
   osg::Vec3f old_pos;
   osg::Vec3f old_pos_accumulated;
-  CloudHash cloud_hash;
 
-  void removeCloudFromTree(osg::ref_ptr<osg::PositionAttitudeTransform> transform);
-  void addCloudToTree(osg::ref_ptr<osg::PositionAttitudeTransform> transform, float lon, float lat, float alt, float x, float y, bool auto_reposition = false);
-  void addCloudToTree(osg::ref_ptr<osg::PositionAttitudeTransform> transform, SGGeod loc, float x, float y, bool auto_reposition = false);
-  void addCloudToTree(osg::ref_ptr<osg::PositionAttitudeTransform> transform, SGGeod loc, bool auto_reposition = false);
   void applyVisRangeAndCoverage(void);
 
 public:
+
+  // Voxel Size
+  const static unsigned int DETAILED_VOXEL_SIZE_M = 50;
+  const static unsigned int ROUGH_VOXEL_SIZE_M = 200;
+
+  // Detailed field size in voxel units.  10km x 10km x 3000m
+  const static unsigned int DETAILED_FIELD_WIDTH_M = 10000;
+  const static unsigned int DETAILED_FIELD_HEIGHT_M = 3000;
+  constexpr static unsigned int DETAILED_FIELD_WIDTH = DETAILED_FIELD_WIDTH_M / DETAILED_VOXEL_SIZE_M;
+  constexpr static unsigned int DETAILED_FIELD_HEIGHT = DETAILED_FIELD_HEIGHT_M / DETAILED_VOXEL_SIZE_M;
+
+  // Rough field size in voxel units. 100km x 100km x 3000m
+  const static unsigned int ROUGH_FIELD_WIDTH_M = 100000;
+  const static unsigned int ROUGH_FIELD_HEIGHT_M = 3000;
+  constexpr static unsigned int ROUGH_FIELD_WIDTH = ROUGH_FIELD_WIDTH_M / DETAILED_VOXEL_SIZE_M;
+  constexpr static unsigned int ROUGH_FIELD_HEIGHT = ROUGH_FIELD_HEIGHT_M / DETAILED_VOXEL_SIZE_M;
 
 	SGCloudField();
 	virtual ~SGCloudField();
@@ -103,18 +115,23 @@ public:
 	bool isDefined3D(void);
 
 	// add one cloud, data is not copied, ownership given
-	void addCloud( SGVec3f& pos, osg::ref_ptr<simgear::EffectGeode> cloud);
+	void addCloud( SGVec3f& pos, SGNewCloud cloud);
 
-        /**
+  /**
 	 * Add a new cloud with a given index at a specific point defined by lon/lat and an x/y offset
 	 */
-	bool addCloud(float lon, float lat, float alt, int index, osg::ref_ptr<simgear::EffectGeode> geode);
-	bool addCloud(float lon, float lat, float alt, float x, float y, int index, osg::ref_ptr<simgear::EffectGeode> geode);
 
+  bool addCloud(SGNewCloud cloud, int index, float lon, float lat, float alt, float x, float y);
+  bool addCloud(SGNewCloud cloud, int index, SGGeod loc, float x, float y);
+  bool addCloud(SGNewCloud cloud, int index, float lon, float lat, float alt);
+  bool addCloud(SGNewCloud cloud, int index, SGGeod loc);
+  
 	// Cloud handling functions.
-  bool deleteCloud(int identifier);
-  bool repositionCloud(int identifier, float lon, float lat, float alt);
-  bool repositionCloud(int identifier, float lon, float lat, float alt, float x, float y);
+  bool removeCloud(int index);
+  bool repositionCloud(int index, float lon, float lat, float alt);
+  bool repositionCloud(int index, float lon, float lat, float alt, float x, float y);
+
+  void buildField(SGGeod center);
 
 
   /**
@@ -139,11 +156,6 @@ public:
 
   static SGVec3f view_vec, view_X, view_Y;
 
-  static float view_distance;
-  static float impostor_distance;
-  static float lod1_range;
-  static float lod2_range;
-  static bool use_impostors;
   static double timer_dt;
   static float fieldSize;
   static bool wrap;
@@ -151,17 +163,8 @@ public:
   static bool getWrap(void) { return wrap; }
   static void setWrap(bool w) { wrap = w; }
 
-  static float getImpostorDistance(void) { return impostor_distance; }
-  static void setImpostorDistance(float d) { impostor_distance = d; }
-  static float getLoD1Range(void) { return lod1_range; }
-  static void setLoD1Range(int d) { lod1_range = d; }
-  static float getLoD2Range(void) { return lod2_range; }
-  static void setLoD2Range(int d) { lod2_range = d; }
-  static void setUseImpostors(bool b) { use_impostors = b; }
-  static bool getUseImpostors(void) { return use_impostors; }
-  
-  static float getVisRange(void) { return view_distance; }
-  static void setVisRange(float d) { view_distance = d; }
+  static float getVisRange(void) { return _view_distance; }
+  static void setVisRange(float d) { _view_distance = d; }
   void applyVisAndLoDRange(void);
 };
 

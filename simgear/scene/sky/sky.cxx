@@ -219,15 +219,6 @@ SGSky::get_cloud_layer_count () const
     return cloud_layers.size();
 }
 
-double SGSky::get_3dCloudDensity() const {
-    return SGNewCloud::getDensity();
-}
-
-void SGSky::set_3dCloudDensity(double density)
-{
-    SGNewCloud::setDensity(density);
-}
-
 float SGSky::get_3dCloudVisRange() const {
     return SGCloudField::getVisRange();
 }
@@ -240,59 +231,6 @@ void SGSky::set_3dCloudVisRange(float vis)
     }
 }
 
-float SGSky::get_3dCloudImpostorDistance() const {
-    return SGCloudField::getImpostorDistance();
-}
-
-void SGSky::set_3dCloudImpostorDistance(float vis)
-{
-    SGCloudField::setImpostorDistance(vis);
-    for ( int i = 0; i < (int)cloud_layers.size(); ++i ) {
-        cloud_layers[i]->get_layer3D()->applyVisAndLoDRange();
-    }
-}
-
-float SGSky::get_3dCloudLoD1Range() const {
-    return SGCloudField::getLoD1Range();
-}
-
-void SGSky::set_3dCloudLoD1Range(float vis)
-{
-    SGCloudField::setLoD1Range(vis);
-    for ( int i = 0; i < (int)cloud_layers.size(); ++i ) {
-        cloud_layers[i]->get_layer3D()->applyVisAndLoDRange();
-    }
-}
-
-float SGSky::get_3dCloudLoD2Range() const {
-    return SGCloudField::getLoD2Range();
-}
-
-void SGSky::set_3dCloudLoD2Range(float vis)
-{
-    SGCloudField::setLoD2Range(vis);
-    for ( int i = 0; i < (int)cloud_layers.size(); ++i ) {
-        cloud_layers[i]->get_layer3D()->applyVisAndLoDRange();
-    }
-}
-
-bool SGSky::get_3dCloudWrap() const {
-    return SGCloudField::getWrap();
-}
-
-void SGSky::set_3dCloudWrap(bool wrap)
-{
-    SGCloudField::setWrap(wrap);
-}
-
-bool SGSky::get_3dCloudUseImpostors() const {
-    return SGCloudField::getUseImpostors();
-}
-
-void SGSky::set_3dCloudUseImpostors(bool imp)
-{
-    SGCloudField::setUseImpostors(imp);
-}
 
 // modify the current visibility based on cloud layers, thickness,
 // transition range, and simulated "puffs".
@@ -421,13 +359,4 @@ void SGSky::modify_vis( float alt, float time_factor ) {
     } // for
 
     effective_visibility = effvis;
-}
-
-void SGSky::set_clouds_enabled(bool enabled)
-{
-    if (enabled) {
-        cloud_root->setAllChildrenOn();
-    } else {
-        cloud_root->setAllChildrenOff();
-    }
 }
