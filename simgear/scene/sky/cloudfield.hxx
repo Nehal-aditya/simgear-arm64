@@ -41,10 +41,11 @@ namespace osg
         class Vec4f;
 }
 
-#include <simgear/misc/sg_path.hxx>
-#include <simgear/structure/Singleton.hxx>
 #include <simgear/math/SGMath.hxx>
+#include <simgear/misc/sg_path.hxx>
+#include <simgear/scene/material/EffectGeode.hxx>
 #include <simgear/scene/sky/newcloud.hxx>
+#include <simgear/structure/Singleton.hxx>
 
 using std::vector;
 
@@ -70,13 +71,15 @@ private:
   // this is a relative position only, with that we can move all clouds at once
   SGVec3f relative_position;
 
-  osg::ref_ptr<osg::Group> field_root;
-  osg::ref_ptr<osg::Group> placed_root;
-  osg::ref_ptr<osg::PositionAttitudeTransform> field_transform;
-  osg::ref_ptr<osg::PositionAttitudeTransform> altitude_transform;
-  
-  // Heigh of the voxel maps
-  unsigned int _roughVoxelMapHeight;
+  osg::ref_ptr<osg::Group> _field_root;
+  osg::ref_ptr<osg::PositionAttitudeTransform> _field_transform;
+  osg::ref_ptr<osg::PositionAttitudeTransform> _altitude_transform;
+  osg::ref_ptr<simgear::EffectGeode> _cloud_geode;
+  osg::ref_ptr<osg::Geometry> _cloud_geom;
+
+
+  // Height of the voxel maps
+  unsigned int _roughVoxelMapHeight = 1;
   unsigned int _detailedVoxelMapHeight;
   osg::ref_ptr<osg::Image> _roughVoxelData;
   osg::ref_ptr<osg::Image> _detailedVoxelData;
@@ -148,7 +151,7 @@ public:
   bool reposition( const SGVec3f& p, const SGVec3f& up,
             double lon, double lat, double dt, int asl, float speed, float direction);
 
-  osg::Group* getNode() { return field_root.get(); }
+  osg::Group* getNode() { return _field_root.get(); }
 
   // visibility distance for clouds in meters
   static float CloudVis;

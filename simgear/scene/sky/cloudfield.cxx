@@ -25,6 +25,7 @@
 #endif
 
 #include <osg/Texture2D>
+#include <osg/Texture3D>
 #include <osg/PositionAttitudeTransform>
 #include <osg/Vec4f>
 #include <osg/BoundingBox>
@@ -66,26 +67,90 @@ bool SGCloudField::reposition( const SGVec3f& p, const SGVec3f& up, double lon, 
         		       double dt, int asl, float speed, float direction ) {
 
     // Render the clouds in order from farthest away layer to nearest one.
-    field_root->getStateSet()->setRenderBinDetails(CLOUDS_BIN, "DepthSortedBin");
+    _field_root->getStateSet()->setRenderBinDetails(CLOUDS_BIN, "DepthSortedBin");
     return true;
 }
 
 SGCloudField::SGCloudField() :
-        field_root(new osg::Group),
-        field_transform(new osg::PositionAttitudeTransform),
-        altitude_transform(new osg::PositionAttitudeTransform)
+        _field_root(new osg::Group),
+        _field_transform(new osg::PositionAttitudeTransform),
+        _altitude_transform(new osg::PositionAttitudeTransform),
+        _cloud_geode(new EffectGeode),
+        _cloud_geom(new osg::Geometry)
 {
     old_pos = osg::Vec3f(0.0f, 0.0f, 0.0f);
     old_pos_accumulated = osg::Vec3f(0.0f, 0.0f, 0.0f);
-    field_root->addChild(field_transform.get());
-    field_root->setName("3D Cloud field root");
-    osg::StateSet *rootSet = field_root->getOrCreateStateSet();
+    _field_root->addChild(_field_transform.get());
+    _field_root->setName("3D Cloud field root");
+    osg::StateSet *rootSet = _field_root->getOrCreateStateSet();
     rootSet->setRenderBinDetails(CLOUDS_BIN, "DepthSortedBin");
 
-    field_transform->addChild(altitude_transform.get());
-    placed_root = new osg::Group();
-    altitude_transform->addChild(placed_root);
+    _field_transform->addChild(_altitude_transform.get());
     cloudcount = 0;
+
+    // Now create the box for the cloud field.
+    float r = ROUGH_FIELD_WIDTH_M / 2.0;
+    float h = _roughVoxelMapHeight * ROUGH_VOXEL_SIZE_M;
+
+    osg::ref_ptr<osg::Vec3Array> vertices = new osg::Vec3Array(8);
+    (*vertices)[0].set( -r, -r, 0.0f);
+    (*vertices)[1].set(  r, -r, 0.0f);
+    (*vertices)[2].set(  r, -r,  h);
+    (*vertices)[3].set( -r, -r,  h);
+    (*vertices)[4].set( -r,  r,  h);
+    (*vertices)[5].set(  r,  r,  h);
+    (*vertices)[6].set(  r,  r, 0.0f);
+    (*vertices)[7].set( -r,  r, 0.0f);    
+
+    osg::ref_ptr<osg::Vec3Array> texcoords = new osg::Vec3Array(8);
+    (*vertices)[0].set( 0.0f, 0.0f, 0.0f);
+    (*vertices)[1].set( 1.0f, 0.0f, 0.0f);
+    (*vertices)[2].set( 1.0f, 0.0f, 1.0f);
+    (*vertices)[3].set( 0.0f, 0.0f, 1.0f);
+    (*vertices)[4].set( 0.0f, 1.0f, 1.0f);
+    (*vertices)[5].set( 1.0f, 1.0f, 1.0f);
+    (*vertices)[6].set( 1.0f, 1.0f, 0.0f);
+    (*vertices)[7].set( 0.0f, 1.0f, 0.0f);    
+
+    osg::ref_ptr<osg::DrawElementsUInt> indices = new osg::DrawElementsUInt(GL_TRIANGLES);
+    // Front
+    indices->push_back( 0 ); indices->push_back( 1 ); indices->push_back( 2 );
+    indices->push_back( 3 ); indices->push_back( 0 ); indices->push_back( 2 );
+    // Top
+    indices->push_back( 3 ); indices->push_back( 4 ); indices->push_back( 2 );
+    indices->push_back( 4 ); indices->push_back( 5 ); indices->push_back( 2 );
+    // Back
+    indices->push_back( 6 ); indices->push_back( 7 ); indices->push_back( 5 );
+    indices->push_back( 4 ); indices->push_back( 7 ); indices->push_back( 5 );
+    // left ---
+    indices->push_back( 7 ); indices->push_back( 3 ); indices->push_back( 4 );
+    indices->push_back( 0 ); indices->push_back( 7 ); indices->push_back( 3 );
+    // right
+    indices->push_back( 2 ); indices->push_back( 5 ); indices->push_back( 6 );
+    indices->push_back( 1 ); indices->push_back( 2 ); indices->push_back( 6 );
+    // Bottom
+    indices->push_back( 0 ); indices->push_back( 7 ); indices->push_back( 1 );
+    indices->push_back( 1 ); indices->push_back( 6 ); indices->push_back( 7 );
+
+    
+    _cloud_geom->setVertexArray(vertices);
+    _cloud_geom->addPrimitiveSet(indices);
+    _cloud_geom->setTexCoordArray(0, texcoords.get(), osg::Array::BIND_PER_VERTEX);
+
+    static int cloudCounter = 0;
+    _cloud_geom->setName("CloudGeometry_" + std::to_string(cloudCounter++));
+    //geom->setNormalArray(n, Array::BIND_PER_VERTEX);
+    //geom->setColorArray(c, Array::BIND_PER_VERTEX);
+    _cloud_geom->setUseDisplayList( false );
+    _cloud_geom->setUseVertexBufferObjects( true );
+
+    _cloud_geode->addDrawable(_cloud_geom);
+
+    SGPropertyNode_ptr effectProp = new SGPropertyNode();
+    makeChild(effectProp.ptr(), "inherits-from")->setStringValue("Effects/volumetric_cloud");
+    osg::ref_ptr<Effect> cloudEffect = makeEffect(effectProp, true, simgear::SGReaderWriterOptions::copyOrCreate(nullptr));
+    _cloud_geode->setEffect(cloudEffect.get());
+    _altitude_transform->addChild(_cloud_geode);
 }
 
 SGCloudField::~SGCloudField() {
@@ -169,8 +234,8 @@ void SGCloudField::buildField(const SGGeod center) {
     osg::Quat orient = toOsg(SGQuatd::fromLonLatDeg(_center.getLongitudeDeg(), _center.getLatitudeDeg()) * SGQuatd::fromRealImag(0, SGVec3d(0, 1, 0)));
     const osg::Quat backOrient = orient.inverse();
     osg::Vec3f centerPos = toOsg(fieldcenter);
-    field_transform->setPosition(centerPos);
-    field_transform->setAttitude(orient);
+    _field_transform->setPosition(centerPos);
+    _field_transform->setAttitude(orient);
 
     if (_cloudPlacementMap.empty()) {
         // Nothing to generate.
@@ -216,15 +281,30 @@ void SGCloudField::buildField(const SGGeod center) {
     }
 
     // We now now the elevation for the bottom of the layer.
-    altitude_transform->setPosition(osg::Vec3d(0,0,minAlt));
+    _altitude_transform->setPosition(osg::Vec3d(0,0,minAlt));
 
     // Determine the heigh of the layer.
     _roughVoxelMapHeight = (unsigned int) std::ceil( (maxAlt - minAlt) / (float) ROUGH_VOXEL_SIZE_M );
     _detailedVoxelMapHeight = (unsigned int) std::ceil( (maxAlt - minAlt) / (float) DETAILED_VOXEL_SIZE_M );
 
     // We now have an idea of both the size of the voxel map required, and the set of clouds that need to be included.
-    // Now generate the voxelMaps suitable for these bounds.  Note that the voxel map is symmetrical on X
+    float r = ROUGH_FIELD_WIDTH_M / 2.0;
+    float h = _roughVoxelMapHeight * ROUGH_VOXEL_SIZE_M;
+    
+    // Update the cloud box to the correct dimensions
+    osg::ref_ptr<osg::Vec3Array> vertices = new osg::Vec3Array(8);
+    (*vertices)[0].set( -r, -r, 0.0f);
+    (*vertices)[1].set(  r, -r, 0.0f);
+    (*vertices)[2].set(  r, -r,  h);
+    (*vertices)[3].set( -r, -r,  h);
+    (*vertices)[4].set( -r,  r,  h);
+    (*vertices)[5].set(  r,  r,  h);
+    (*vertices)[6].set(  r,  r, 0.0f);
+    (*vertices)[7].set( -r,  r, 0.0f);    
 
+    _cloud_geom->setVertexArray(vertices);
+
+    // Now generate the voxelMaps suitable for these bounds.  Note that the voxel map is symmetrical on X
     _roughVoxelData = new osg::Image();
     _roughVoxelData->allocateImage(ROUGH_FIELD_WIDTH, ROUGH_FIELD_WIDTH, _roughVoxelMapHeight, GL_RGB, GL_UNSIGNED_BYTE);
 
@@ -255,14 +335,22 @@ void SGCloudField::buildField(const SGGeod center) {
 
         osg::ref_ptr<osg::Image> cloudData = c.getDetailedCloudVoxelData();
 
-        unsigned int baseVoxelX = std::round(p.x() / DETAILED_VOXEL_SIZE_M) - cloudData->s() / 2;
-        unsigned int baseVoxelY = std::round(p.y() / DETAILED_VOXEL_SIZE_M) - cloudData->t() / 2;
-        unsigned int baseVoxelZ = std::round((p.z() - minAlt) / DETAILED_VOXEL_SIZE_M);
+        int baseVoxelX = std::round(p.x() / DETAILED_VOXEL_SIZE_M) - cloudData->s() / 2;
+        int baseVoxelY = std::round(p.y() / DETAILED_VOXEL_SIZE_M) - cloudData->t() / 2;
+        int baseVoxelZ = std::round((p.z() - minAlt) / DETAILED_VOXEL_SIZE_M);
 
         for (int k = 0; k < cloudData->r(); ++k) {
             for (int j = 0; j < cloudData->t(); ++j) {
                 for (int i = 0; i < cloudData->s(); ++i) {
-                    _detailedVoxelData->setColor(cloudData->getColor(i,j,k), baseVoxelX + i, baseVoxelY + j, baseVoxelZ + k);
+                    if ((baseVoxelX + i >= 0) && 
+                        (baseVoxelY + j >= 0) && 
+                        (baseVoxelZ + k >= 0) &&
+                        (baseVoxelX + i < _detailedVoxelData->s()) && 
+                        (baseVoxelY + j < _detailedVoxelData->t()) && 
+                        (baseVoxelZ + k < (int) _detailedVoxelMapHeight)) {
+                            // Wthin bounds of the detailed voxel map.
+                            _detailedVoxelData->setColor(cloudData->getColor(i,j,k), baseVoxelX + i, baseVoxelY + j, baseVoxelZ + k);
+                    }
                 }
             }
         }
@@ -278,256 +366,45 @@ void SGCloudField::buildField(const SGGeod center) {
         for (int k = 0; k < cloudData->r(); ++k) {
             for (int j = 0; j < cloudData->t(); ++j) {
                 for (int i = 0; i < cloudData->s(); ++i) {
-                    _roughVoxelData->setColor(cloudData->getColor(i,j,k), baseVoxelX + i, baseVoxelY + j, baseVoxelZ + k);
+
+                    if ((baseVoxelX + i >= 0) && 
+                        (baseVoxelY + j >= 0) && 
+                        (baseVoxelZ + k >= 0) &&
+                        (baseVoxelX + i < _roughVoxelData->s()) && 
+                        (baseVoxelY + j < _roughVoxelData->t()) && 
+                        (baseVoxelZ + k < (int) _roughVoxelMapHeight)) {
+                            // Wthin bounds of the rough voxel map.
+                            _roughVoxelData->setColor(cloudData->getColor(i,j,k), baseVoxelX + i, baseVoxelY + j, baseVoxelZ + k);
+                    }
                 }
             }
         }
     }
 
-    // Now create the box for the cloud field.
-    osg::Vec3Array* v = new osg::Vec3Array;
-    osg::Vec2Array* t = new osg::Vec2Array;
+    osg::ref_ptr<osg::Texture3D> detailedTexture  = new osg::Texture3D;
+    detailedTexture->setImage(_detailedVoxelData);
+    detailedTexture->setMaxAnisotropy(16.0f);
+    detailedTexture->setResizeNonPowerOfTwoHint(false);
+    detailedTexture->setFilter(osg::Texture::MIN_FILTER, osg::Texture::LINEAR);
+    detailedTexture->setFilter(osg::Texture::MAG_FILTER, osg::Texture::LINEAR);
+    detailedTexture->setWrap(osg::Texture::WRAP_S,osg::Texture::CLAMP_TO_EDGE);
+    detailedTexture->setWrap(osg::Texture::WRAP_T,osg::Texture::CLAMP_TO_EDGE);
 
-    v->reserve(24);
-    t->reserve(24);
+    auto ss = _cloud_geode->getOrCreateStateSet();
+    ss->setTextureAttributeAndModes(0, detailedTexture);
 
-    float r = ROUGH_FIELD_WIDTH_M / 2.0;
-    float h = _roughVoxelMapHeight * ROUGH_VOXEL_SIZE_M;
+    osg::ref_ptr<osg::Texture3D> roughTexture  = new osg::Texture3D;
+    roughTexture->setImage(_roughVoxelData);
+    roughTexture->setMaxAnisotropy(16.0f);
+    roughTexture->setResizeNonPowerOfTwoHint(false);
+    roughTexture->setFilter(osg::Texture::MIN_FILTER, osg::Texture::LINEAR);
+    roughTexture->setFilter(osg::Texture::MAG_FILTER, osg::Texture::LINEAR);
+    roughTexture->setWrap(osg::Texture::WRAP_S,osg::Texture::CLAMP_TO_EDGE);
+    roughTexture->setWrap(osg::Texture::WRAP_T,osg::Texture::CLAMP_TO_EDGE);
 
-    // Front face
-    v->push_back( osg::Vec3( r, -r, 0) ); // bottom right
-    v->push_back( osg::Vec3( r,  r, 0) ); // bottom left
-    v->push_back( osg::Vec3( r,  r, h  ) ); // top left
+    ss->setTextureAttributeAndModes(1, roughTexture);
 
-    v->push_back( osg::Vec3( r,  r, h) ); // top left
-    v->push_back( osg::Vec3( r, -r, h) ); // top right
-    v->push_back( osg::Vec3( r, -r, 0) ); // bottom right
-
-    t->push_back( osg::Vec2( 1.0, 0.0) ); // bottom right
-    t->push_back( osg::Vec2( 0.0, 0.0) ); // bottom left
-    t->push_back( osg::Vec2( 0.0, 1.0) ); // top left
-
-    t->push_back( osg::Vec2( 0.0, 1.0) ); // top left
-    t->push_back( osg::Vec2( 1.0, 1.0) ); // top right
-    t->push_back( osg::Vec2( 1.0, 0.0) ); // bottom right
-
-    // Left face
-    v->push_back( osg::Vec3( -r, -r, 0.0) ); // bottom right
-    v->push_back( osg::Vec3(  r, -r, 0.0) ); // bottom left
-    v->push_back( osg::Vec3(  r, -r, h) ); // top left
-
-    v->push_back( osg::Vec3(  r, -r, h) ); // top left
-    v->push_back( osg::Vec3( -r, -r, h) ); // top right
-    v->push_back( osg::Vec3( -r, -r, 0.0) ); // bottom right
-
-    t->push_back( osg::Vec2( 0.0, 0.0) ); // bottom right
-    t->push_back( osg::Vec2( 1.0, 0.0) ); // bottom left
-    t->push_back( osg::Vec2( 1.0, 1.0) ); // top left
-
-    t->push_back( osg::Vec2( 1.0, 1.0) ); // top left
-    t->push_back( osg::Vec2( 0.0, 1.0) ); // top right
-    t->push_back( osg::Vec2( 0.0, 0.0) ); // bottom right
-
-    // Back face
-    v->push_back( osg::Vec3( -r,  r, 0.0) ); // bottom right
-    v->push_back( osg::Vec3( -r, -r, 0.0) ); // bottom left
-    v->push_back( osg::Vec3( -r, -r, h) ); // top left
-
-    v->push_back( osg::Vec3( -r, -r, h) ); // top left
-    v->push_back( osg::Vec3( -r,  r, h) ); // top right
-    v->push_back( osg::Vec3( -r,  r, 0.0) ); // bottom right
-
-    t->push_back( osg::Vec2( 1.0, 0.0) ); // bottom right
-    t->push_back( osg::Vec2( 0.0, 0.0) ); // bottom left
-    t->push_back( osg::Vec2( 0.0, 1.0 ) ); // top left
-
-    t->push_back( osg::Vec2( 0.0, 1.0 ) ); // top left
-    t->push_back( osg::Vec2( 1.0, 1.0 ) ); // top right
-    t->push_back( osg::Vec2( 1.0, 0.0) ); // bottom right
-
-    // Right face
-    v->push_back( osg::Vec3(  r, r, 0.0) ); // bottom right
-    v->push_back( osg::Vec3( -r, r, 0.0) ); // bottom left
-    v->push_back( osg::Vec3( -r, r, h) ); // top left
-
-    v->push_back( osg::Vec3( -r, r, 1.0) ); // top left
-    v->push_back( osg::Vec3(  r, r, 1.0) ); // top right
-    v->push_back( osg::Vec3(  r, r, 0.0) ); // bottom right
-
-    t->push_back( osg::Vec2( 0.0, 0.0) ); // bottom right
-    t->push_back( osg::Vec2( 1.0, 0.0) ); // bottom left
-    t->push_back( osg::Vec2( 1.0, 1.0 ) ); // top left
-
-    t->push_back( osg::Vec2( 1.0, 1.0 ) ); // top left
-    t->push_back( osg::Vec2( 0.0, 1.0 ) ); // top right
-    t->push_back( osg::Vec2( 0.0, 0.0) ); // bottom right
-
-    // Top face
-    v->push_back( osg::Vec3(  r, -r, h) ); // bottom right
-    v->push_back( osg::Vec3(  r,  r, h) ); // bottom left
-    v->push_back( osg::Vec3( -r,  r, h) ); // top left
-
-    v->push_back( osg::Vec3( -r,  r, h) ); // top left
-    v->push_back( osg::Vec3( -r, -r, h) ); // top right
-    v->push_back( osg::Vec3(  r, -r, h) ); // bottom right
-
-    t->push_back( osg::Vec2( -1.0, 0.0) ); // bottom right
-    t->push_back( osg::Vec2(  0.0, 0.0) ); // bottom left
-    t->push_back( osg::Vec2(  0.0, 1.0) ); // top left
-
-    t->push_back( osg::Vec2(  0.0, 1.0) ); // top left
-    t->push_back( osg::Vec2( -1.0, 1.0) ); // top right
-    t->push_back( osg::Vec2( -1.0, 0.0) ); // bottom right
-
-    // Bottom face
-    v->push_back( osg::Vec3(  r, -r, -h) ); // bottom right
-    v->push_back( osg::Vec3(  r,  r, -h) ); // bottom left
-    v->push_back( osg::Vec3( -r,  r, -h) ); // top left
-
-    v->push_back( osg::Vec3( -r,  r, -h) ); // top left
-    v->push_back( osg::Vec3( -r, -r, -h) ); // top right
-    v->push_back( osg::Vec3(  r, -r, -h) ); // bottom right
-
-    t->push_back( osg::Vec2( -1.0, 0.0) ); // bottom right
-    t->push_back( osg::Vec2(  0.0, 0.0) ); // bottom left
-    t->push_back( osg::Vec2(  0.0, 1.0) ); // top left
-
-    t->push_back( osg::Vec2(  0.0, 1.0) ); // top left
-    t->push_back( osg::Vec2( -1.0, 1.0) ); // top right
-    t->push_back( osg::Vec2( -1.0, 0.0) ); // bottom right
-
-    osg::Geometry* geom = new osg::Geometry;
-    static int buildingCounter = 0;
-    geom->setName("CloudGeometry_" + std::to_string(buildingCounter++));
-    geom->setVertexArray(v);
-    geom->setTexCoordArray(0, t, osg::Array::BIND_PER_VERTEX);
-    //geom->setNormalArray(n, Array::BIND_PER_VERTEX);
-    //geom->setColorArray(c, Array::BIND_PER_VERTEX);
-    geom->setUseDisplayList( false );
-    geom->setUseVertexBufferObjects( true );
-
-    geom->addPrimitiveSet(new osg::DrawArrays(GL_TRIANGLES, 0, 24, 0));
-
-    EffectGeode* geode = new EffectGeode;
-    geode->addDrawable(geom);
-
-    SGPropertyNode_ptr effectProp = new SGPropertyNode();
-    makeChild(effectProp.ptr(), "inherits-from")->setStringValue("Effects/volumetric_cloud");
-    osg::ref_ptr<Effect> cloudEffect = makeEffect(effectProp, true, simgear::SGReaderWriterOptions::copyOrCreate(nullptr));
-    geode->setEffect(cloudEffect.get());
-
-
-
-                                                                                 
-
-
-
-/*
-
-    if (old_pos == osg::Vec3f(0.0f, 0.0f, 0.0f)) {
-        // First setup.
-        SGVec3<double> fieldcenter;
-        SGGeodesy::SGGeodToCart(SGGeod::fromDegFt(loc.getLongitudeDeg(), loc.getLatitudeDeg(), 0.0f), fieldcenter);
-        // Convert to the scenegraph orientation where we just rotate around
-        // the y axis 180 degrees.
-        osg::Quat orient = toOsg(SGQuatd::fromLonLatDeg(loc.getLongitudeDeg(), loc.getLatitudeDeg()) * SGQuatd::fromRealImag(0, SGVec3d(0, 1, 0)));
-
-        osg::Vec3f osg_pos = toOsg(fieldcenter);
-
-        field_transform->setPosition(osg_pos);
-        field_transform->setAttitude(orient);
-        old_pos = osg_pos;
-        old_pos_accumulated = osg_pos;
-    } else if (auto_reposition) {
-        SGVec3<double> fieldcenter;
-        SGGeodesy::SGGeodToCart(SGGeod::fromDegFt(loc.getLongitudeDeg(), loc.getLatitudeDeg(), 0.0f), fieldcenter);
-        osg::Quat orient = toOsg(SGQuatd::fromLonLatDeg(loc.getLongitudeDeg(), loc.getLatitudeDeg()) * SGQuatd::fromRealImag(0, SGVec3d(0, 1, 0)));
-        osg::Vec3f osg_pos = toOsg(fieldcenter);
-        if ((old_pos_accumulated - osg_pos).length() > fieldSize*2.0) { // FIXME Use a distance of the planet's ~1 degree of great circle arc in this check.
-            // Big movement accumulated - reposition existing clouds centered to current location.
-            // Prevents clouds from tilting when too far from the old position.
-            osg::Vec3d ftp = field_transform->getPosition();
-            osg::Quat fta =  field_transform->getAttitude();
-            field_transform->setPosition(osg_pos);
-            field_transform->setAttitude(orient);
-            old_pos = osg_pos;
-            old_pos_accumulated = osg_pos;
-            for(CloudHash::const_iterator itr = cloud_hash.begin(), end = cloud_hash.end();
-                itr != end;
-                ++itr) {
-                 osg::ref_ptr<osg::PositionAttitudeTransform> pat = itr->second;
-                 if (pat == 0) {
-                    continue;
-                 }
-                 removeCloudFromTree(pat);
-                 SGGeod p = SGGeod::fromCart(toSG(ftp + fta * pat->getPosition()));
-                 addCloudToTree(pat, p, 0.0, 0.0);
-            }
-        }
-    }
-
-    // Convert position to cloud-coordinates
-    pos = pos - field_transform->getPosition();
-    pos = field_transform->getAttitude().inverse() * pos;
-
-    // We have a two level dynamic quad tree which the cloud will be added
-    // to. If there are no appropriate nodes in the quad tree, they are
-    // created as required.
-    bool found = false;
-    osg::ref_ptr<osg::LOD> lodnode1;
-    osg::ref_ptr<osg::LOD> lodnode;
-    osg::ref_ptr<osgSim::Impostor> impostornode;
-
-    for (unsigned int i = 0; (!found) && (i < placed_root->getNumChildren()); i++) {
-        lodnode1 = (osg::LOD*) placed_root->getChild(i);
-        if ((lodnode1->getCenter() - pos).length2() < lod1_range*lod1_range) {
-          // New cloud is within RADIUS_LEVEL_1 of the center of the LOD node.
-          found = true;
-        }
-    }
-
-    if (!found) {
-        if (use_impostors) {
-          impostornode = new osgSim::Impostor();
-          impostornode->setImpostorThreshold(impostor_distance);
-          //impostornode->setImpostorThresholdToBound();
-          //impostornode->setCenter(pos);
-          placed_root->addChild(impostornode.get());
-          lodnode1 = (osg::ref_ptr<osg::LOD>) impostornode;
-        } else {
-          lodnode1 = new osg::LOD();
-          placed_root->addChild(lodnode1.get());
-        }
-        impostorcount++;
-    }
-
-    // Now check if there is a second level LOD node at an appropriate distance
-    found = false;
-
-    for (unsigned int j = 0; (!found) && (j < lodnode1->getNumChildren()); j++) {
-        lodnode = (osg::LOD*) lodnode1->getChild(j);
-        if ((lodnode->getCenter() - pos).length2() < lod2_range*lod2_range) {
-            // We've found the right leaf LOD node
-            found = true;
-        }
-    }
-
-    if (!found) {
-        // No suitable leaf node was found, so we need to add one.
-        lodnode = new osg::LOD();
-        lodnode1->addChild(lodnode, 0.0f, lod1_range + lod2_range + view_distance + MAX_CLOUD_DEPTH);
-        lodcount++;
-    }
-
-    transform->setPosition(pos);
-    lodnode->addChild(transform.get(), 0.0f, view_distance + MAX_CLOUD_DEPTH);
-    cloudcount++;
-    SG_LOG(SG_ENVIRONMENT, SG_DEBUG, "Impostors: " << impostorcount <<
-                                     " LoD: " << lodcount <<
-                                     " Clouds: " << cloudcount);
-
-*/
-    field_root->dirtyBound();
+    _field_root->dirtyBound();
 }
 
 bool SGCloudField::repositionCloud(int identifier, float lon, float lat, float alt) {
