@@ -108,7 +108,10 @@ class SRVRequest : public Request
 public:
     SRVRequest( const std::string & dn );
     SRVRequest(const std::string& dn, const std::string& service, const std::string& protocol);
-    virtual std::string getQueryDn() const override;
+
+#if defined(SIMGEAR_USING_CARES_DNS)
+    std::string getQueryDn() const override;
+#endif
     void submit(Client* client) override;
 
     struct SRV : SGReferenced {

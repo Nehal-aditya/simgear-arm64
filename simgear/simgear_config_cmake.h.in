@@ -31,4 +31,5 @@
 #cmakedefine ENABLE_SIMD
 #cmakedefine ENABLE_GDAL
 
+#cmakedefine SIMGEAR_USING_CARES_DNS
 #cmakedefine SG_FFMPEG
