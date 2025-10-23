@@ -259,6 +259,13 @@ static void genHashElem(struct Parser* p, struct Token* t)
 {
     if(!t || t->type == TOK_EMPTY)
         return;
+
+    if (t->type == TOK_ASSIGN) {
+        // specific warning for common case of writing an assignment in a hash definition
+        // https://gitlab.com/flightgear/flightgear/-/issues/3222
+        naParseError(p, "saw assignment inside hash/object initializer", t->line);
+    }
+
     if(t->type != TOK_COLON || !LEFT(t))
         naParseError(p, "bad hash/object initializer", t->line);
     if(LEFT(t)->type == TOK_SYMBOL) genScalarConstant(p, LEFT(t));

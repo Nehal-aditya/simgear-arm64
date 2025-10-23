@@ -177,8 +177,11 @@ static void parseBlock(struct Parser* p, struct Token *top,
         t = parseToken(p, list);
         if(t->type == end) return; /* drop end token on the floor */
         addChild(top, t);
-        if(needsSemi(t, *list))
-            addChild(top, newToken(p, TOK_SEMI));
+        if(needsSemi(t, *list)) {
+            struct Token* semiTok = newToken(p, TOK_SEMI);
+            semiTok->line = t->line;
+            addChild(top, semiTok);
+        }
     }
     /* Context dependency: end of block is a parse error UNLESS we're
      * looking for a statement terminator (a braceless block) or a -1
