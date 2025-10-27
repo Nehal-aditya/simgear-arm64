@@ -76,6 +76,16 @@ public:
   virtual size_t bytesToExtract() const;
 
   /**
+   * @brief return the relative path of the last directory we updated.
+   *
+   * This is used to give a sense of progress to the user, since otherwise
+   * it can seem a sync is not doing anything (if most files are in-sync)
+   * 
+   * @return SGPath 
+   */
+  SGPath lastCheckedPath() const;
+
+  /**
    * optionally provide the location of an installer copy of this
    * repository. When a file is missing it will be copied from this tree.
    */

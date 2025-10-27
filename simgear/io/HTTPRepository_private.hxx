@@ -77,6 +77,7 @@ public:
   size_t totalDownloaded = 0;
   size_t bytesToExtract = 0;
   size_t bytesExtracted = 0;
+  SGPath lastUpdatedDir;
   HTTPRepository::SyncPredicate syncPredicate;
 
   HTTP::Request_ptr updateFile(HTTPDirectory *dir, const std::string &name,
