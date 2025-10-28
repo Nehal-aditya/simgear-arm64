@@ -2,6 +2,8 @@
 # SPDX-FileCopyrightText: 2010 James Turner
 
 set(HEADERS
+    ExpressionBinding.hxx
+    SGAction.hxx
     SGAtomic.hxx
     SGBinding.hxx
     SGExpression.hxx
@@ -26,6 +28,7 @@ set(HEADERS
 
 target_sources(SimGearCore PRIVATE
     ExpressionBinding.cxx
+    SGAction.cxx
     SGAtomic.cxx
     SGBinding.cxx
     SGExpression.cxx
@@ -53,6 +56,7 @@ if(ENABLE_TESTS)
   add_simgear_autotest(test_expressions expression_test.cxx)
   add_simgear_autotest(test_shared_ptr shared_ptr_test.cpp)
   add_simgear_autotest(test_commands test_commands.cxx)
+  add_simgear_autotest(test_actions test_actions.cxx)
   add_simgear_autotest(test_typeid test_typeid.cxx)
 endif(ENABLE_TESTS)
 

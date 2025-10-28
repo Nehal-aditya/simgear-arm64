@@ -8,8 +8,9 @@
 
 #include <simgear_config.h>
 
-#include <simgear/compiler.h>
 #include "SGBinding.hxx"
+#include "commands.hxx"
+#include <simgear/compiler.h>
 
 #include "simgear/debug/debug_types.h"
 #include "simgear/props/props.hxx"

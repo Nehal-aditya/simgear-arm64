@@ -21,8 +21,11 @@ namespace simgear
     using PropertyList = std::vector<SGPropertyNode_ptr>;
 }
 
-class SGCondition; 
+class SGCondition;
 
 using SGConditionRef = SGSharedPtr<SGCondition> ;
 
 
+class SGAction;
+
+using SGActionRef = SGSharedPtr<SGAction>;

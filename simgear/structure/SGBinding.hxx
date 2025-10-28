@@ -18,8 +18,6 @@
 #include <simgear/props/props.hxx>
 #include <simgear/props/condition.hxx>
 
-#include "commands.hxx"
-
 class SGAbstractBinding : public SGConditional
 {
 public:

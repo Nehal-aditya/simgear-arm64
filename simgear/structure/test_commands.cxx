@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
+// SPDX-FileCopyrightText: 2019 James Turner
 
 #include <simgear_config.h>
 
@@ -36,12 +37,13 @@ void testBasicCommands()
 {
     test_rootNode.reset(new SGPropertyNode);
     SGCommandMgr::instance()->setImplicitRoot(test_rootNode.get());
-    
+
+    const auto baselineCount = SGCommandMgr::instance()->getCommandNames().size();
     SGCommandMgr::instance()->addCommand("cmd-a", commandAFunc);
     SGCommandMgr::instance()->addCommand("cmd-b", commandBFunc);
 
     auto names = SGCommandMgr::instance()->getCommandNames();
-    SG_CHECK_EQUAL(names.size(), 2);
+    SG_CHECK_EQUAL(names.size(), baselineCount + 2);
     SG_VERIFY(std::count(names.begin(), names.end(), "cmd-a"));
     SG_VERIFY(std::count(names.begin(), names.end(), "cmd-b"));
 
@@ -52,7 +54,7 @@ void testBasicCommands()
         SG_VERIFY(ok);
         SG_CHECK_EQUAL(test_rootNode->getIntValue("propA"), 42);
     }
-                       
+
     {
         SGPropertyNode_ptr args(new SGPropertyNode);
         args->setIntValue("argB", 99);
@@ -61,12 +63,12 @@ void testBasicCommands()
         SG_VERIFY(ok);
         SG_CHECK_EQUAL(test_rootNode->getIntValue("propB"), 99);
     }
-    
+
     SGCommandMgr::instance()->removeCommand("cmd-a");
     names = SGCommandMgr::instance()->getCommandNames();
-    SG_CHECK_EQUAL(names.size(), 1);
+    SG_CHECK_EQUAL(names.size(), baselineCount + 1);
     SG_VERIFY(std::count(names.begin(), names.end(), "cmd-b"));
-    
+
     // check we can't execute a removed command
     {
         SGPropertyNode_ptr args(new SGPropertyNode);
@@ -83,36 +85,36 @@ void testQueuedExec()
 {
     // delete the previous instance, so next call re-creates
     delete SGCommandMgr::instance();
-    
+
     test_rootNode.reset(new SGPropertyNode);
     test_rootNode->setIntValue("propA", 71);
-    
+
     SGCommandMgr::instance()->setImplicitRoot(test_rootNode.get());
-    
+
     SGCommandMgr::instance()->addCommand("cmd-a", commandAFunc);
     SGCommandMgr::instance()->addCommand("cmd-b", commandBFunc);
-    
+
     {
         SGPropertyNode_ptr args(new SGPropertyNode);
         args->setIntValue("argA", 99);
         SGCommandMgr::instance()->queuedExecute("cmd-a", args);
-        
-        // ensure args are cpatured during enqueue call
+
+        // ensure args are captured during enqueue call
         args->setIntValue("argA", 101);
     }
-    
+
     // not executed yet
     SG_CHECK_EQUAL(test_rootNode->getIntValue("propA"), 71);
-    
+
     {
         SGPropertyNode_ptr args(new SGPropertyNode);
         args->setIntValue("argB", 1234);
         args->setBoolValue("result", true);
         SGCommandMgr::instance()->queuedExecute("cmd-b", args);
     }
-    
+
     SGCommandMgr::instance()->executedQueuedCommands();
-    
+
     SG_CHECK_EQUAL(test_rootNode->getIntValue("propA"), 99);
     SG_CHECK_EQUAL(test_rootNode->getIntValue("propB"), 1234);
 }
@@ -124,7 +126,7 @@ int main(int argc, char* argv[])
 {
     testBasicCommands();
     testQueuedExec();
-    
+
     cout << __FILE__ << ": All tests passed" << endl;
     return EXIT_SUCCESS;
 }

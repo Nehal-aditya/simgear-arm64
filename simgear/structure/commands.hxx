@@ -6,20 +6,20 @@
  * @brief Interface definition for encapsulated commands
  */
 
-#ifndef __COMMANDS_HXX
-#define __COMMANDS_HXX
-
+#pragma once
 
 #include <simgear/compiler.h>
 
-#include <string>
+#include <functional>
 #include <map>
 #include <memory>
+#include <string>
+#include <vector>
 
 #include <simgear/math/sg_types.hxx>
 
-// forward decls
-class SGPropertyNode;
+#include <simgear/props/propsfwd.hxx>
+#include <simgear/structure/SGAction.hxx>
 
 /**
  * Manage commands.
@@ -103,7 +103,7 @@ public:
    * executing a command.
    */
   void setImplicitRoot(SGPropertyNode* root);
-    
+
   /**
    * Register a new command with the manager.
    *
@@ -181,11 +181,103 @@ public:
    */
   bool removeCommand(const std::string& name);
 
-private:
-    class Private;
-    std::unique_ptr<Private> d;
+  // ---------------------------------------------------------------
+  // Action management
+  // ---------------------------------------------------------------
+
+  /**
+   * Register an action (and any proxy actions it carries) with the manager.
+   *
+   * If an action with the same ID already exists and the incoming action does
+   * not carry an override flag, a warning is logged and the new action is
+   * ignored.
+   */
+  void addAction(SGActionRef act);
+
+  /**
+   * Unregister an action (and all of its proxy actions) by ID.
+   */
+  void removeAction(const std::string& id);
+
+  /**
+   * Find any registered action (base or proxy) by its full ID.
+   *
+   * @return The action, or an empty SGActionRef if not found.
+   */
+  SGActionRef findAction(const std::string& id) const;
+
+  /**
+   * @brief Parse and register all <action> children of @p node.
+   */
+  void defineActionsFromNode(SGConstPropertyNode_ptr node);
+
+  /**
+   * Return all registered base (non-proxy) actions.
+   */
+  std::vector<SGActionRef> getAllActions() const;
+
+  /**
+   * Return all base actions belonging to the given group.
+   */
+  std::vector<SGActionRef> getActionsForGroup(const std::string& group) const;
+
+  /**
+   * Return all base actions that carry the given tag.
+   */
+  std::vector<SGActionRef> getActionsByTag(const std::string& tag) const;
+
+  /**
+   * Return the set of distinct group names across all registered actions.
+   */
+  std::vector<std::string> getGroups() const;
+
+  /**
+   * Append bindings to fire before the named action's main bindings.
+   * Succeeds even for protected actions.
+   */
+  void addPreHook(const std::string& id, const SGBindingList& bindings);
+
+  /**
+   * Append bindings to fire after the named action's main bindings.
+   * Succeeds even for protected actions.
+   */
+  void addPostHook(const std::string& id, const SGBindingList& bindings);
+
+  // ---------------------------------------------------------------
+  // Action observer API
+  // ---------------------------------------------------------------
+
+  /**
+   * Callback type invoked synchronously after every trigger attempt.
+   *
+   * @param action   The action (may be a proxy) that was triggered.
+   * @param source   How the trigger was initiated.
+   * @param outcome  What happened as a result.
+   */
+  using ActionObserver = std::function<void(SGActionRef,
+                                            SGAction::TriggerSource,
+                                            SGAction::TriggerOutcome)>;
+
+  /**
+   * Register an observer.  Returns an integer handle that can be passed to
+   * removeActionObserver() to unregister.
+   */
+  int addActionObserver(ActionObserver observer);
+
+  /**
+   * Unregister a previously registered observer by handle.
+   */
+  void removeActionObserver(int handle);
+
+  private:
+  class Private;
+  std::unique_ptr<Private> d;
+
+  // Registered action commands (called by the constructor)
+  void registerActionCommands();
+
+  bool cmdTriggerAction(const SGPropertyNode* arg, SGPropertyNode* root);
+  bool cmdResetAction(const SGPropertyNode* arg, SGPropertyNode* root);
+  bool cmdEnableAction(const SGPropertyNode* arg, SGPropertyNode* root);
+  bool cmdDisableAction(const SGPropertyNode* arg, SGPropertyNode* root);
 };
-
-#endif // __COMMANDS_HXX
-
-// end of commands.hxx

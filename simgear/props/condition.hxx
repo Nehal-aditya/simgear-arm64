@@ -6,8 +6,7 @@
  * @brief Declarations and inline methods for property conditions
  */
 
-#ifndef __SG_CONDITION_HXX
-#define __SG_CONDITION_HXX
+#pragma once
 
 #include <set>
 #include <simgear/structure/SGReferenced.hxx>
@@ -73,8 +72,5 @@ private:
  *         responsibility of the caller to delete the condition when
  *         it is no longer needed.
  */
-SGCondition *sgReadCondition( SGPropertyNode *prop_root,
-                              const SGPropertyNode *node );
-
-
-#endif // __SG_CONDITION_HXX
+SGCondition* sgReadCondition(SGPropertyNode* prop_root,
+                             const SGPropertyNode* node);
