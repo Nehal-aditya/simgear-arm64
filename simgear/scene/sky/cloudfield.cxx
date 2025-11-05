@@ -29,6 +29,8 @@
 #include <osg/PositionAttitudeTransform>
 #include <osg/Vec4f>
 #include <osg/BoundingBox>
+#include <osgDB/ReadFile>
+
 
 #include <simgear/compiler.h>
 
@@ -36,6 +38,7 @@
 #include <simgear/math/sg_geodesy.hxx>
 #include <simgear/scene/util/SGReaderWriterOptions.hxx>
 #include <simgear/scene/util/SGSceneUserData.hxx>
+#include <simgear/scene/material/mipmap.hxx>
 
 #include <algorithm>
 #include <vector>
@@ -55,42 +58,24 @@ using std::vector;
 
 using namespace simgear;
 
-double SGCloudField::timer_dt = 0.0;
 float SGCloudField::_view_distance = 200000.0;
 int cloudcount = 0;
-
-SGVec3f SGCloudField::view_vec, SGCloudField::view_X, SGCloudField::view_Y;
-
-
-// Reposition the cloud layer at the specified origin and orientation
-bool SGCloudField::reposition( const SGVec3f& p, const SGVec3f& up, double lon, double lat,
-        		       double dt, int asl, float speed, float direction ) {
-
-    // Render the clouds in order from farthest away layer to nearest one.
-    _field_root->getStateSet()->setRenderBinDetails(CLOUDS_BIN, "DepthSortedBin");
-    return true;
-}
 
 SGCloudField::SGCloudField() :
         _field_root(new osg::Group),
         _field_transform(new osg::PositionAttitudeTransform),
-        _altitude_transform(new osg::PositionAttitudeTransform),
         _cloud_geode(new EffectGeode),
         _cloud_geom(new osg::Geometry)
 {
-    old_pos = osg::Vec3f(0.0f, 0.0f, 0.0f);
-    old_pos_accumulated = osg::Vec3f(0.0f, 0.0f, 0.0f);
     _field_root->addChild(_field_transform.get());
     _field_root->setName("3D Cloud field root");
     osg::StateSet *rootSet = _field_root->getOrCreateStateSet();
     rootSet->setRenderBinDetails(CLOUDS_BIN, "DepthSortedBin");
-
-    _field_transform->addChild(_altitude_transform.get());
     cloudcount = 0;
 
     // Now create the box for the cloud field.
     float r = ROUGH_FIELD_WIDTH_M / 2.0;
-    float h = _roughVoxelMapHeight * ROUGH_VOXEL_SIZE_M;
+    float h = FIELD_HEIGHT_M;
 
     osg::ref_ptr<osg::Vec3Array> vertices = new osg::Vec3Array(8);
     (*vertices)[0].set( -r, -r, 0.0f);
@@ -103,14 +88,14 @@ SGCloudField::SGCloudField() :
     (*vertices)[7].set( -r,  r, 0.0f);    
 
     osg::ref_ptr<osg::Vec3Array> texcoords = new osg::Vec3Array(8);
-    (*vertices)[0].set( 0.0f, 0.0f, 0.0f);
-    (*vertices)[1].set( 1.0f, 0.0f, 0.0f);
-    (*vertices)[2].set( 1.0f, 0.0f, 1.0f);
-    (*vertices)[3].set( 0.0f, 0.0f, 1.0f);
-    (*vertices)[4].set( 0.0f, 1.0f, 1.0f);
-    (*vertices)[5].set( 1.0f, 1.0f, 1.0f);
-    (*vertices)[6].set( 1.0f, 1.0f, 0.0f);
-    (*vertices)[7].set( 0.0f, 1.0f, 0.0f);    
+    (*texcoords)[0].set( 0.0f, 0.0f, 0.0f);
+    (*texcoords)[1].set( 1.0f, 0.0f, 0.0f);
+    (*texcoords)[2].set( 1.0f, 0.0f, 1.0f);
+    (*texcoords)[3].set( 0.0f, 0.0f, 1.0f);
+    (*texcoords)[4].set( 0.0f, 1.0f, 1.0f);
+    (*texcoords)[5].set( 1.0f, 1.0f, 1.0f);
+    (*texcoords)[6].set( 1.0f, 1.0f, 0.0f);
+    (*texcoords)[7].set( 0.0f, 1.0f, 0.0f);    
 
     osg::ref_ptr<osg::DrawElementsUInt> indices = new osg::DrawElementsUInt(GL_TRIANGLES);
     // Front
@@ -147,10 +132,14 @@ SGCloudField::SGCloudField() :
     _cloud_geode->addDrawable(_cloud_geom);
 
     SGPropertyNode_ptr effectProp = new SGPropertyNode();
-    makeChild(effectProp.ptr(), "inherits-from")->setStringValue("Effects/volumetric_cloud");
+    makeChild(effectProp.ptr(), "inherits-from")->setStringValue("Effects/volumetric-cloud");
     osg::ref_ptr<Effect> cloudEffect = makeEffect(effectProp, true, simgear::SGReaderWriterOptions::copyOrCreate(nullptr));
     _cloud_geode->setEffect(cloudEffect.get());
-    _altitude_transform->addChild(_cloud_geode);
+    _field_transform->addChild(_cloud_geode);
+
+    _viewOriginVoxelUniform = new osg::Uniform("fg_viewOriginVoxelSpace", osg::Vec3f(0,0,0));
+    auto ss = _cloud_geode->getOrCreateStateSet();
+    ss->addUniform(_viewOriginVoxelUniform);
 }
 
 SGCloudField::~SGCloudField() {
@@ -162,10 +151,8 @@ void SGCloudField::clear(void) {
 
 void SGCloudField::applyVisAndLoDRange(void)
 {
-    buildField(_center);
-    // More?
+    if (_fieldDirty) rebuildField();
 }
-
 
 bool SGCloudField::addCloud(SGNewCloud cloud, int index, float lon, float lat, float alt) {
   return addCloud(cloud, index, lon, lat, alt, 0.0f, 0.0f);
@@ -217,59 +204,89 @@ bool SGCloudField::addCloud(SGNewCloud cloud, int index, SGGeod loc, float x, fl
     return true;
 }
 
-// Build the cloud field centered on a given location.
-void SGCloudField::buildField(const SGGeod center) {
+// Reposition the cloud layer at the specified (view) origin and orientation
+bool SGCloudField::reposition( const SGVec3f& p, const SGVec3f& up, double lon, double lat,
+        		       double dt, int asl, float speed, float direction ) {
 
-    // Save off the centered location, which will be used in transforms.
+    if (!_fieldDirty && distSqr(p, _centerCart) > DETAILED_FIELD_WIDTH_M * DETAILED_FIELD_WIDTH_M / 16) {
+        SG_LOG(SG_TERRAIN, SG_ALERT, "Viewpoint has moved by " << DETAILED_FIELD_WIDTH_M << "/4 : marking dirty");
+        _fieldDirty = true;
+    }
+
+    _field_transform->setPosition(toOsg(p));
+    const SGGeod geo = SGGeod::fromCart(SGVec3d(p));
+    const osg::Quat orient = toOsg(SGQuatd::fromLonLat(geo) * SGQuatd::fromRealImag(0, SGVec3d(0, 1, 0)));
+    _field_transform->setAttitude(orient);
+
+    // Calculate the view original position in UV.
+
+    // Find the delta compared with when the layer was last rebuilt
+    const osg::Vec3f d = toOsg(p - _centerCart);
+
+    // Convert to UV, taking into account that the cloud box UV is 0..1 and the center point is in the center the bottom face
+    const osg::Vec3f uv = osg::Vec3f(d.x() / ROUGH_FIELD_WIDTH_M + 0.5, 
+                                     d.y() / ROUGH_FIELD_WIDTH_M + 0.5, 
+                                     d.z() / (ROUGH_FIELD_HEIGHT * ROUGH_VOXEL_SIZE_M));
+
+    _viewOriginVoxelUniform->set(uv);
+
+    _tick++;
+    if (_tick > 1000) {
+        if (_fieldDirty) {
+            rebuildField();
+        }
+        _tick = 0;
+    }
+
+    return true;
+}
+
+// Build the cloud field centered on the current location.
+void SGCloudField::rebuildField() {
+
+    // Save off the current location, which will be used in transforms.
     // We will determine the altitude later, so make sure it's 0 for
     // the various coversions between ECF and local coordinates.
-    _center = center;
-    _center.setElevationM(0);
+    osg::Vec3d centerPos = _field_transform->getPosition();
+    SGVec3d p = toSG(centerPos);
+    SGGeod geo = SGGeod::fromCart(p);
+    _centerCart = SGVec3f(p);
 
-    SGVec3<double> fieldcenter;
-    SGGeodesy::SGGeodToCart(SGGeod::fromDegFt(_center.getLongitudeDeg(), _center.getLatitudeDeg(), 0.0f), fieldcenter);
+    osg::Quat orient = toOsg(SGQuatd::fromLonLat(geo) * SGQuatd::fromRealImag(0, SGVec3d(0, 1, 0)));
+    _field_transform->setAttitude(orient);
 
     // Convert to the scenegraph orientation where we just rotate around
     // the y axis 180 degrees.
-    osg::Quat orient = toOsg(SGQuatd::fromLonLatDeg(_center.getLongitudeDeg(), _center.getLatitudeDeg()) * SGQuatd::fromRealImag(0, SGVec3d(0, 1, 0)));
-    const osg::Quat backOrient = orient.inverse();
-    osg::Vec3f centerPos = toOsg(fieldcenter);
-    _field_transform->setPosition(centerPos);
-    _field_transform->setAttitude(orient);
+    osg::Matrix matrix = makeZUpFrameRelative(geo);
 
     if (_cloudPlacementMap.empty()) {
         // Nothing to generate.
         _roughVoxelData = new osg::Image();
         _detailedVoxelData = new osg::Image();
+        _fieldDirty = false;
         return;
     }
 
-
     std::vector<CloudPlacement> roughFieldList;
     std::vector<CloudPlacement> detailedFieldList;
-    float minAlt = 90000.0;
-    float maxAlt = -90000.0;
 
     for (const auto& [key, value] : _cloudPlacementMap) {
         const CloudPlacement cl = value;
 
         const SGNewCloud c = std::get<0>(cl);
         osg::Vec3f p = std::get<1>(cl) - centerPos;
-        // Transform to local coordinates
-        p = backOrient * p;
+        // Transform to Z-up coordinates
+        p = matrix * p;
 
         // Now check if any part is within the X/Y bounds for each of the voxelMaps.
-        if ((p.x() - c._maxWidth < ROUGH_FIELD_WIDTH_M / 2) && (p.y() - c._maxWidth < ROUGH_FIELD_WIDTH_M / 2)) {
-            // We're within the ROUGH map.  Collect the minimum and max altitudes to determine the required depth of the voxel maps.
-            minAlt = std::min(minAlt, p.z());
-            maxAlt = std::max(maxAlt, p.z() + c._maxHeight);
+        if ((abs(p.x()) - c._maxWidth < (float) ROUGH_FIELD_WIDTH_M / 2) && (abs(p.y()) - c._maxWidth < (float) ROUGH_FIELD_WIDTH_M / 2)) {
             // Local coordinate cloud placement
             CloudPlacement localCloud = std::make_tuple(c, p);
-            if ((p.x() - c._maxWidth < DETAILED_FIELD_WIDTH_M / 2) && (p.y() - c._maxWidth < DETAILED_FIELD_WIDTH_M / 2)) {
+            if ((abs(p.x()) - c._maxWidth < (float) DETAILED_FIELD_WIDTH_M / 2) && (abs(p.y()) - c._maxWidth < (float) DETAILED_FIELD_WIDTH_M / 2)) {
                 detailedFieldList.push_back(localCloud);
-            } else {
-                roughFieldList.push_back(localCloud);
-            }
+            } 
+                
+            roughFieldList.push_back(localCloud);
         }
     }
 
@@ -277,19 +294,18 @@ void SGCloudField::buildField(const SGGeod center) {
         // Nothing to display, so clean up and return early.
         _roughVoxelData = new osg::Image();
         _detailedVoxelData = new osg::Image();
+        _fieldDirty = false;
         return;
     }
 
-    // We now now the elevation for the bottom of the layer.
-    _altitude_transform->setPosition(osg::Vec3d(0,0,minAlt));
-
     // Determine the heigh of the layer.
-    _roughVoxelMapHeight = (unsigned int) std::ceil( (maxAlt - minAlt) / (float) ROUGH_VOXEL_SIZE_M );
-    _detailedVoxelMapHeight = (unsigned int) std::ceil( (maxAlt - minAlt) / (float) DETAILED_VOXEL_SIZE_M );
+    SG_LOG(SG_ENVIRONMENT, SG_ALERT, "Rebuilding Clouds. Total: " << roughFieldList.size() << ", detailed: " << detailedFieldList.size());
+    SG_LOG(SG_ENVIRONMENT, SG_ALERT, "Rough Voxel Map Dimensions " << ROUGH_FIELD_WIDTH << " " << ROUGH_FIELD_WIDTH << " " << ROUGH_FIELD_HEIGHT);
+    SG_LOG(SG_ENVIRONMENT, SG_ALERT, "Detailed Voxel Map Dimensions " << DETAILED_FIELD_WIDTH << " " << DETAILED_FIELD_WIDTH << " " << DETAILED_FIELD_HEIGHT);
 
     // We now have an idea of both the size of the voxel map required, and the set of clouds that need to be included.
-    float r = ROUGH_FIELD_WIDTH_M / 2.0;
-    float h = _roughVoxelMapHeight * ROUGH_VOXEL_SIZE_M;
+    const float r = ROUGH_FIELD_WIDTH_M / 2.0;
+    const float h = FIELD_HEIGHT_M;
     
     // Update the cloud box to the correct dimensions
     osg::ref_ptr<osg::Vec3Array> vertices = new osg::Vec3Array(8);
@@ -306,27 +322,42 @@ void SGCloudField::buildField(const SGGeod center) {
 
     // Now generate the voxelMaps suitable for these bounds.  Note that the voxel map is symmetrical on X
     _roughVoxelData = new osg::Image();
-    _roughVoxelData->allocateImage(ROUGH_FIELD_WIDTH, ROUGH_FIELD_WIDTH, _roughVoxelMapHeight, GL_RGB, GL_UNSIGNED_BYTE);
+    _roughVoxelData->allocateImage(ROUGH_FIELD_WIDTH, ROUGH_FIELD_WIDTH, ROUGH_FIELD_HEIGHT, GL_RGBA, GL_FLOAT);
 
-    for (unsigned int k = 0; k < _roughVoxelMapHeight; ++k) {
-        for (unsigned int j = 0; j < ROUGH_FIELD_WIDTH; ++j) {
-            for (unsigned int i = 0; i < ROUGH_FIELD_WIDTH; ++i) {
-                _roughVoxelData->setColor(osg::Vec4f(0.0f,0.0f,0.0f,0.0f), i,j,k);
+    // The alpha value is use for a Signed Distance Field, and indicates the maximum distance that can be travelled
+    // before hitting something in UV coordinates.  We default to 1 pixel, but have to take into account that our
+    // voxel space isn't a cube.  This makes it more conservative than it needs to be.
+    const float roughSDFMin = 1.0 / (float) max(ROUGH_FIELD_HEIGHT, ROUGH_FIELD_WIDTH);
+
+    // Texture origin
+    for (unsigned int k = 0U; k < ROUGH_FIELD_HEIGHT; ++k) {
+        for (unsigned int j = 0U; j < ROUGH_FIELD_WIDTH; ++j) {
+            for (unsigned int i = 0U; i < ROUGH_FIELD_WIDTH; ++i) {
+                _roughVoxelData->setColor(osg::Vec4f(0.0f,0.0f,0.0f,roughSDFMin), i,j,k);
+
+                if ((k > ROUGH_FIELD_HEIGHT * 3 / 4) && (j > ROUGH_FIELD_WIDTH * 3 / 4) && (i > ROUGH_FIELD_WIDTH * 3 / 4)) {
+                    // Test data
+                    _roughVoxelData->setColor(osg::Vec4f(1.0f,1.0f,1.0f,0.0f), i,j,k);
+                }
             }
         }
     }
 
     _detailedVoxelData = new osg::Image();
-    _detailedVoxelData->allocateImage(DETAILED_FIELD_WIDTH, DETAILED_FIELD_WIDTH, _detailedVoxelMapHeight, GL_RGB, GL_UNSIGNED_BYTE);
+    _detailedVoxelData->allocateImage(DETAILED_FIELD_WIDTH, DETAILED_FIELD_WIDTH, DETAILED_FIELD_HEIGHT, GL_RGBA, GL_FLOAT);
 
-    for (unsigned int k = 0; k < _detailedVoxelMapHeight; ++k) {
+    // The alpha value is use for a Signed Distance Field, and indicates the maximum distance that can be travelled
+    // before hitting something.  We default to 1 pixel.
+    const float detailedSDFMin = 1.0 / (float) max(DETAILED_FIELD_HEIGHT, DETAILED_FIELD_WIDTH);
+
+    for (unsigned int k = 0; k < DETAILED_FIELD_HEIGHT; ++k) {
         for (unsigned int j = 0; j < DETAILED_FIELD_WIDTH; ++j) {
             for (unsigned int i = 0; i < DETAILED_FIELD_WIDTH; ++i) {
-                _detailedVoxelData->setColor(osg::Vec4f(0.0f,0.0f,0.0f,0.0f), i,j,k);
+                _detailedVoxelData->setColor(osg::Vec4f(0.0f,0.0f,0.0f,detailedSDFMin), i,j,k);
             }
         }
     }
-
+/*
     // Now write the cloud data
     for (CloudPlacement cp : detailedFieldList) {
         // Find the location in the voxel map to write the data.
@@ -335,51 +366,127 @@ void SGCloudField::buildField(const SGGeod center) {
 
         osg::ref_ptr<osg::Image> cloudData = c.getDetailedCloudVoxelData();
 
-        int baseVoxelX = std::round(p.x() / DETAILED_VOXEL_SIZE_M) - cloudData->s() / 2;
-        int baseVoxelY = std::round(p.y() / DETAILED_VOXEL_SIZE_M) - cloudData->t() / 2;
-        int baseVoxelZ = std::round((p.z() - minAlt) / DETAILED_VOXEL_SIZE_M);
+        // Cloud locations have an origin in the bottom-center.  However our voxel space has an origin in the TOP left south corner.
+        const int fieldOffset = DETAILED_FIELD_WIDTH / 2;
+        const int baseVoxelX = std::round(p.x() / DETAILED_VOXEL_SIZE_M) + fieldOffset - cloudData->s() / 2;
+        const int baseVoxelY = std::round(p.y() / DETAILED_VOXEL_SIZE_M) + fieldOffset - cloudData->t() / 2;
+        const int baseVoxelZ = DETAILED_FIELD_HEIGHT - std::round(p.z() / DETAILED_VOXEL_SIZE_M) - 1;
+
+        //SG_LOG(SG_TERRAIN, SG_ALERT, "Placing detailed cloud at " << baseVoxelX << " " << baseVoxelY << " " << baseVoxelZ );
 
         for (int k = 0; k < cloudData->r(); ++k) {
             for (int j = 0; j < cloudData->t(); ++j) {
                 for (int i = 0; i < cloudData->s(); ++i) {
-                    if ((baseVoxelX + i >= 0) && 
-                        (baseVoxelY + j >= 0) && 
-                        (baseVoxelZ + k >= 0) &&
-                        (baseVoxelX + i < _detailedVoxelData->s()) && 
-                        (baseVoxelY + j < _detailedVoxelData->t()) && 
-                        (baseVoxelZ + k < (int) _detailedVoxelMapHeight)) {
-                            // Wthin bounds of the detailed voxel map.
-                            _detailedVoxelData->setColor(cloudData->getColor(i,j,k), baseVoxelX + i, baseVoxelY + j, baseVoxelZ + k);
-                    }
-                }
-            }
-        }
+                    const int x = baseVoxelX + i;
+                    const int y = baseVoxelY + j;
+                    const int z = baseVoxelZ - k;
 
-        // Now write to the ROUGH map as well to cover edge cases.
-
-        cloudData = c.getRoughCloudVoxelData();
-
-        baseVoxelX = std::round(p.x() / ROUGH_VOXEL_SIZE_M) - cloudData->s() / 2;
-        baseVoxelY = std::round(p.y() / ROUGH_VOXEL_SIZE_M) - cloudData->t() / 2;
-        baseVoxelZ = std::round((p.z() - minAlt) / ROUGH_VOXEL_SIZE_M);
-
-        for (int k = 0; k < cloudData->r(); ++k) {
-            for (int j = 0; j < cloudData->t(); ++j) {
-                for (int i = 0; i < cloudData->s(); ++i) {
-
-                    if ((baseVoxelX + i >= 0) && 
-                        (baseVoxelY + j >= 0) && 
-                        (baseVoxelZ + k >= 0) &&
-                        (baseVoxelX + i < _roughVoxelData->s()) && 
-                        (baseVoxelY + j < _roughVoxelData->t()) && 
-                        (baseVoxelZ + k < (int) _roughVoxelMapHeight)) {
-                            // Wthin bounds of the rough voxel map.
-                            _roughVoxelData->setColor(cloudData->getColor(i,j,k), baseVoxelX + i, baseVoxelY + j, baseVoxelZ + k);
+                    if ((x >= 0) && (y >= 0) && (z >= 0) && 
+                        (x < _detailedVoxelData->s()) && 
+                        (y < _detailedVoxelData->t()) && 
+                        (z < (int) DETAILED_FIELD_HEIGHT)) {
+                        // Within bounds of the detailed voxel map.
+                        osg::Vec4f existingColor = _detailedVoxelData->getColor(x, y, z);
+                        osg::Vec4f cloudColor = cloudData->getColor(i,j,k);
+                        
+                        if (cloudColor.x() > existingColor.x()) {
+                            _detailedVoxelData->setColor(cloudColor, x, y, z);
+                        }
                     }
                 }
             }
         }
     }
+
+    // Now write to the ROUGH map 
+    for (CloudPlacement cp : roughFieldList) {
+        // Find the location in the voxel map to write the data.
+        SGNewCloud c = std::get<0>(cp);
+        osg::Vec3f p = std::get<1>(cp);
+
+        osg::ref_ptr<osg::Image> cloudData = c.getRoughCloudVoxelData();
+
+        // Cloud locations have an origin in the bottom-center.  However our voxel space has an origin in the bottom left south corner.
+        const int fieldOffset = ROUGH_FIELD_WIDTH / 2;
+
+        // Cloud locations have an origin in the bottom-center.  However our voxel space has an origin in the TOP left south corner.
+        const int baseVoxelX = std::round(p.x() / ROUGH_VOXEL_SIZE_M) + fieldOffset - cloudData->s() / 2;
+        const int baseVoxelY = std::round(p.y() / ROUGH_VOXEL_SIZE_M) + fieldOffset - cloudData->t() / 2;
+        const int baseVoxelZ = ROUGH_FIELD_HEIGHT - std::round(p.z() / ROUGH_VOXEL_SIZE_M) - 1;
+        //SG_LOG(SG_TERRAIN, SG_ALERT, "Placing rough cloud at " << baseVoxelX << " " << baseVoxelY << " " << baseVoxelZ );
+
+        for (int k = 0; k < cloudData->r(); ++k) {
+            for (int j = 0; j < cloudData->t(); ++j) {
+                for (int i = 0; i < cloudData->s(); ++i) {
+
+                    const int x = baseVoxelX + i;
+                    const int y = baseVoxelY + j;
+                    const int z = baseVoxelZ - k;
+
+                    if ((x >= 0) && (y >= 0) && (z >= 0) && 
+                        (x < _roughVoxelData->s()) && 
+                        (y < _roughVoxelData->t()) && 
+                        (z < (int) ROUGH_FIELD_HEIGHT)) {
+                        // Within bounds of the rough voxel map.
+                        osg::Vec4f existingColor = _roughVoxelData->getColor(x, y, z);
+                        osg::Vec4f cloudColor = cloudData->getColor(i,j,k);
+                        if (cloudColor.x() > existingColor.x()) {
+                            _roughVoxelData->setColor(cloudColor, x, y, z);
+                        }
+                    }
+                }
+            }
+        }
+
+        _roughVoxelData->setColor(osg::Vec4f(1.0,1.0,1.0,0.0), baseVoxelX, baseVoxelY, baseVoxelZ);
+    }
+
+*/    
+
+    osg::ref_ptr<osg::Image> image = osgDB::readRefImageFile("Textures/Sky/cloudnoise.png", simgear::SGReaderWriterOptions::copyOrCreate(nullptr));    
+
+    osg::ref_ptr<osg::Image> image3d = new osg::Image;
+    int size = image->t();
+    int depth = image->s() / image->t();
+
+
+    image3d->allocateImage(size, size, depth,
+                            image->getPixelFormat(), image->getDataType());
+
+    for (int i = 0; i < depth; ++i) {
+        osg::ref_ptr<osg::Image> subimage = new osg::Image;
+        subimage->allocateImage(size, size, 1,
+                                image->getPixelFormat(), image->getDataType());
+        copySubImage(image, size * i, 0, size, size, subimage.get(), 0, 0);
+        image3d->copySubImage(0, 0, i, subimage.get());
+    }
+
+    image3d->setInternalTextureFormat(image->getInternalTextureFormat());
+    image3d = simgear::effect::computeMipmap(image3d.get(), simgear::effect::MipMapTuple( simgear::effect::MipMapFunction::AUTOMATIC, simgear::effect::MipMapFunction::AUTOMATIC, simgear::effect::MipMapFunction::AUTOMATIC, simgear::effect::MipMapFunction::AUTOMATIC ));
+    
+    
+    osg::ref_ptr<osg::Texture3D> noiseTex = new osg::Texture3D;
+    noiseTex->setImage(image3d.get());    
+    //noiseTex->setImage(cloudnoise);
+    noiseTex->setMaxAnisotropy(16.0f);
+    noiseTex->setResizeNonPowerOfTwoHint(false);
+    noiseTex->setFilter(osg::Texture::MIN_FILTER, osg::Texture::LINEAR);
+    noiseTex->setFilter(osg::Texture::MAG_FILTER, osg::Texture::LINEAR);
+    noiseTex->setWrap(osg::Texture::WRAP_R,osg::Texture::REPEAT);
+    noiseTex->setWrap(osg::Texture::WRAP_S,osg::Texture::REPEAT);
+    noiseTex->setWrap(osg::Texture::WRAP_T,osg::Texture::REPEAT);
+    noiseTex->setTextureHeight(size);
+    noiseTex->setTextureWidth(size);
+    noiseTex->setTextureDepth(depth);
+
+    osg::ref_ptr<osg::Texture3D> roughTexture  = new osg::Texture3D;
+    roughTexture->setImage(_roughVoxelData);
+    roughTexture->setMaxAnisotropy(16.0f);
+    roughTexture->setResizeNonPowerOfTwoHint(false);
+    roughTexture->setFilter(osg::Texture::MIN_FILTER, osg::Texture::LINEAR);
+    roughTexture->setFilter(osg::Texture::MAG_FILTER, osg::Texture::LINEAR);
+    roughTexture->setWrap(osg::Texture::WRAP_S,osg::Texture::CLAMP_TO_EDGE);
+    roughTexture->setWrap(osg::Texture::WRAP_T,osg::Texture::CLAMP_TO_EDGE);
 
     osg::ref_ptr<osg::Texture3D> detailedTexture  = new osg::Texture3D;
     detailedTexture->setImage(_detailedVoxelData);
@@ -391,37 +498,58 @@ void SGCloudField::buildField(const SGGeod center) {
     detailedTexture->setWrap(osg::Texture::WRAP_T,osg::Texture::CLAMP_TO_EDGE);
 
     auto ss = _cloud_geode->getOrCreateStateSet();
-    ss->setTextureAttributeAndModes(0, detailedTexture);
-
-    osg::ref_ptr<osg::Texture3D> roughTexture  = new osg::Texture3D;
-    roughTexture->setImage(_roughVoxelData);
-    roughTexture->setMaxAnisotropy(16.0f);
-    roughTexture->setResizeNonPowerOfTwoHint(false);
-    roughTexture->setFilter(osg::Texture::MIN_FILTER, osg::Texture::LINEAR);
-    roughTexture->setFilter(osg::Texture::MAG_FILTER, osg::Texture::LINEAR);
-    roughTexture->setWrap(osg::Texture::WRAP_S,osg::Texture::CLAMP_TO_EDGE);
-    roughTexture->setWrap(osg::Texture::WRAP_T,osg::Texture::CLAMP_TO_EDGE);
-
-    ss->setTextureAttributeAndModes(1, roughTexture);
+    ss->setTextureAttributeAndModes(0, roughTexture);
+    ss->setTextureAttributeAndModes(1, detailedTexture);
+    ss->setTextureAttributeAndModes(2, noiseTex);
 
     _field_root->dirtyBound();
+    _fieldDirty = false;
 }
 
-bool SGCloudField::repositionCloud(int identifier, float lon, float lat, float alt) {
-    return repositionCloud(identifier, lon, lat, alt, 0.0f, 0.0f);
+bool SGCloudField::repositionCloud(int index, float lon, float lat, float alt) {
+    return repositionCloud(index, lon, lat, alt, 0.0f, 0.0f);
 }
 
-bool SGCloudField::repositionCloud(int identifier, float lon, float lat, float alt, float x, float y) {
-    //osg::ref_ptr<osg::PositionAttitudeTransform> transform = cloud_hash[identifier];
+bool SGCloudField::repositionCloud(int index, float lon, float lat, float alt, float x, float y) {
 
-    //if (transform == NULL) return false;
-
-    //removeCloudFromTree(transform);
-    //addCloudToTree(transform, lon, lat, alt, x, y);
-    return true;
+    if (_cloudPlacementMap.contains(index)) {
+        CloudPlacement cp = _cloudPlacementMap.at(index);
+        removeCloud(index);
+        SGNewCloud c = std::get<0>(cp);
+        addCloud(c, index, lon, lat, alt, x, y);
+        return true;
+    } else {
+        return false;
     }
+}
 
 bool SGCloudField::isDefined3D(void) {
     return (! _cloudPlacementMap.empty());
 }
 
+osg::Vec4f SGCloudField::getRoughCloudColor(unsigned int i, unsigned int j, unsigned int k) {
+    if ((i < ROUGH_FIELD_WIDTH) && (j < ROUGH_FIELD_WIDTH) && (k < ROUGH_FIELD_HEIGHT)) {
+        return _roughVoxelData->getColor(i, j, k);
+    } else {
+        return osg::Vec4f(0,0,0,0);
+    }
+}
+
+osg::Vec4f SGCloudField::getDetailedCloudColor(unsigned int i, unsigned int j, unsigned int k) {
+    if ((i < DETAILED_FIELD_WIDTH) && (j < DETAILED_FIELD_WIDTH) && (k < DETAILED_FIELD_HEIGHT)) {
+        return _detailedVoxelData->getColor(i, j, k);
+    } else {
+        return osg::Vec4f(0,0,0,0);
+    }
+}
+
+void SGCloudField::copySubImage(const osg::Image* srcImage, int src_s, int src_t, int width, int height,
+                 osg::Image* destImage, int dest_s, int dest_t)
+{
+    for(int row = 0; row<height; ++row)
+    {
+        const unsigned char* srcData = srcImage->data(src_s, src_t+row, 0);
+        unsigned char* destData = destImage->data(dest_s, dest_t+row, 0);
+        memcpy(destData, srcData, (width*destImage->getPixelSizeInBits())/8);
+    }
+}

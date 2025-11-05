@@ -68,54 +68,63 @@ private:
 
   float Rnd(float);
 
-  // this is a relative position only, with that we can move all clouds at once
-  SGVec3f relative_position;
+  // Whether the cloud field requires regeneration.
+  bool _fieldDirty;
+
+  // This is the ECF cartesian coordinates of the voxel field.
+  SGVec3f _centerCart; 
+
+  // view origin in voxel coordinates.  This will be (0,0,0) if the view origin is _centerCart
+  osg::ref_ptr<osg::Uniform>  _viewOriginVoxelUniform;
+
+  // Updates since last rebuild
+  int _tick;
 
   osg::ref_ptr<osg::Group> _field_root;
   osg::ref_ptr<osg::PositionAttitudeTransform> _field_transform;
-  osg::ref_ptr<osg::PositionAttitudeTransform> _altitude_transform;
   osg::ref_ptr<simgear::EffectGeode> _cloud_geode;
   osg::ref_ptr<osg::Geometry> _cloud_geom;
 
 
   // Height of the voxel maps
-  unsigned int _roughVoxelMapHeight = 1;
-  unsigned int _detailedVoxelMapHeight;
   osg::ref_ptr<osg::Image> _roughVoxelData;
   osg::ref_ptr<osg::Image> _detailedVoxelData;
 
-  CloudPlacementMap _cloudPlacementMap;
-  bool _fieldDirty;
-  SGGeod _center;
+  std::vector< std::tuple<int, int, int, float>> _roughDistanceSearchOrder;
+  std::vector< std::tuple<int, int, int, float>> _detailedDistanceSearchOrder;
 
-  osg::Vec3f old_pos;
-  osg::Vec3f old_pos_accumulated;
+  CloudPlacementMap _cloudPlacementMap;
 
   void applyVisRangeAndCoverage(void);
 
+  osg::Vec4f getRoughCloudColor(unsigned int i, unsigned int j, unsigned int k);
+  osg::Vec4f getDetailedCloudColor(unsigned int i, unsigned int j, unsigned int k);
+
+  void copySubImage(const osg::Image* srcImage, int src_s, int src_t, int width, int height, osg::Image* destImage, int dest_s, int dest_t);
+  
 public:
 
   // Voxel Size
-  const static unsigned int DETAILED_VOXEL_SIZE_M = 50;
-  const static unsigned int ROUGH_VOXEL_SIZE_M = 200;
+  constexpr static float DETAILED_VOXEL_SIZE_M = 200.0;
+  constexpr static float ROUGH_VOXEL_SIZE_M = 500.0;
+  const static unsigned int FIELD_HEIGHT_M = 15000;
 
-  // Detailed field size in voxel units.  10km x 10km x 3000m
-  const static unsigned int DETAILED_FIELD_WIDTH_M = 10000;
-  //const static unsigned int DETAILED_FIELD_HEIGHT_M = 3000;
-  constexpr static unsigned int DETAILED_FIELD_WIDTH = DETAILED_FIELD_WIDTH_M / DETAILED_VOXEL_SIZE_M;
-  //constexpr static unsigned int DETAILED_FIELD_HEIGHT = DETAILED_FIELD_HEIGHT_M / DETAILED_VOXEL_SIZE_M;
+  // Detailed field size in voxel units.  50km x 50km x 15km
+  const static unsigned int DETAILED_FIELD_WIDTH_M = 50000; 
+  constexpr static unsigned int DETAILED_FIELD_WIDTH = DETAILED_FIELD_WIDTH_M / (unsigned int) DETAILED_VOXEL_SIZE_M;
+  constexpr static unsigned int DETAILED_FIELD_HEIGHT = FIELD_HEIGHT_M / DETAILED_VOXEL_SIZE_M;
 
-  // Rough field size in voxel units. 100km x 100km x 3000m
-  const static unsigned int ROUGH_FIELD_WIDTH_M = 100000;
-  //const static unsigned int ROUGH_FIELD_HEIGHT_M = 3000;
-  constexpr static unsigned int ROUGH_FIELD_WIDTH = ROUGH_FIELD_WIDTH_M / DETAILED_VOXEL_SIZE_M;
-  //constexpr static unsigned int ROUGH_FIELD_HEIGHT = ROUGH_FIELD_HEIGHT_M / DETAILED_VOXEL_SIZE_M;
+  // Rough field size in voxel units. 200km x 200km x 15km
+  const static unsigned int ROUGH_FIELD_WIDTH_M = 50000; // 100000
+  constexpr static unsigned int ROUGH_FIELD_WIDTH = ROUGH_FIELD_WIDTH_M / (unsigned int) DETAILED_VOXEL_SIZE_M;
+  constexpr static unsigned int ROUGH_FIELD_HEIGHT = FIELD_HEIGHT_M / ROUGH_VOXEL_SIZE_M;
 
 	SGCloudField();
 	virtual ~SGCloudField();
 
 	void clear(void);
 	bool isDefined3D(void);
+  bool isDirty(void) { return _fieldDirty; }
 
 	// add one cloud, data is not copied, ownership given
 	void addCloud( SGVec3f& pos, SGNewCloud cloud);
@@ -134,7 +143,7 @@ public:
   bool repositionCloud(int index, float lon, float lat, float alt);
   bool repositionCloud(int index, float lon, float lat, float alt, float x, float y);
 
-  void buildField(SGGeod center);
+  void rebuildField(void);
 
   /**
     * reposition the cloud layer at the specified origin and
@@ -156,10 +165,6 @@ public:
   // visibility distance for clouds in meters
   static float CloudVis;
 
-  static SGVec3f view_vec, view_X, view_Y;
-
-  static double timer_dt;
-  static float fieldSize;
   static bool wrap;
   static float _view_distance;
 

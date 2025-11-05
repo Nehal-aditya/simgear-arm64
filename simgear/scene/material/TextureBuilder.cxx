@@ -851,6 +851,9 @@ Texture* Texture3DBuilder::build(Effect* effect,
         osg::ref_ptr<osg::Image> image3d = new osg::Image;
         int size = image->t();
         int depth = image->s() / image->t();
+
+        SG_LOG(SG_INPUT, SG_ALERT, "Creating 3D Texture for " << imageName << " of size " << size << " depth " << depth);
+
         image3d->allocateImage(size, size, depth,
                                image->getPixelFormat(), image->getDataType());
 
