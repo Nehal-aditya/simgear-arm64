@@ -335,9 +335,15 @@ void SGCloudField::rebuildField() {
             for (unsigned int i = 0U; i < ROUGH_FIELD_WIDTH; ++i) {
                 _roughVoxelData->setColor(osg::Vec4f(0.0f,0.0f,0.0f,roughSDFMin), i,j,k);
 
-                if ((k > ROUGH_FIELD_HEIGHT * 3 / 4) && (j > ROUGH_FIELD_WIDTH * 3 / 4) && (i > ROUGH_FIELD_WIDTH * 3 / 4)) {
+                if ((k > ROUGH_FIELD_HEIGHT * 3 / 4) && (j < ROUGH_FIELD_WIDTH / 4) && (i < ROUGH_FIELD_WIDTH / 4)) {
                     // Test data
-                    _roughVoxelData->setColor(osg::Vec4f(1.0f,1.0f,1.0f,0.0f), i,j,k);
+                    const SGVec3f cloudCentre = SGVec3f((float) ROUGH_FIELD_WIDTH / 8.0, 
+                                                        (float) ROUGH_FIELD_WIDTH / 8.0, 
+                                                        (float) ROUGH_FIELD_HEIGHT * 7.0 / 8.0);
+                    float cloudDimension = 1.0 - dist(SGVec3f(i,j,k), cloudCentre) / (float) ROUGH_FIELD_WIDTH * 7.0 / 8.0;
+                    float cloudType = 0.8;
+                    float cloudDensity = 0.8;
+                    _roughVoxelData->setColor(osg::Vec4f(cloudDimension,cloudType,cloudDensity,-roughSDFMin), i,j,k);
                 }
             }
         }
@@ -357,6 +363,21 @@ void SGCloudField::rebuildField() {
             }
         }
     }
+
+
+    // Test data - a sparse cloud layer
+    SGVec3f cloudCentre = SGVec3f(DETAILED_FIELD_WIDTH * 5 / 8, DETAILED_FIELD_WIDTH * 5 / 8, 59U);
+    float cloudSize = dist(SGVec3f(DETAILED_FIELD_WIDTH/2,DETAILED_FIELD_WIDTH/2, 57U), cloudCentre);
+    SG_LOG(SG_ENVIRONMENT, SG_ALERT, "Detailed test cloud " << cloudSize);
+    for (unsigned int j = DETAILED_FIELD_WIDTH/2; j < DETAILED_FIELD_WIDTH * 3 / 4; ++j) {
+        for (unsigned int i = DETAILED_FIELD_WIDTH/2; i < DETAILED_FIELD_WIDTH * 3 / 4; ++i) {
+            for (unsigned int k = 57U; k < 62U; ++k) {
+                float cloudDimension = 1.0 - dist(SGVec3f(i,j,k), cloudCentre) / cloudSize;
+                _detailedVoxelData->setColor(osg::Vec4f(cloudDimension,0.5,0.5,-1.0), i,j,k);
+            }
+        }
+    }
+
 /*
     // Now write the cloud data
     for (CloudPlacement cp : detailedFieldList) {
