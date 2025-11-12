@@ -92,7 +92,6 @@ public:
    * This exists for unit-testing, where we want to make many checks rapidly
    */
   void setRecheckTimeoutEnabled(bool enabled);
-  
   /**
    * optionally provide the location of an installer copy of this
    * repository. When a file is missing it will be copied from this tree.

@@ -695,7 +695,6 @@ public:
 
         // store Last-modified and Las-checked in comments. This allows older
         // versions of FG to parse the files without lots of warning spam
-
         if (!_lastModified.empty()) {
             stream << "#last-modified:" << _lastModified << "\n";
         }
@@ -1378,7 +1377,7 @@ void HTTPRepoGetRequest::cancel()
                     return;
                 }
 
-            std::string curHash = _directory->hashForSelf();
+                std::string curHash = _directory->hashForSelf();
                 if (hash != curHash) {
                     simgear::Dir d(_directory->absolutePath());
                     if (!d.exists()) {
@@ -1390,7 +1389,7 @@ void HTTPRepoGetRequest::cancel()
                     // dir index data has changed, so write to disk and update
                     // the hash accordingly
                     sg_ofstream of(pathInRepo(), std::ios::trunc | std::ios::out |
-                                                     std::ios::binary);
+                                                        std::ios::binary);
                     if (!of.is_open()) {
                         throw sg_io_exception(
                             "Failed to open directory index file for writing",
