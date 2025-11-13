@@ -165,7 +165,7 @@ void PangoRendererCanvas::draw_glyph(PangoFont* pangoFont, PangoGlyph glyph, int
 		", color " << color
 	);
 
-	if (color.a() > 0) {
+	//if (color.a() > 0) {
 		osgText::Glyph* glyphImage = font->_osgFont->getGlyph(font->getResolution(), glyph + 29);
 		osg::Texture2D* glyphTexture = new osg::Texture2D(glyphImage);
 
@@ -194,7 +194,7 @@ void PangoRendererCanvas::draw_glyph(PangoFont* pangoFont, PangoGlyph glyph, int
 
 		osg::Vec4Array* colors = new osg::Vec4Array(1);
 		colors->setDataVariance(osg::Object::DYNAMIC);
-		colors->front().set(color.r(), color.g(), color.b(), color.a());
+		colors->front().set(color.r(), color.g(), color.b(), 1);
 		geom->setColorArray(colors, osg::Array::BIND_OVERALL);
 
 		osg::DrawArrays* prim = new osg::DrawArrays(osg::PrimitiveSet::QUADS);
@@ -203,7 +203,7 @@ void PangoRendererCanvas::draw_glyph(PangoFont* pangoFont, PangoGlyph glyph, int
 		geom->addPrimitiveSet(prim);
 
 		_el->_glyphs->addDrawable(geom);
-	}
+	//}
 
 	_glyphs_drawn++;
 }
@@ -214,7 +214,7 @@ void PangoRendererCanvas::draw_trapezoid(PangoRenderPart part, double y1, double
 		SG_GUI, SG_ALERT, "PangoRendererCanvas::draw_trapezoid called, color " << color <<
 		" y1 " << y1 << " x11 " << x11 << " x12 " << x12 << " y2 " << y2 << " x21 " << x21 << " x22 " << x22
 	);
-	if (color.a() > 0) {
+	//if (color.a() > 0) {
 		osg::Geometry* geom = new osg::Geometry;
 		geom->setUseDisplayList(false);
 
@@ -231,7 +231,7 @@ void PangoRendererCanvas::draw_trapezoid(PangoRenderPart part, double y1, double
 
 		osg::Vec4Array* colors = new osg::Vec4Array(1);
 		colors->setDataVariance(osg::Object::DYNAMIC);
-		colors->front().set(color.r(), color.g(), color.b(), color.a());
+		colors->front().set(color.r(), color.g(), color.b(), 255);
 		geom->setColorArray(colors, osg::Array::BIND_OVERALL);
 
 		osg::DrawArrays* prim = new osg::DrawArrays(osg::PrimitiveSet::QUADS);
@@ -240,6 +240,6 @@ void PangoRendererCanvas::draw_trapezoid(PangoRenderPart part, double y1, double
 		geom->addPrimitiveSet(prim);
 
 		_el->_bg->addDrawable(geom);
-	}
+	//}
 }
 
