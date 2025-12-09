@@ -19,7 +19,6 @@
 
 #include <string>
 #include <memory>
-#include <algorithm>
 
 #include <osg/Vec2>
 #include <osg/StateSet>
@@ -53,8 +52,6 @@ namespace simgear {
 			_context = pango_context_new();
 			PangoFontMapOSG* fmap = PangoFontMapOSG::instance();
 			pango_context_set_font_map(_context, fmap->gobj());
-			//PangoFontMap* fmap = pango_ft2_font_map_new();
-			//pango_context_set_font_map(_context, fmap);
 
 			_layout = pango_layout_new(_context);
 			_renderer = std::make_shared<PangoRendererCanvas>(this, _layout);
@@ -62,46 +59,12 @@ namespace simgear {
 			setBackgroundColor("#0000");
 			setFontDescription("LiberationSans Normal Normal 14px");
 
-			/*_geom = new osg::Geometry;
-			_geom->setUseDisplayList(false);
-
-			osg::StateSet *stateSet = _geom->getOrCreateStateSet();
-			stateSet->setTextureAttributeAndModes(0, _texture.get());
-			stateSet->setDataVariance(osg::Object::DYNAMIC);
-
-			osg::Image* image = new osg::Image;
-			// default to RGBA
-			image->allocateImage(100, 100, 1, GL_RGBA, GL_UNSIGNED_BYTE);
-			image->setInternalTextureFormat(GL_RGBA);
-			image->setDataVariance(osg::Object::DYNAMIC);
-			_texture->setImage(image);
-
-			// allocate arrays for the image
-			_vertices = new osg::Vec3Array(4);
-			_vertices->setDataVariance(osg::Object::DYNAMIC);
-			_geom->setVertexArray(_vertices);
-
-			_texCoords = new osg::Vec2Array(4);
-			_texCoords->setDataVariance(osg::Object::DYNAMIC);
-			_geom->setTexCoordArray(0, _texCoords, osg::Array::BIND_PER_VERTEX);
-
-			_colors = new osg::Vec4Array(1);
-			_colors->setDataVariance(osg::Object::DYNAMIC);
-			_colors->front().set(0, 100, 250, 250);
-			_geom->setColorArray(_colors, osg::Array::BIND_PER_PRIMITIVE_SET);
-
-			_prim = new osg::DrawArrays(osg::PrimitiveSet::QUADS);
-			_prim->set(osg::PrimitiveSet::QUADS, 0, 4);
-			_prim->setDataVariance(osg::Object::DYNAMIC);
-			_geom->addPrimitiveSet(_prim);
-			setDrawable(_geom);*/
-
 			setupStyle();
 		}
 
 		PangoText::~PangoText() {
-			//_scene_group->removeChild(_bg);
-			//_scene_group->removeChild(_glyphs);
+			_scene_group->removeChild(_bg);
+			_scene_group->removeChild(_glyphs);
 			g_object_unref(_layout);
 			g_object_unref(_context);
 		}
