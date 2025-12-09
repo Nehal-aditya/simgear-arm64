@@ -27,6 +27,9 @@
 
 #include <simgear/debug/logstream.hxx>
 #include <simgear/misc/ResourceManager.hxx>
+#include <simgear/scene/util/LoadShader.hxx>
+#include <simgear/scene/util/parse_color.hxx>
+#include <simgear/scene/util/SGProgram.hxx>
 
 #include "PangoRendererCanvas.hxx"
 #include "PangoFontOSG.hxx"
@@ -157,6 +160,12 @@ void PangoRendererCanvas::draw_glyph(PangoFont* pangoFont, PangoGlyph glyph, int
 	float height = glyph_extents->height / PANGO_SCALE;
 	float x_offset = glyph_extents->x / PANGO_SCALE;
 	float y_offset = glyph_extents->y / PANGO_SCALE;
+	// Lower left glyph corner
+	float x1 = x + x_offset;
+	float y1 = y + y_offset;
+	// Upper right glyph corner
+	float x2 = x + x_offset + width;
+	float y2 = y + y_offset + height;
 	SG_LOG(
 		SG_GUI, SG_ALERT,
 		"PangoRendererCanvas::draw_glyph called, with font " << desc->family_name << ", glyph " << glyph <<
@@ -170,37 +179,66 @@ void PangoRendererCanvas::draw_glyph(PangoFont* pangoFont, PangoGlyph glyph, int
 		osg::Texture2D* glyphTexture = new osg::Texture2D(glyphImage);
 
 		osg::Geometry* geom = new osg::Geometry;
-		geom->setUseDisplayList(false);
+		geom->setUseVertexBufferObjects(true);
 
-		osg::StateSet *stateSet = geom->getOrCreateStateSet();
-		stateSet->setTextureAttributeAndModes(0, glyphTexture);
-		stateSet->setDataVariance(osg::Object::DYNAMIC);
-
-		osg::Vec3Array* vertices = new osg::Vec3Array(4);
+		osg::Vec3Array* vertices = new osg::Vec3Array(6);
 		vertices->setDataVariance(osg::Object::DYNAMIC);
-		(*vertices)[0].set(x + x_offset, y + y_offset, 0);
-		(*vertices)[1].set(x + x_offset + width, y + y_offset, 0);
-		(*vertices)[2].set(x + x_offset + width, y + y_offset + height, 0);
-		(*vertices)[3].set(x + x_offset, y + y_offset + height, 0);
+		(*vertices)[0].set(x1, y1, 0);
+		(*vertices)[1].set(x1, y2, 0);
+		(*vertices)[2].set(x2, y1, 0);
+		(*vertices)[3].set(x1, y2, 0);
+		(*vertices)[4].set(x2, y2, 0);
+		(*vertices)[5].set(x2, y1, 0);
 		geom->setVertexArray(vertices);
 
-		osg::Vec2Array* texCoords = new osg::Vec2Array(4);
+ 		osg::Vec2Array* texCoords = new osg::Vec2Array(6);
 		texCoords->setDataVariance(osg::Object::DYNAMIC);
 		(*texCoords)[0].set(0, 1);
-		(*texCoords)[1].set(1, 1);
+		(*texCoords)[1].set(0, 0);
 		(*texCoords)[2].set(1, 0);
 		(*texCoords)[3].set(0, 0);
+		(*texCoords)[4].set(1, 0);
+		(*texCoords)[5].set(1, 1);
 		geom->setTexCoordArray(0, texCoords, osg::Array::BIND_PER_VERTEX);
 
-		osg::Vec4Array* colors = new osg::Vec4Array(1);
+ 		osg::Vec4Array* colors = new osg::Vec4Array(1);
 		colors->setDataVariance(osg::Object::DYNAMIC);
-		colors->front().set(color.r(), color.g(), color.b(), 1);
+		//colors->front().set(color.r(), color.g(), color.b(), 1);
+		colors->front().set(0, 0, 0, 255);
 		geom->setColorArray(colors, osg::Array::BIND_OVERALL);
 
-		osg::DrawArrays* prim = new osg::DrawArrays(osg::PrimitiveSet::QUADS);
-		prim->set(osg::PrimitiveSet::QUADS, 0, 4);
+		osg::DrawArrays* prim = new osg::DrawArrays(osg::PrimitiveSet::TRIANGLES, 0, 6);
 		prim->setDataVariance(osg::Object::DYNAMIC);
 		geom->addPrimitiveSet(prim);
+
+		osg::ref_ptr<osg::StateSet> stateSet = new osg::StateSet;
+		//stateSet->setDefineList(defineList);
+		// Cache it
+		//statesets.push_back(stateSet.get());
+
+		stateSet->setRenderingHint(osg::StateSet::TRANSPARENT_BIN);
+		stateSet->setTextureAttributeAndModes(0, glyphTexture);
+		stateSet->setDataVariance(osg::Object::DYNAMIC);
+		stateSet->setMode(GL_BLEND, osg::StateAttribute::ON);
+
+		stateSet->addUniform(new osg::Uniform("glyphTexture", 0));
+
+		auto program = new SGProgram;
+		auto vs = new osg::Shader(osg::Shader::VERTEX);
+		if (simgear::loadShaderFromDataFile(vs, "Shaders/Canvas/pangotext.vert")) {
+			program->addShader(vs);
+		} else {
+			SG_LOG(SG_GL, SG_ALERT, "canvas::PangoText: Failed to load vertex shader");
+		}
+		auto fs = new osg::Shader(osg::Shader::FRAGMENT);
+		if (simgear::loadShaderFromDataFile(fs, "Shaders/Canvas/pangotext.frag")) {
+			program->addShader(fs);
+		} else {
+			SG_LOG(SG_GL, SG_ALERT, "canvas::PangoText: Failed to load fragment shader");
+		}
+		stateSet->setAttributeAndModes(program);
+
+		geom->setStateSet(stateSet.release());
 
 		_el->_glyphs->addDrawable(geom);
 	//}
@@ -214,19 +252,19 @@ void PangoRendererCanvas::draw_trapezoid(PangoRenderPart part, double y1, double
 		SG_GUI, SG_ALERT, "PangoRendererCanvas::draw_trapezoid called, color " << color <<
 		" y1 " << y1 << " x11 " << x11 << " x12 " << x12 << " y2 " << y2 << " x21 " << x21 << " x22 " << x22
 	);
-	//if (color.a() > 0) {
+	if (color.a() > 0) {
 		osg::Geometry* geom = new osg::Geometry;
-		geom->setUseDisplayList(false);
+		geom->setDataVariance(osg::Object::DYNAMIC);
+		geom->setUseVertexBufferObjects(true);
 
-		osg::StateSet *stateSet = geom->getOrCreateStateSet();
-		stateSet->setDataVariance(osg::Object::DYNAMIC);
-
-		osg::Vec3Array* vertices = new osg::Vec3Array(4);
+		osg::Vec3Array* vertices = new osg::Vec3Array(6);
 		vertices->setDataVariance(osg::Object::DYNAMIC);
 		(*vertices)[0].set(x11, y1, 0);
-		(*vertices)[1].set(x21, y1, 0);
-		(*vertices)[2].set(x22, y2, 0);
+		(*vertices)[1].set(x12, y2, 0);
+		(*vertices)[2].set(x21, y1, 0);
 		(*vertices)[3].set(x12, y2, 0);
+		(*vertices)[4].set(x22, y2, 0);
+		(*vertices)[5].set(x21, y1, 0);
 		geom->setVertexArray(vertices);
 
 		osg::Vec4Array* colors = new osg::Vec4Array(1);
@@ -234,12 +272,39 @@ void PangoRendererCanvas::draw_trapezoid(PangoRenderPart part, double y1, double
 		colors->front().set(color.r(), color.g(), color.b(), 255);
 		geom->setColorArray(colors, osg::Array::BIND_OVERALL);
 
-		osg::DrawArrays* prim = new osg::DrawArrays(osg::PrimitiveSet::QUADS);
-		prim->set(osg::PrimitiveSet::QUADS, 0, 4);
+		osg::DrawArrays* prim = new osg::DrawArrays(osg::PrimitiveSet::TRIANGLES, 0, 6);
 		prim->setDataVariance(osg::Object::DYNAMIC);
 		geom->addPrimitiveSet(prim);
 
-		_el->_bg->addDrawable(geom);
-	//}
+		osg::ref_ptr<osg::StateSet> stateSet = new osg::StateSet;
+		//stateSet->setDefineList(defineList);
+		// Cache it
+		//statesets.push_back(stateSet.get());
+
+		stateSet->setRenderingHint(osg::StateSet::TRANSPARENT_BIN);
+		stateSet->setMode(GL_BLEND, osg::StateAttribute::ON);
+
+		//stateSet->addUniform(new osg::Uniform("glyphTexture", 0));
+
+		auto program = new SGProgram;
+		auto vs = new osg::Shader(osg::Shader::VERTEX);
+		if (simgear::loadShaderFromDataFile(vs, "Shaders/Canvas/pangotext.vert")) {
+			program->addShader(vs);
+		} else {
+			SG_LOG(SG_GL, SG_ALERT, "canvas::PangoText: Failed to load vertex shader");
+		}
+		auto fs = new osg::Shader(osg::Shader::FRAGMENT);
+		if (simgear::loadShaderFromDataFile(fs, "Shaders/Canvas/pangotext.frag")) {
+			program->addShader(fs);
+		} else {
+			SG_LOG(SG_GL, SG_ALERT, "canvas::PangoText: Failed to load fragment shader");
+		}
+		stateSet->setAttributeAndModes(program);
+
+		geom->setStateSet(stateSet.release());
+
+
+		//_el->_bg->addDrawable(geom);
+	}
 }
 

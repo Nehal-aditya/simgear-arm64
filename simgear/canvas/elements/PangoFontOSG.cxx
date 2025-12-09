@@ -108,7 +108,7 @@ PangoFontOSG::PangoFontOSG(PangoFontMapOSG* fontmap, const PangoFontDescription 
 	SGPath absPath = simgear::ResourceManager::instance()->findPath("Fonts/" + _path);
 	if (absPath.isNull()) {
 		SG_LOG(SG_GUI, SG_ALERT, "PangoFontOSG: failed to find font file 'Fonts/" << _path << "' !");
-		_absPath = "/media/frederic/TOSHIBA_EXT/.fg/fgdata-git/Fonts/LiberationFonts/LiberationSans-Regular.ttf";
+		_absPath = "/media/admin/Toshiba-1TB/flightgear/fgdata-git/Fonts/LiberationFonts/LiberationSans-Regular.ttf";
 	} else {
 		_absPath = absPath.utf8Str();
 	}
