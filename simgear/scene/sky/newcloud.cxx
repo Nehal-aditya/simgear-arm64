@@ -70,16 +70,16 @@ EffectMap effectMap;
 
 float SGNewCloud::sprite_density = 1.0;
 
-SGNewCloud::SGNewCloud(const SGPath &texture_root, const SGPropertyNode *cld_def, mt* s)
+SGNewCloud::SGNewCloud(const SGPropertyNode *cld_def, mt* s)
 {
     // Set up the RNG with the passed in seed. This allows us to make the RNG repeatable
     // if required.
     seed = s;
   
-    min_width = cld_def->getFloatValue("min-cloud-width-m", 500.0);
-    max_width = cld_def->getFloatValue("max-cloud-width-m", min_width*2);
-    min_height = cld_def->getFloatValue("min-cloud-height-m", 400.0);
-    max_height = cld_def->getFloatValue("max-cloud-height-m", min_height*2);
+    _minWidth = cld_def->getFloatValue("min-cloud-width-m", 500.0);
+    _maxWidth = cld_def->getFloatValue("max-cloud-width-m", _minWidth*2);
+    _minHeight = cld_def->getFloatValue("min-cloud-height-m", 400.0);
+    _maxHeight = cld_def->getFloatValue("max-cloud-height-m", _minHeight*2);
     min_sprite_width = cld_def->getFloatValue("min-sprite-width-m", 200.0);
     max_sprite_width = cld_def->getFloatValue("max-sprite-width-m", min_sprite_width*1.5);
     min_sprite_height = cld_def->getFloatValue("min-sprite-height-m", 150);
@@ -102,32 +102,6 @@ SGNewCloud::SGNewCloud(const SGPath &texture_root, const SGPropertyNode *cld_def
     max_shade_lighting_factor = cld_def->getFloatValue("max-shade-lighting-factor", min(min_shade_lighting_factor  + 0.1, 1.0));
     
     zscale = cld_def->getFloatValue("z-scale", 1.0);
-    alpha_factor = cld_def->getFloatValue("alpha-factor",1.0);
-    texture = cld_def->getStringValue("texture", "cl_cumulus.png");
-
-    // Create a new Effect for the texture, if required.
-    EffectMap::iterator iter = effectMap.find(texture);
-
-    if ((iter == effectMap.end())||
-        (!iter->second.lock(effect)))
-    {
-        SGPropertyNode_ptr pcloudEffect = new SGPropertyNode;
-        makeChild(pcloudEffect, "inherits-from")->setValue("Effects/cloud");
-        setValue(makeChild(makeChild(makeChild(pcloudEffect, "parameters"),
-                                     "texture"),
-                           "image"),
-                 texture);
-        ref_ptr<SGReaderWriterOptions> options;
-        options = SGReaderWriterOptions::fromPath(texture_root);
-        effect = makeEffect(pcloudEffect, true, options.get());
-        if (effect.valid())
-        {
-            if (iter == effectMap.end())
-                effectMap.insert(EffectMap::value_type(texture, effect));
-            else
-                iter->second = effect; // update existing, but empty observer
-        }
-    }
 }
 
 SGNewCloud::~SGNewCloud() {
@@ -147,8 +121,8 @@ osg::ref_ptr<EffectGeode> SGNewCloud::genCloud() {
     // Determine how big this specific cloud instance is. Note that we subtract
     // the sprite size because the width/height is used to define the limits of
     // the center of the sprites, not their edges.
-    float width = min_width + mt_rand(seed) * (max_width - min_width) - min_sprite_width;
-    float height = min_height + mt_rand(seed) * (max_height - min_height) - min_sprite_height;
+    float width = _minWidth + mt_rand(seed) * (_maxWidth - _minWidth) - min_sprite_width;
+    float height = _minHeight + mt_rand(seed) * (_maxHeight - _minHeight) - min_sprite_height;
     
     if (width  < 0.0) { width  = 0.0; }
     
@@ -162,102 +136,7 @@ osg::ref_ptr<EffectGeode> SGNewCloud::genCloud() {
     float shade_factor = min_shade_lighting_factor + mt_rand(seed) * (max_shade_lighting_factor - min_shade_lighting_factor);
     
     //printf("Cloud: %2f, %2f, %2f, %2f\n", top_factor, middle_factor, bottom_factor, shade_factor); 
-    
-    CloudShaderGeometry* sg = new CloudShaderGeometry(num_textures_x, 
-                                                      num_textures_y, 
-                                                      max_width + max_sprite_width, 
-                                                      max_height + max_sprite_height, 
-                                                      top_factor,
-                                                      middle_factor,
-                                                      bottom_factor,
-                                                      shade_factor,
-                                                      height,
-                                                      zscale,
-                                                      alpha_factor);
-        
-    // Determine the cull distance. This is used to remove sprites that are too close together.
-    // The value is squared as we use vector calculations.
-    float cull_distance_squared = min_sprite_height * min_sprite_height * 0.1f;
-    
-    // The number of sprites we actually use is a function of the (user-controlled) density
-    int n_sprites = num_sprites * sprite_density * (0.5f + mt_rand(seed));
-    
-    for (int i = 0; i < n_sprites; i++)
-    {
-        // Determine the position of the sprite. Rather than being completely random,
-        // we place them on the surface of a distorted sphere. However, we place
-        // the first sprite in the center of the sphere (and at maximum size) to
-	      // ensure good coverage and reduce the chance of there being "holes" in the
-	      // middle of our cloud. Also note that (0,0,0) defines the _bottom_ of the
-	      // cloud, not the middle. 
 
-        float x, y, z;
-
-        if (i == 0) {
-            x = 0;
-            y = 0;
-            z = height * 0.5;
-        } else {
-            float theta = mt_rand(seed) * SGD_2PI;
-            float elev  = mt_rand(seed) * SGD_PI;
-            x = width * cos(theta) * 0.5f * sin(elev);
-            y = width * sin(theta) * 0.5f * sin(elev);
-            z = height * cos(elev) * 0.5f + height * 0.5f;
-        }
-        
-        // Determine the height and width
-        float sprite_width = min_sprite_width + mt_rand(seed) * (max_sprite_width - min_sprite_width);
-        float sprite_height = min_sprite_height + mt_rand(seed) * (max_sprite_height - min_sprite_height);
-        
-        // Sprites are never taller than square.
-        if (sprite_height > sprite_width )
-        {
-            sprite_height = sprite_width;
-        }
-
-        if (i == 0) {
-            // The center sprite is always maximum size to fill up any holes.
-            sprite_width = max_sprite_width;
-            sprite_height = max_sprite_height;
-        }
-        
-        // If the center of the sprite is less than half the sprite heightthe sprite will extend 
-        // below the bottom of the cloud and must be shifted upwards. This is particularly important 
-        // for cumulus clouds which have a very well defined base.
-        if (z < 0.5f * sprite_height)
-        {
-            z = 0.5f * sprite_height;
-        }        
-
-        // Determine the sprite texture indexes.
-        int index_x = (int) floor(mt_rand(seed) * num_textures_x);
-        if (index_x >= num_textures_x) { index_x = num_textures_x - 1; }
-                
-        int index_y = (int) floor(mt_rand(seed) * num_textures_y);
-        
-        if (height_map_texture) {
-          // The y index depends on the position of the sprite within the cloud.
-          // This allows cloud designers to have particular sprites for the base
-          // and tops of the cloud.
-          index_y = (int) floor((z / height) * num_textures_y);
-        }
-        
-        if (index_y >= num_textures_y) { index_y = num_textures_y - 1; }
-        
-        sg->addSprite(SGVec3f(x, y, z), 
-                      index_x, 
-                      index_y, 
-                      sprite_width, 
-                      sprite_height, 
-                      cull_distance_squared);
-    }
-    
-    sg->generateGeometry();
-    geode->addDrawable(sg);
-    geode->setName("3D cloud");
-    geode->setEffect(effect.get());
-    geode->setNodeMask( ~(simgear::CASTSHADOW_BIT | simgear::MODELLIGHT_BIT) );
-    
     return geode;
 }
 

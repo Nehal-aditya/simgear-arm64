@@ -159,6 +159,7 @@ Compositor::Compositor(osg::View *view,
     new osg::Uniform("fg_CameraPositionGeod", osg::Vec3f()),
     new osg::Uniform("fg_CameraDistanceToEarthCenter", 0.0f),
     new osg::Uniform("fg_CameraWorldUp", osg::Vec3f()),
+    new osg::Uniform("fg_CameraZUpMatrix", osg::Matrixf()),
     new osg::Uniform(osg::Uniform::FLOAT_VEC3, "fg_CameraViewUp", _mvr.views),
     new osg::Uniform("fg_NearFar", osg::Vec2f()),
     new osg::Uniform("fg_Fcoef", 0.0f),
@@ -302,6 +303,8 @@ Compositor::update(const osg::Matrix &view_matrix,
     SGGeod camera_pos_geod = SGGeod::fromCart(
         SGVec3d(camera_pos.x(), camera_pos.y(), camera_pos.z()));
 
+    osg::Matrixf camera_z_up = osg::Matrix::inverse(makeZUpFrameRelative(camera_pos_geod));
+
     osg::Vec3d world_up = camera_pos;
     world_up.normalize();
     osg::Vec3d view_up = world_up * view_matrix;
@@ -365,6 +368,9 @@ Compositor::update(const osg::Matrix &view_matrix,
             break;
         case SG_UNIFORM_CAMERA_WORLD_UP:
             u->set(osg::Vec3f(world_up));
+            break;
+        case SG_UNIFORM_CAMERA_Z_UP_MATRIX:
+            u->set(osg::Matrixf(camera_z_up));
             break;
         case SG_UNIFORM_CAMERA_VIEW_UP:
             u->setElement(0, osg::Vec3f(view_up));

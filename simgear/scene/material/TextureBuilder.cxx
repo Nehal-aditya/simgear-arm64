@@ -372,9 +372,6 @@ class NoiseBuilder : public TextureBuilder
 public:
     Texture* build(Effect* effect, const SGPropertyNode*,
                    const SGReaderWriterOptions* options);
-protected:
-    typedef map<int, ref_ptr<Texture3D> > NoiseMap;
-    NoiseMap _noises;
 };
 
 Texture* NoiseBuilder::build(Effect* effect, const SGPropertyNode* props,
@@ -393,6 +390,69 @@ namespace
 {
 TextureBuilder::Registrar installNoise("noise", new NoiseBuilder);
 }
+
+class CloudNoiseBuilder : public TextureBuilder
+{
+public:
+    Texture* build(Effect* effect, const SGPropertyNode*,
+                   const SGReaderWriterOptions* options);
+};
+
+Texture* CloudNoiseBuilder::build(Effect* effect, const SGPropertyNode* props,
+                             const SGReaderWriterOptions* options)
+{
+    int texSize = 128;
+    const SGPropertyNode* sizeProp = getEffectPropertyChild(effect, props,
+                                                            "size");
+    if (sizeProp)
+        texSize = sizeProp->getValue<int>();
+
+    return StateAttributeFactory::instance()->getCloudNoiseTexture(texSize);
+}
+
+namespace
+{
+TextureBuilder::Registrar installCloudNoise("cloudnoise", new CloudNoiseBuilder);
+}
+
+class CloudVoxelSpaceBuilder : public TextureBuilder
+{
+public:
+    Texture* build(Effect* effect, const SGPropertyNode*,
+                   const SGReaderWriterOptions* options);
+};
+
+Texture* CloudVoxelSpaceBuilder::build(Effect* effect, const SGPropertyNode* props,
+                                       const SGReaderWriterOptions* options)
+{
+    SG_LOG(SG_GENERAL, SG_ALERT, "Getting Cloud Voxel Data - CloudVoxelSpaceBuilder");
+    return StateAttributeFactory::instance()->getCloudVoxelTexture();
+}
+
+namespace
+{
+TextureBuilder::Registrar installCloudVoxelSpace("cloudvoxelspace", new CloudVoxelSpaceBuilder);
+}
+
+class CloudVoxelShadeSpaceBuilder : public TextureBuilder
+{
+public:
+    Texture* build(Effect* effect, const SGPropertyNode*,
+                   const SGReaderWriterOptions* options);
+};
+
+Texture* CloudVoxelShadeSpaceBuilder::build(Effect* effect, const SGPropertyNode* props,
+                                       const SGReaderWriterOptions* options)
+{
+    SG_LOG(SG_GENERAL, SG_ALERT, "Getting Cloud Voxel Data - CloudVoxelShadeSpaceBuilder");
+    return StateAttributeFactory::instance()->getCloudVoxelShadeTexture();
+}
+
+namespace
+{
+TextureBuilder::Registrar installCloudVoxelShadeSpace("cloudvoxelshadespace", new CloudVoxelShadeSpaceBuilder);
+}
+
 
 class LightSpriteBuilder : public TextureBuilder
 {

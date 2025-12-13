@@ -41,7 +41,7 @@ using std::vector;
 class SGNewCloud final {
 
 public:
-        SGNewCloud(const SGPath &texture_root, const SGPropertyNode *cld_def, mt* s);
+        SGNewCloud(const SGPropertyNode *cld_def, mt* s);
 
         ~SGNewCloud();  // non-virtual intentional
 
@@ -59,13 +59,13 @@ public:
             sprite_density = d;
         }
         
+        float _minWidth;
+        float _maxWidth;
+        float _minHeight;
+        float _maxHeight;
 
 private:
 
-        float min_width;
-        float max_width;
-        float min_height;
-        float max_height;
         float min_sprite_width;
         float max_sprite_width;
         float min_sprite_height;

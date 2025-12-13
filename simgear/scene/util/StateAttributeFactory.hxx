@@ -40,6 +40,14 @@ public:
     osg::Texture2D* getTransparentTexture() { return _transparentTexture.get(); }
     // Null normalmap texture vec3(0.5, 0.5, 1.0)
     osg::Texture2D* getNullNormalmapTexture() { return _nullNormalmapTexture.get(); }
+
+    // Voxel textures for clouds
+    osg::Texture3D* getCloudVoxelTexture() { return _cloudVoxelTexture.get(); }
+    osg::Image* getCloudVoxelImage() { return _cloudVoxelImage.get(); }
+    osg::Texture3D* getCloudVoxelShadeTexture() { return _cloudVoxelShadeTexture.get(); }
+    osg::Image* getCloudVoxelShadeImage() { return _cloudVoxelShadeImage.get(); }
+    void setCloudVoxelImage(osg::ref_ptr<osg::Image> voxelImage, osg::ref_ptr<osg::Image> voxelShadeImage);
+
     // cull front and back facing polygons
     osg::CullFace* getCullFaceFront() { return _cullFaceFront.get(); }
     osg::CullFace* getCullFaceBack() { return _cullFaceBack.get(); }
@@ -48,6 +56,7 @@ public:
     // Standard depth with writes disabled
     osg::Depth* getStandardDepthWritesDisabled() { return _standardDepthWritesDisabled.get(); }
     osg::Texture3D* getNoiseTexture(int size);
+    osg::Texture3D* getCloudNoiseTexture(int size);
 
     StateAttributeFactory();    
 protected:
@@ -56,14 +65,24 @@ protected:
     osg::ref_ptr<osg::Texture2D> _whiteTexture;
     osg::ref_ptr<osg::Texture2D> _transparentTexture;
     osg::ref_ptr<osg::Texture2D> _nullNormalmapTexture;
+    osg::ref_ptr<osg::Texture3D> _cloudVoxelTexture;
+    osg::ref_ptr<osg::Texture3D> _cloudVoxelShadeTexture;
     osg::ref_ptr<osg::CullFace> _cullFaceFront;
     osg::ref_ptr<osg::CullFace> _cullFaceBack;
     osg::ref_ptr<osg::Depth> _standardDepth;
     osg::ref_ptr<osg::Depth> _standardDepthWritesDisabled;
 
+    // The Image for the CloudVoxelTexture and CloudVoxelShadeTexture
+    osg::ref_ptr<osg::Image> _cloudVoxelImage;
+    osg::ref_ptr<osg::Image> _cloudVoxelShadeImage;
+
     typedef std::map<int, osg::ref_ptr<osg::Texture3D>> NoiseMap;
     NoiseMap _noises;
-    inline static std::mutex _noise_mutex; // Protects the NoiseMap _noises for mult-threaded access
+    osg::ref_ptr<osg::Texture3D> _cloudnoise;
+    inline static std::mutex _noise_mutex;      // Protects the NoiseMap _noises for mult-threaded access
+    inline static std::mutex _cloudnoise_mutex; // Protects the NoiseMap _cloudnoises for mult-threaded access
+
+    void copySubImage(const osg::Image* srcImage, int src_s, int src_t, int width, int height, osg::Image* destImage, int dest_s, int dest_t);
 };
 
 } // namespace simgear
