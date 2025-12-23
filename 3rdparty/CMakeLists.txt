@@ -10,3 +10,4 @@ endif()
 
 add_subdirectory(tiny_gltf)
 add_subdirectory(glcore)
+add_subdirectory(thinks_fmm)

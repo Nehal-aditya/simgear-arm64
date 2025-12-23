@@ -362,7 +362,6 @@ public:
      */
     int get_cloud_layer_count () const;
 
-
     /** @return current effective visibility */
     float get_visibility() const { return effective_visibility; }
 
@@ -370,14 +369,6 @@ public:
      * @param v visibility in meters
      */
     void set_visibility( float v );
-
-    /** Get 3D cloud density */
-    double get_3dCloudDensity() const;
-
-    /** Set 3D cloud density 
-     * @param density 3D cloud density
-     */
-    void set_3dCloudDensity(double density);
 
     /** Get 3D cloud visibility range*/
     float get_3dCloudVisRange() const;
@@ -387,40 +378,6 @@ public:
      * @param vis 3D cloud visibility range
      */
     void set_3dCloudVisRange(float vis);
-
-    /** Get 3D cloud impostor distance*/
-    float get_3dCloudImpostorDistance() const;
-
-    /** Set 3D cloud impostor distance
-     *
-     * @param vis 3D cloud impostor distance
-     */
-    void set_3dCloudImpostorDistance(float vis);
-
-    /** Get 3D cloud LoD1 Range*/
-    float get_3dCloudLoD1Range() const;
-
-    /** Set 3D cloud LoD1 Range
-     * @param vis LoD1 Range
-     */
-    void set_3dCloudLoD1Range(float vis);
-
-    /** Get 3D cloud LoD2 Range*/
-    float get_3dCloudLoD2Range() const;
-
-    /** Set 3D cloud LoD2 Range
-     * @param vis LoD2 Range
-     */
-    void set_3dCloudLoD2Range(float vis);
-
-    /** Get 3D cloud impostor usage */
-    bool get_3dCloudUseImpostors() const;
-
-    /** Set 3D cloud impostor usage
-     *
-     * @param imp whether use impostors for 3D clouds
-     */
-    void set_3dCloudUseImpostors(bool imp);
 
     /** Get 3D cloud wrapping */
     bool get_3dCloudWrap() const;
