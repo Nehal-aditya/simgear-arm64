@@ -100,7 +100,7 @@ osg::ref_ptr<osg::Image> SGNewCloud::getCloud(const simgear::SGReaderWriterOptio
     // The aim of the dimension profile is to provide a positive gradient towards the centre of the cloud.
     // It's not critical that this goes right to the centre.
     auto gridSpacing = std::array<float, 3>{{1.0f, 1.0f, 1.0f}};
-    auto uniformSpeed = 0.25f * float(std::min(_voxelImage->s(), std::max(_voxelImage->t(), _voxelImage->r())));
+    auto uniformSpeed = 0.25f * float(std::max(_voxelImage->s(), std::max(_voxelImage->t(), _voxelImage->r())));
 
     auto sdf = fmm::SignedArrivalTime(
         gridSize,
@@ -120,20 +120,14 @@ osg::ref_ptr<osg::Image> SGNewCloud::getCloud(const simgear::SGReaderWriterOptio
                 float distance = std::min(abs(sdf[idx++]), 1.0f);
                 
                 osg::Vec4f c = _voxelImage->getColor(i,j,k);      
-                std::cout << std::setw(6) << std::fixed << std::setprecision(2) << distance << "/" << c[1] << " ";
                 if (c[1] > 0.0f) {
                     // Write out the dimension profile from the calculation
                     c[0] = distance;
                     _voxelImage->setColor(c, i,j,k);
                 }
             }
-
-            std::cout << "\n";
         }
-        std::cout << "\n\n";
     }  
-
-    std::cout << "\n\n\n\n";
 
     return _voxelImage;
 }
