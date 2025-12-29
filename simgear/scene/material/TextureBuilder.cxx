@@ -415,24 +415,44 @@ namespace
 TextureBuilder::Registrar installCloudNoise("cloudnoise", new CloudNoiseBuilder);
 }
 
-class CloudVoxelSpaceBuilder : public TextureBuilder
+class CloudDetailedVoxelSpaceBuilder : public TextureBuilder
 {
 public:
     Texture* build(Effect* effect, const SGPropertyNode*,
                    const SGReaderWriterOptions* options);
 };
 
-Texture* CloudVoxelSpaceBuilder::build(Effect* effect, const SGPropertyNode* props,
+Texture* CloudDetailedVoxelSpaceBuilder::build(Effect* effect, const SGPropertyNode* props,
                                        const SGReaderWriterOptions* options)
 {
-    SG_LOG(SG_GENERAL, SG_ALERT, "Getting Cloud Voxel Data - CloudVoxelSpaceBuilder");
-    return StateAttributeFactory::instance()->getCloudVoxelTexture();
+    SG_LOG(SG_GENERAL, SG_ALERT, "Getting Cloud Voxel Data - CloudDetailedVoxelSpaceBuilder");
+    return StateAttributeFactory::instance()->getDetailedCloudVoxelTexture();
 }
 
 namespace
 {
-TextureBuilder::Registrar installCloudVoxelSpace("cloudvoxelspace", new CloudVoxelSpaceBuilder);
+TextureBuilder::Registrar installCloudDetailedVoxelSpace("clouddetailedvoxelspace", new CloudDetailedVoxelSpaceBuilder);
 }
+
+class CloudRoughVoxelSpaceBuilder : public TextureBuilder
+{
+public:
+    Texture* build(Effect* effect, const SGPropertyNode*,
+                   const SGReaderWriterOptions* options);
+};
+
+Texture* CloudRoughVoxelSpaceBuilder::build(Effect* effect, const SGPropertyNode* props,
+                                       const SGReaderWriterOptions* options)
+{
+    SG_LOG(SG_GENERAL, SG_ALERT, "Getting Cloud Voxel Data - CloudRoughVoxelSpaceBuilder");
+    return StateAttributeFactory::instance()->getRoughCloudVoxelTexture();
+}
+
+namespace
+{
+TextureBuilder::Registrar installCloudRoughVoxelSpace("cloudroughvoxelspace", new CloudRoughVoxelSpaceBuilder);
+}
+
 
 class CloudVoxelShadeSpaceBuilder : public TextureBuilder
 {

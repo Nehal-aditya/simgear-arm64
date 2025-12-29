@@ -88,23 +88,39 @@ StateAttributeFactory::StateAttributeFactory()
     _nullNormalmapTexture->setWrap(osg::Texture::WRAP_T, osg::Texture::REPEAT);
     _nullNormalmapTexture->setDataVariance(osg::Object::STATIC);
 
-    // Cloud Voxel Texture.  The Image of this will be replaced with clouds by FGClouds, but needs
+    // Cloud Voxel Textures.  The Image of this will be replaced with clouds by FGClouds, but needs
     // to have a A value > 0 as it is used as a Signed Distance Field (SDF), and a value of 0 will
     // cause the cloud shader to tight loop
-    _cloudVoxelImage = new osg::Image;
-    _cloudVoxelImage->allocateImage(1, 1, 1, GL_RGBA, GL_FLOAT);
-    _cloudVoxelImage->setColor(osg::Vec4f(0.0f,0.0f,0.0f,1.0f), 0,0,0);    
-    _cloudVoxelTexture = new osg::Texture3D;
-    _cloudVoxelTexture->setImage(_cloudVoxelImage);
-    _cloudVoxelTexture->setFilter(osg::Texture::MIN_FILTER, osg::Texture::LINEAR);
-    _cloudVoxelTexture->setFilter(osg::Texture::MAG_FILTER, osg::Texture::LINEAR);
+    _detailedVoxelImage = new osg::Image;
+    _detailedVoxelImage->allocateImage(1, 1, 1, GL_RGBA, GL_FLOAT);
+    _detailedVoxelImage->setColor(osg::Vec4f(0.0f,0.0f,0.0f,1.0f), 0,0,0);    
+    _detailedVoxelTexture = new osg::Texture3D;
+    _detailedVoxelTexture->setImage(_detailedVoxelImage);
+    _detailedVoxelTexture->setFilter(osg::Texture::MIN_FILTER, osg::Texture::LINEAR);
+    _detailedVoxelTexture->setFilter(osg::Texture::MAG_FILTER, osg::Texture::LINEAR);
 
     // Clamp to the a border of clear sky
-    _cloudVoxelTexture->setWrap(osg::Texture::WRAP_S, osg::Texture::CLAMP_TO_BORDER);
-    _cloudVoxelTexture->setWrap(osg::Texture::WRAP_T, osg::Texture::CLAMP_TO_BORDER);
-    _cloudVoxelTexture->setWrap(osg::Texture3D::WRAP_R, osg::Texture3D::CLAMP_TO_BORDER);
-    _cloudVoxelTexture->setBorderColor(osg::Vec4f(0.0f,0.0f,0.0f,1.0f));
-    _cloudVoxelTexture->setDataVariance(osg::Object::STATIC);
+    _detailedVoxelTexture->setWrap(osg::Texture::WRAP_S, osg::Texture::CLAMP_TO_BORDER);
+    _detailedVoxelTexture->setWrap(osg::Texture::WRAP_T, osg::Texture::CLAMP_TO_BORDER);
+    _detailedVoxelTexture->setWrap(osg::Texture3D::WRAP_R, osg::Texture3D::CLAMP_TO_BORDER);
+    _detailedVoxelTexture->setBorderColor(osg::Vec4f(0.0f,0.0f,0.0f,1.0f));
+    _detailedVoxelTexture->setDataVariance(osg::Object::STATIC);
+
+
+    _roughVoxelImage = new osg::Image;
+    _roughVoxelImage->allocateImage(1, 1, 1, GL_RGBA, GL_FLOAT);
+    _roughVoxelImage->setColor(osg::Vec4f(0.0f,0.0f,0.0f,1.0f), 0,0,0);    
+    _roughVoxelTexture = new osg::Texture3D;
+    _roughVoxelTexture->setImage(_roughVoxelImage);
+    _roughVoxelTexture->setFilter(osg::Texture::MIN_FILTER, osg::Texture::LINEAR);
+    _roughVoxelTexture->setFilter(osg::Texture::MAG_FILTER, osg::Texture::LINEAR);
+
+    // Clamp to the a border of clear sky
+    _roughVoxelTexture->setWrap(osg::Texture::WRAP_S, osg::Texture::CLAMP_TO_BORDER);
+    _roughVoxelTexture->setWrap(osg::Texture::WRAP_T, osg::Texture::CLAMP_TO_BORDER);
+    _roughVoxelTexture->setWrap(osg::Texture3D::WRAP_R, osg::Texture3D::CLAMP_TO_BORDER);
+    _roughVoxelTexture->setBorderColor(osg::Vec4f(0.0f,0.0f,0.0f,1.0f));
+    _roughVoxelTexture->setDataVariance(osg::Object::STATIC);
 
     // Cloud Shading Texture.  The Image of this will be replaced with clouds by FGClouds
     _cloudVoxelShadeImage = new osg::Image;
@@ -251,10 +267,14 @@ osg::Texture3D* StateAttributeFactory::getCloudNoiseTexture(int s)
     return noiseTexture;
 }
 
-void StateAttributeFactory::setCloudVoxelImage(osg::ref_ptr<osg::Image> voxelImage, osg::ref_ptr<osg::Image> voxelShadeImage) {
-    _cloudVoxelImage = voxelImage;
-    _cloudVoxelTexture->setImage(_cloudVoxelImage);
-    _cloudVoxelTexture->dirtyTextureObject();
+void StateAttributeFactory::setCloudVoxelImages(osg::ref_ptr<osg::Image> detailedVoxelImage, osg::ref_ptr<osg::Image> roughVoxelImage, osg::ref_ptr<osg::Image> voxelShadeImage) {
+    _detailedVoxelImage = detailedVoxelImage;
+    _detailedVoxelTexture->setImage(_detailedVoxelImage);
+    _detailedVoxelTexture->dirtyTextureObject();
+
+    _roughVoxelImage = roughVoxelImage;
+    _roughVoxelTexture->setImage(_roughVoxelImage);
+    _roughVoxelTexture->dirtyTextureObject();
 
     _cloudVoxelShadeImage = voxelShadeImage;
     _cloudVoxelShadeTexture->setImage(_cloudVoxelShadeImage);

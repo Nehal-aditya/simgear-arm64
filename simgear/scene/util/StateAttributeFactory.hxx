@@ -42,11 +42,13 @@ public:
     osg::Texture2D* getNullNormalmapTexture() { return _nullNormalmapTexture.get(); }
 
     // Voxel textures for clouds
-    osg::Texture3D* getCloudVoxelTexture() { return _cloudVoxelTexture.get(); }
-    osg::Image* getCloudVoxelImage() { return _cloudVoxelImage.get(); }
+    osg::Texture3D* getDetailedCloudVoxelTexture() { return _detailedVoxelTexture.get(); }
+    osg::Image* getDetailedCloudVoxelImage() { return _detailedVoxelImage.get(); }
+    osg::Texture3D* getRoughCloudVoxelTexture() { return _roughVoxelTexture.get(); }
+    osg::Image* getRoughCloudVoxelImage() { return _roughVoxelImage.get(); }
     osg::Texture3D* getCloudVoxelShadeTexture() { return _cloudVoxelShadeTexture.get(); }
     osg::Image* getCloudVoxelShadeImage() { return _cloudVoxelShadeImage.get(); }
-    void setCloudVoxelImage(osg::ref_ptr<osg::Image> voxelImage, osg::ref_ptr<osg::Image> voxelShadeImage);
+    void setCloudVoxelImages(osg::ref_ptr<osg::Image> detailedVoxelImage, osg::ref_ptr<osg::Image> retailedVoxelImage, osg::ref_ptr<osg::Image> voxelShadeImage);
 
     // cull front and back facing polygons
     osg::CullFace* getCullFaceFront() { return _cullFaceFront.get(); }
@@ -65,7 +67,8 @@ protected:
     osg::ref_ptr<osg::Texture2D> _whiteTexture;
     osg::ref_ptr<osg::Texture2D> _transparentTexture;
     osg::ref_ptr<osg::Texture2D> _nullNormalmapTexture;
-    osg::ref_ptr<osg::Texture3D> _cloudVoxelTexture;
+    osg::ref_ptr<osg::Texture3D> _detailedVoxelTexture;
+    osg::ref_ptr<osg::Texture3D> _roughVoxelTexture;
     osg::ref_ptr<osg::Texture3D> _cloudVoxelShadeTexture;
     osg::ref_ptr<osg::CullFace> _cullFaceFront;
     osg::ref_ptr<osg::CullFace> _cullFaceBack;
@@ -73,7 +76,8 @@ protected:
     osg::ref_ptr<osg::Depth> _standardDepthWritesDisabled;
 
     // The Image for the CloudVoxelTexture and CloudVoxelShadeTexture
-    osg::ref_ptr<osg::Image> _cloudVoxelImage;
+    osg::ref_ptr<osg::Image> _detailedVoxelImage;
+    osg::ref_ptr<osg::Image> _roughVoxelImage;
     osg::ref_ptr<osg::Image> _cloudVoxelShadeImage;
 
     typedef std::map<int, osg::ref_ptr<osg::Texture3D>> NoiseMap;

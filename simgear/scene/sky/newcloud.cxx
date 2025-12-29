@@ -30,7 +30,8 @@ SGNewCloud::SGNewCloud(const SGPropertyNode *cld_def, mt* s)
     // Set up the RNG with the passed in seed. This allows us to make the RNG repeatable
     // if required.
     _seed = s;
-    _voxelTexture = cld_def->getStringValue("voxel-texture", "Textures/Sky/cu.voxels.png");
+    _detailedVoxelTextureFile = cld_def->getStringValue("voxel-texture-detailed", "Textures/Sky/cu.detailed.voxels.png");
+    _roughVoxelTextureFile = cld_def->getStringValue("voxel-texture-rough", "Textures/Sky/cu.rough.voxels.png");
     _maxWidth = cld_def->getFloatValue("max-cloud-width-m", 1000.0);
 }
 
@@ -48,21 +49,47 @@ void SGNewCloud::copySubImage(const osg::Image* srcImage, int src_s, int src_t, 
     }
 }
 
-osg::ref_ptr<osg::Image> SGNewCloud::getCloud(const simgear::SGReaderWriterOptions *options) {
-    if (_voxelImage != nullptr) return _voxelImage;
+osg::ref_ptr<osg::Image> SGNewCloud::getDetailedCloud(const simgear::SGReaderWriterOptions *options) {
+    if (_detailedVoxelImage != nullptr) return _detailedVoxelImage;
 
-    osg::ref_ptr<osg::Image> _voxelImage = new osg::Image;
-    osg::ref_ptr<osg::Image> voxelImage2D = osgDB::readRefImageFile(_voxelTexture, options);    
+    osg::ref_ptr<osg::Image> voxelImage2D = osgDB::readRefImageFile(_detailedVoxelTextureFile, options);    
+
+    if (voxelImage2D == nullptr) {
+        SG_LOG(SG_ALL, SG_ALERT, "Unable to load cloud voxel image file " << _detailedVoxelTextureFile);
+        return nullptr;
+    }
+
+    _detailedVoxelImage = generateCloud(voxelImage2D);
+    return _detailedVoxelImage;
+}
+
+osg::ref_ptr<osg::Image> SGNewCloud::getRoughCloud(const simgear::SGReaderWriterOptions *options, int scale) {
+    if (_roughVoxelImage != nullptr) return _roughVoxelImage;
+
+    osg::ref_ptr<osg::Image> voxelImage2D = osgDB::readRefImageFile(_roughVoxelTextureFile, options);    
+
+    if (voxelImage2D == nullptr) {
+        SG_LOG(SG_ALL, SG_ALERT, "Unable to load cloud voxel image file " << _roughVoxelTextureFile);
+        return nullptr;
+    }
+
+    _roughVoxelImage = generateCloud(voxelImage2D);
+    return _roughVoxelImage;
+}
+
+
+osg::ref_ptr<osg::Image> SGNewCloud::generateCloud(osg::ref_ptr<osg::Image> voxelImage2D) {    
+    osg::ref_ptr<osg::Image> voxelImage = new osg::Image;
     int size = voxelImage2D->t();
     int depth = voxelImage2D->s() / voxelImage2D->t();
 
     // For our dimension profile below to work, we need a voxel space that has 0 values on all the borders.
     // To ensure this, we pad the 3D voxel image by one voxel on each border.
-    _voxelImage->allocateImage(size +2, size+2, depth+2, voxelImage2D->getPixelFormat(), voxelImage2D->getDataType());
-    for (int i = 0; i < _voxelImage->s(); ++i) {
-        for (int j = 0; j < _voxelImage->t(); ++j) {
-            for (int k = 0; k < _voxelImage->r(); ++k) {
-                _voxelImage->setColor(osg::Vec4f(0.0f,0.0f,0.0f,0.0f), i,j,k);
+    voxelImage->allocateImage(size +2, size+2, depth+2, voxelImage2D->getPixelFormat(), voxelImage2D->getDataType());
+    for (int i = 0; i < voxelImage->s(); ++i) {
+        for (int j = 0; j < voxelImage->t(); ++j) {
+            for (int k = 0; k < voxelImage->r(); ++k) {
+                voxelImage->setColor(osg::Vec4f(0.0f,0.0f,0.0f,0.0f), i,j,k);
             }
         }
     }
@@ -74,20 +101,21 @@ osg::ref_ptr<osg::Image> SGNewCloud::getCloud(const simgear::SGReaderWriterOptio
         copySubImage(voxelImage2D, size * i, 0, size, size, subimage.get(), 0, 0);
 
         // Copy into the _voxelImage offset by 1 in each dimension which builds the required border.
-        _voxelImage->copySubImage(1, 1, i+1, subimage.get());
+        voxelImage->copySubImage(1, 1, i+1, subimage.get());
     }
 
-    _voxelImage->setInternalTextureFormat(voxelImage2D->getInternalTextureFormat());
+    voxelImage->setInternalTextureFormat(voxelImage2D->getInternalTextureFormat());
+    voxelImage->setName(voxelImage2D->getName());
 
     // Now generate the dimensional profile in the r channel.
     vector<std::array<int, 3>> cloudBoundaryIndices;
     vector<float> cloudBoundaryDistances;
 
-    for (int i = 0; i < _voxelImage->s(); ++i) {
-        for (int j = 0; j < _voxelImage->t(); ++j) {
-            for (int k = 0; k < _voxelImage->r(); ++k) {
+    for (int i = 0; i < voxelImage->s(); ++i) {
+        for (int j = 0; j < voxelImage->t(); ++j) {
+            for (int k = 0; k < voxelImage->r(); ++k) {
 
-                if (_voxelImage->getColor(i,j,k).b() == 0.0f) {
+                if (voxelImage->getColor(i,j,k).b() == 0.0f) {
                     cloudBoundaryIndices.push_back(std::array<int, 3>{{i, j, k}});
                     cloudBoundaryDistances.push_back(0.0f);
                 }
@@ -95,12 +123,16 @@ osg::ref_ptr<osg::Image> SGNewCloud::getCloud(const simgear::SGReaderWriterOptio
         }
     }
 
-    auto gridSize = std::array<size_t, 3>{{(size_t) _voxelImage->s(), (size_t) _voxelImage->t(), (size_t)  _voxelImage->r()}};
+    auto gridSize = std::array<size_t, 3>{{(size_t) voxelImage->s(), (size_t) voxelImage->t(), (size_t)  voxelImage->r()}};
 
     // The aim of the dimension profile is to provide a positive gradient towards the centre of the cloud.
     // It's not critical that this goes right to the centre.
-    auto gridSpacing = std::array<float, 3>{{1.0f, 1.0f, 1.0f}};
-    auto uniformSpeed = 0.25f * float(std::max(_voxelImage->s(), std::max(_voxelImage->t(), _voxelImage->r())));
+    //auto gridSpacing = std::array<float, 3>{{1.0f, 1.0f, 1.0f}};
+    //auto uniformSpeed = 0.25f * float(std::max(voxelImage->s(), std::max(voxelImage->t(), voxelImage->r())));
+
+    auto gridSpacing = std::array<float, 3>{{1.0f / (float) voxelImage->s(), 1.0f / (float) voxelImage->t(), 1.0f / (float) voxelImage->r()}};
+    auto uniformSpeed = 0.25f;
+
 
     auto sdf = fmm::SignedArrivalTime(
         gridSize,
@@ -111,23 +143,24 @@ osg::ref_ptr<osg::Image> SGNewCloud::getCloud(const simgear::SGReaderWriterOptio
         
     // The SDF is now calculated, so write it back to the voxel data.
     std::size_t idx = 0;
-    for (auto k = 0; k < _voxelImage->r(); ++k) {
-        for (auto j = 0; j < _voxelImage->t(); ++j) {
-            for (auto i = 0; i < _voxelImage->s(); ++i) {
+    for (auto k = 0; k < voxelImage->r(); ++k) {
+        for (auto j = 0; j < voxelImage->t(); ++j) {
+            for (auto i = 0; i < voxelImage->s(); ++i) {
 
                 // ffm values are < 0.0f as we are inside the boundary
                 // and may have a distance > 1.0f.  So normalize.
                 float distance = std::min(abs(sdf[idx++]), 1.0f);
                 
-                osg::Vec4f c = _voxelImage->getColor(i,j,k);      
+                osg::Vec4f c = voxelImage->getColor(i,j,k);      
                 if (c[1] > 0.0f) {
                     // Write out the dimension profile from the calculation
                     c[0] = distance;
-                    _voxelImage->setColor(c, i,j,k);
+                    c[3] = -1.0f;
+                    voxelImage->setColor(c, i,j,k);
                 }
             }
         }
     }  
 
-    return _voxelImage;
+    return voxelImage;
 }

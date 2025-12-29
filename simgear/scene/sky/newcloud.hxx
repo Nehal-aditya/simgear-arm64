@@ -30,16 +30,20 @@ public:
         float _maxWidth;
 
         // Generate a Cloud
-        osg::ref_ptr<osg::Image> getCloud(const simgear::SGReaderWriterOptions *options);
+        osg::ref_ptr<osg::Image> getDetailedCloud(const simgear::SGReaderWriterOptions *options);
+        osg::ref_ptr<osg::Image> getRoughCloud(const simgear::SGReaderWriterOptions *options, int scale);
 
 private:
-        string _voxelTexture;
+        string _detailedVoxelTextureFile;
+        string _roughVoxelTextureFile;
         // RNG seed for this cloud
         mt* _seed;
 
 
-        osg::ref_ptr<osg::Image> _voxelImage;
+        osg::ref_ptr<osg::Image> _detailedVoxelImage;
+        osg::ref_ptr<osg::Image> _roughVoxelImage;
 
+        osg::ref_ptr<osg::Image> generateCloud(osg::ref_ptr<osg::Image> voxelImage2D);
         void copySubImage(const osg::Image* srcImage, int src_s, int src_t, int width, int height, osg::Image* destImage, int dest_s, int dest_t);
 };
 
