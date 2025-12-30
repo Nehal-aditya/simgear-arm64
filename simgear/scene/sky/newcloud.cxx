@@ -107,7 +107,7 @@ osg::ref_ptr<osg::Image> SGNewCloud::generateCloud(osg::ref_ptr<osg::Image> voxe
     voxelImage->setInternalTextureFormat(voxelImage2D->getInternalTextureFormat());
     voxelImage->setName(voxelImage2D->getName());
 
-    // Now generate the dimensional profile in the r channel.
+    // Now generate the dimensional profile in the r channel by generating an SDF
     vector<std::array<int, 3>> cloudBoundaryIndices;
     vector<float> cloudBoundaryDistances;
 
@@ -127,11 +127,11 @@ osg::ref_ptr<osg::Image> SGNewCloud::generateCloud(osg::ref_ptr<osg::Image> voxe
 
     // The aim of the dimension profile is to provide a positive gradient towards the centre of the cloud.
     // It's not critical that this goes right to the centre.
-    //auto gridSpacing = std::array<float, 3>{{1.0f, 1.0f, 1.0f}};
-    //auto uniformSpeed = 0.25f * float(std::max(voxelImage->s(), std::max(voxelImage->t(), voxelImage->r())));
+    auto gridSpacing = std::array<float, 3>{{1.0f, 1.0f, 1.0f}};
+    auto uniformSpeed = 0.3f * float(std::min(voxelImage->s(), std::min(voxelImage->t(), voxelImage->r())));
 
-    auto gridSpacing = std::array<float, 3>{{1.0f / (float) voxelImage->s(), 1.0f / (float) voxelImage->t(), 1.0f / (float) voxelImage->r()}};
-    auto uniformSpeed = 0.25f;
+    //auto gridSpacing = std::array<float, 3>{{1.0f / (float) voxelImage->s(), 1.0f / (float) voxelImage->t(), 1.0f / (float) voxelImage->r()}};
+    //auto uniformSpeed = 0.25f;
 
 
     auto sdf = fmm::SignedArrivalTime(
@@ -142,24 +142,34 @@ osg::ref_ptr<osg::Image> SGNewCloud::generateCloud(osg::ref_ptr<osg::Image> voxe
 
         
     // The SDF is now calculated, so write it back to the voxel data.
+    // The Voxel layout is as follows
+    // 0 .r - Dimension.  This is a positive gradient with 1.0 at the center of the cloud, and 0.0 at the edge
+    // 1 .g - Type.  From wispy (0.0) to billowy (1.0)
+    // 2 .b - Density.  0.0 is no cloud density, 1.0 is fully opaque density.  Use this to determine if there is any cloud at this location.
+    // 3 .a - Signed Distance Field in UV space.  The maximum radius sphere centered on this point that doesn't contain any cloud density.  Used for adaptive ray marching.  Negative
+    //        values represent areas inside the cloud.
+
     std::size_t idx = 0;
     for (auto k = 0; k < voxelImage->r(); ++k) {
         for (auto j = 0; j < voxelImage->t(); ++j) {
             for (auto i = 0; i < voxelImage->s(); ++i) {
 
                 // ffm values are < 0.0f as we are inside the boundary
-                // and may have a distance > 1.0f.  So normalize.
-                float distance = std::min(abs(sdf[idx++]), 1.0f);
-                
+                // and may have a distance > 1.0f.  So use the absolute value and normalize.
+                float s = sdf[idx++];
+                float distance = std::min(abs(s), 1.0f);
+                //std::cout << std::setw(6) << std::fixed << std::setprecision(4) << s << " ";
                 osg::Vec4f c = voxelImage->getColor(i,j,k);      
-                if (c[1] > 0.0f) {
+                if (c[2] > 0.0f) {
                     // Write out the dimension profile from the calculation
                     c[0] = distance;
-                    c[3] = -1.0f;
+                    c[3] = -1.0f;  // -ve SDF inside clouds
                     voxelImage->setColor(c, i,j,k);
                 }
             }
+            //std::cout << "\n";
         }
+        //std::cout << "\n\n";
     }  
 
     return voxelImage;
