@@ -32,7 +32,7 @@ SGNewCloud::SGNewCloud(const SGPropertyNode *cld_def, mt* s)
     _seed = s;
     _detailedVoxelTextureFile = cld_def->getStringValue("voxel-texture-detailed", "Textures/Sky/cu.detailed.voxels.png");
     _roughVoxelTextureFile = cld_def->getStringValue("voxel-texture-rough", "Textures/Sky/cu.rough.voxels.png");
-    _maxWidth = cld_def->getFloatValue("max-cloud-width-m", 1000.0);
+    _maxWidth = cld_def->getFloatValue("max-cloud-width-m", 1600.0);
 }
 
 SGNewCloud::~SGNewCloud() {
