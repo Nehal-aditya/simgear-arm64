@@ -50,6 +50,8 @@ void SGNewCloud::copySubImage(const osg::Image* srcImage, int src_s, int src_t, 
 }
 
 osg::ref_ptr<osg::Image> SGNewCloud::getDetailedCloud(const simgear::SGReaderWriterOptions *options) {
+    if (SGNewCloud::_voxelImageCache[_detailedVoxelTextureFile] != nullptr) return SGNewCloud::_voxelImageCache[_detailedVoxelTextureFile];
+
     if (_detailedVoxelImage != nullptr) return _detailedVoxelImage;
 
     osg::ref_ptr<osg::Image> voxelImage2D = osgDB::readRefImageFile(_detailedVoxelTextureFile, options);    
@@ -59,13 +61,14 @@ osg::ref_ptr<osg::Image> SGNewCloud::getDetailedCloud(const simgear::SGReaderWri
         return nullptr;
     }
 
-    _detailedVoxelImage = generateCloud(voxelImage2D);
-    return _detailedVoxelImage;
+    osg::ref_ptr<osg::Image> img = generateCloud(voxelImage2D);
+    SGNewCloud::_voxelImageCache[_detailedVoxelTextureFile] = img;
+    return img;
 }
 
 osg::ref_ptr<osg::Image> SGNewCloud::getRoughCloud(const simgear::SGReaderWriterOptions *options, int scale) {
-    if (_roughVoxelImage != nullptr) return _roughVoxelImage;
-
+    if (SGNewCloud::_voxelImageCache[_roughVoxelTextureFile] != nullptr) return SGNewCloud::_voxelImageCache[_roughVoxelTextureFile];
+    
     osg::ref_ptr<osg::Image> voxelImage2D = osgDB::readRefImageFile(_roughVoxelTextureFile, options);    
 
     if (voxelImage2D == nullptr) {
@@ -73,8 +76,9 @@ osg::ref_ptr<osg::Image> SGNewCloud::getRoughCloud(const simgear::SGReaderWriter
         return nullptr;
     }
 
-    _roughVoxelImage = generateCloud(voxelImage2D);
-    return _roughVoxelImage;
+    osg::ref_ptr<osg::Image> img = generateCloud(voxelImage2D);
+    SGNewCloud::_voxelImageCache[_roughVoxelTextureFile] = img;
+    return img;
 }
 
 

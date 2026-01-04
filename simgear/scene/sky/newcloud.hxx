@@ -45,6 +45,9 @@ private:
 
         osg::ref_ptr<osg::Image> generateCloud(osg::ref_ptr<osg::Image> voxelImage2D);
         void copySubImage(const osg::Image* srcImage, int src_s, int src_t, int width, int height, osg::Image* destImage, int dest_s, int dest_t);
+
+        typedef std::unordered_map<std::string, osg::ref_ptr<osg::Image> > ImageCache;
+        inline static ImageCache _voxelImageCache;
 };
 
 
