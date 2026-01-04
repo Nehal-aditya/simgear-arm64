@@ -27,8 +27,6 @@ public:
 
         ~SGNewCloud();  // non-virtual intentional
 
-        float _maxWidth;
-
         // Generate a Cloud
         osg::ref_ptr<osg::Image> getDetailedCloud(const simgear::SGReaderWriterOptions *options);
         osg::ref_ptr<osg::Image> getRoughCloud(const simgear::SGReaderWriterOptions *options, int scale);

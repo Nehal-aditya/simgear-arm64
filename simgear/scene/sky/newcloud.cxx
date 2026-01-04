@@ -30,9 +30,24 @@ SGNewCloud::SGNewCloud(const SGPropertyNode *cld_def, mt* s)
     // Set up the RNG with the passed in seed. This allows us to make the RNG repeatable
     // if required.
     _seed = s;
-    _detailedVoxelTextureFile = cld_def->getStringValue("voxel-texture-detailed", "Textures/Sky/cu.detailed.voxels.png");
-    _roughVoxelTextureFile = cld_def->getStringValue("voxel-texture-rough", "Textures/Sky/cu.rough.voxels.png");
-    _maxWidth = cld_def->getFloatValue("max-cloud-width-m", 1600.0);
+    
+    simgear::PropertyList detailedTextures = cld_def->getChildren("voxel-texture-detailed");
+    simgear::PropertyList roughTextures = cld_def->getChildren("voxel-texture-rough");
+
+    if (detailedTextures.size() != roughTextures.size()) SG_LOG(SG_ENVIRONMENT, SG_DEV_ALERT, "Size of voxel-texture-detailed array != voxel-texture-rough array.  Likely missing cloud textures for definition " << cld_def->getPath());        
+
+    const unsigned int cloudListSize = (unsigned int) std::min(detailedTextures.size(), roughTextures.size());
+    if (cloudListSize == 0) {
+        _detailedVoxelTextureFile = "Textures/Sky/cu.medium.detailed.voxels.png";
+        _roughVoxelTextureFile = "Textures/Sky/cu.medium.rough.voxels.png";
+        SG_LOG(SG_ENVIRONMENT, SG_ALERT, "Unable to find voxel-texture-detailed for cloud definition " << cld_def->getPath());        
+    } else {
+        const unsigned int idx = mt_rand32(_seed) % cloudListSize;
+        _detailedVoxelTextureFile = detailedTextures[idx]->getStringValue();
+        _roughVoxelTextureFile = roughTextures[idx]->getStringValue();        
+        SG_LOG(SG_ENVIRONMENT, SG_DEBUG, "Selected " << _detailedVoxelTextureFile << " for cloud definition " << cld_def->getPath());            
+    }
+
 }
 
 SGNewCloud::~SGNewCloud() {
@@ -150,8 +165,8 @@ osg::ref_ptr<osg::Image> SGNewCloud::generateCloud(osg::ref_ptr<osg::Image> voxe
     // 0 .r - Dimension.  This is a positive gradient with 1.0 at the center of the cloud, and 0.0 at the edge
     // 1 .g - Type.  From wispy (0.0) to billowy (1.0)
     // 2 .b - Density.  0.0 is no cloud density, 1.0 is fully opaque density.  Use this to determine if there is any cloud at this location.
-    // 3 .a - Signed Distance Field in UV space.  The maximum radius sphere centered on this point that doesn't contain any cloud density.  Used for adaptive ray marching.  Negative
-    //        values represent areas inside the cloud.
+    // 3 .a - Signed Distance Field in UV space.  The maximum radius sphere centered on this point that doesn't contain any cloud density.  
+    //        Used for adaptive ray marching.  Negative values represent areas inside the cloud.
 
     std::size_t idx = 0;
     for (auto k = 0; k < voxelImage->r(); ++k) {
