@@ -28,8 +28,8 @@ public:
         ~SGNewCloud();  // non-virtual intentional
 
         // Generate a Cloud
-        osg::ref_ptr<osg::Image> getDetailedCloud(const simgear::SGReaderWriterOptions *options);
-        osg::ref_ptr<osg::Image> getRoughCloud(const simgear::SGReaderWriterOptions *options, int scale);
+        const osg::ref_ptr<osg::Image> getDetailedCloud(const simgear::SGReaderWriterOptions *options);
+        const osg::ref_ptr<osg::Image> getRoughCloud(const simgear::SGReaderWriterOptions *options, int scale);
 
 private:
         string _detailedVoxelTextureFile;

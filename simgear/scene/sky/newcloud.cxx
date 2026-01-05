@@ -64,7 +64,7 @@ void SGNewCloud::copySubImage(const osg::Image* srcImage, int src_s, int src_t, 
     }
 }
 
-osg::ref_ptr<osg::Image> SGNewCloud::getDetailedCloud(const simgear::SGReaderWriterOptions *options) {
+const osg::ref_ptr<osg::Image> SGNewCloud::getDetailedCloud(const simgear::SGReaderWriterOptions *options) {
     {
         const std::lock_guard<std::shared_mutex> lock_shared(SGNewCloud::_voxelImageCacheMutex); // Share lock the mutex for this scope    
         if (SGNewCloud::_voxelImageCache.contains(_detailedVoxelTextureFile)) return SGNewCloud::_voxelImageCache[_detailedVoxelTextureFile];
@@ -88,13 +88,13 @@ osg::ref_ptr<osg::Image> SGNewCloud::getDetailedCloud(const simgear::SGReaderWri
     return img;
 }
 
-osg::ref_ptr<osg::Image> SGNewCloud::getRoughCloud(const simgear::SGReaderWriterOptions *options, int scale) {
+const osg::ref_ptr<osg::Image> SGNewCloud::getRoughCloud(const simgear::SGReaderWriterOptions *options, int scale) {
     {
         const std::lock_guard<std::shared_mutex> lock_shared(SGNewCloud::_voxelImageCacheMutex); // Share lock the mutex for this scope    
         if (SGNewCloud::_voxelImageCache.contains(_roughVoxelTextureFile)) return SGNewCloud::_voxelImageCache[_roughVoxelTextureFile];
     }
     
-    osg::ref_ptr<osg::Image> voxelImage2D = osgDB::readRefImageFile(_roughVoxelTextureFile, options);    
+    osg::ref_ptr<osg::Image> voxelImage2D = osgDB::readRefImageFile(_roughVoxelTextureFile, options);        
 
     if (voxelImage2D == nullptr) {
         SG_LOG(SG_ALL, SG_ALERT, "Unable to load cloud voxel image file " << _roughVoxelTextureFile);
@@ -196,7 +196,7 @@ osg::ref_ptr<osg::Image> SGNewCloud::generateCloud(osg::ref_ptr<osg::Image> voxe
                 osg::Vec4f c = voxelImage->getColor(i,j,k);      
                 if (c[2] > 0.0f) {
                     // Write out the dimension profile from the calculation
-                    c[0] = distance;
+                    c[0] = distance*distance;
                     c[3] = -1.0f;  // -ve SDF inside clouds
                     voxelImage->setColor(c, i,j,k);
                 }
