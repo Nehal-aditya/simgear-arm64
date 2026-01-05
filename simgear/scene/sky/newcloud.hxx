@@ -37,13 +37,10 @@ private:
         // RNG seed for this cloud
         mt* _seed;
 
-
-        osg::ref_ptr<osg::Image> _detailedVoxelImage;
-        osg::ref_ptr<osg::Image> _roughVoxelImage;
-
         osg::ref_ptr<osg::Image> generateCloud(osg::ref_ptr<osg::Image> voxelImage2D);
         void copySubImage(const osg::Image* srcImage, int src_s, int src_t, int width, int height, osg::Image* destImage, int dest_s, int dest_t);
 
+        inline static std::shared_mutex _voxelImageCacheMutex;
         typedef std::unordered_map<std::string, osg::ref_ptr<osg::Image> > ImageCache;
         inline static ImageCache _voxelImageCache;
 };

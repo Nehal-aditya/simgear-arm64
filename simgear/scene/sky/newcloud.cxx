@@ -65,9 +65,10 @@ void SGNewCloud::copySubImage(const osg::Image* srcImage, int src_s, int src_t, 
 }
 
 osg::ref_ptr<osg::Image> SGNewCloud::getDetailedCloud(const simgear::SGReaderWriterOptions *options) {
-    if (SGNewCloud::_voxelImageCache[_detailedVoxelTextureFile] != nullptr) return SGNewCloud::_voxelImageCache[_detailedVoxelTextureFile];
-
-    if (_detailedVoxelImage != nullptr) return _detailedVoxelImage;
+    {
+        const std::lock_guard<std::shared_mutex> lock_shared(SGNewCloud::_voxelImageCacheMutex); // Share lock the mutex for this scope    
+        if (SGNewCloud::_voxelImageCache.contains(_detailedVoxelTextureFile)) return SGNewCloud::_voxelImageCache[_detailedVoxelTextureFile];
+    }
 
     osg::ref_ptr<osg::Image> voxelImage2D = osgDB::readRefImageFile(_detailedVoxelTextureFile, options);    
 
@@ -77,12 +78,21 @@ osg::ref_ptr<osg::Image> SGNewCloud::getDetailedCloud(const simgear::SGReaderWri
     }
 
     osg::ref_ptr<osg::Image> img = generateCloud(voxelImage2D);
-    SGNewCloud::_voxelImageCache[_detailedVoxelTextureFile] = img;
+
+    {
+        const std::lock_guard<std::shared_mutex> lock(SGNewCloud::_voxelImageCacheMutex); // Exclusive lock on the mutex for this scope
+        SGNewCloud::_voxelImageCache[_detailedVoxelTextureFile] = img;
+        SG_LOG(SG_ALL, SG_DEBUG, "Adding cloud voxel image file to cache " << _detailedVoxelTextureFile << " " << SGNewCloud::_voxelImageCache.size());
+    }
+
     return img;
 }
 
 osg::ref_ptr<osg::Image> SGNewCloud::getRoughCloud(const simgear::SGReaderWriterOptions *options, int scale) {
-    if (SGNewCloud::_voxelImageCache[_roughVoxelTextureFile] != nullptr) return SGNewCloud::_voxelImageCache[_roughVoxelTextureFile];
+    {
+        const std::lock_guard<std::shared_mutex> lock_shared(SGNewCloud::_voxelImageCacheMutex); // Share lock the mutex for this scope    
+        if (SGNewCloud::_voxelImageCache.contains(_roughVoxelTextureFile)) return SGNewCloud::_voxelImageCache[_roughVoxelTextureFile];
+    }
     
     osg::ref_ptr<osg::Image> voxelImage2D = osgDB::readRefImageFile(_roughVoxelTextureFile, options);    
 
@@ -92,7 +102,12 @@ osg::ref_ptr<osg::Image> SGNewCloud::getRoughCloud(const simgear::SGReaderWriter
     }
 
     osg::ref_ptr<osg::Image> img = generateCloud(voxelImage2D);
-    SGNewCloud::_voxelImageCache[_roughVoxelTextureFile] = img;
+
+    {
+        const std::lock_guard<std::shared_mutex> lock(SGNewCloud::_voxelImageCacheMutex); // Exclusive lock on the mutex for this scope
+        SGNewCloud::_voxelImageCache[_roughVoxelTextureFile] = img;
+    }
+
     return img;
 }
 
