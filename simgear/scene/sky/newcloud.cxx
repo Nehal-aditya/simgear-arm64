@@ -15,9 +15,9 @@
 #include <simgear/misc/sg_path.hxx>
 #include <simgear/props/props.hxx>
 #include <simgear/scene/util/SGReaderWriterOptions.hxx>
+#include <3rdparty/thinks_fmm/fast_marching_method.hpp>
 
 #include "newcloud.hxx"
-#include "fast_marching_method.hpp"
 
 using namespace simgear;
 using namespace osg;
