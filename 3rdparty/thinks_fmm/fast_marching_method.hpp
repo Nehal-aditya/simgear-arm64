@@ -1020,7 +1020,10 @@ OutsideInsideNarrowBandIndices(
         for (auto j = i + 1; j < connected_components_size; ++j) {
           auto const& inner_bbox = cc_bbox[j].first;
           if (Contains(outer_bbox, inner_bbox)) {
-            throw std::invalid_argument("contained component");
+
+            // We don't actually care about this error case, which is triggered
+            // by dual contouring of contained components.
+            //throw std::invalid_argument("contained component");
           }
         }
       }

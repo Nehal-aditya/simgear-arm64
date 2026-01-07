@@ -30,6 +30,9 @@ SGNewCloud::SGNewCloud(const SGPropertyNode *cld_def, mt* s)
     // Set up the RNG with the passed in seed. This allows us to make the RNG repeatable
     // if required.
     _seed = s;
+
+    _reflectX = mt_rand(_seed) > 0.5;
+    _reflectY = mt_rand(_seed) > 0.5;
     
     simgear::PropertyList detailedTextures = cld_def->getChildren("voxel-texture-detailed");
     simgear::PropertyList roughTextures = cld_def->getChildren("voxel-texture-rough");
@@ -208,3 +211,4 @@ osg::ref_ptr<osg::Image> SGNewCloud::generateCloud(osg::ref_ptr<osg::Image> voxe
 
     return voxelImage;
 }
+
