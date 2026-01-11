@@ -274,10 +274,12 @@ void StateAttributeFactory::setCloudVoxelImages(osg::ref_ptr<osg::Image> detaile
         _detailedVoxelTexture->setWrap(osg::Texture::WRAP_S, osg::Texture::MIRROR);
         _detailedVoxelTexture->setWrap(osg::Texture::WRAP_T, osg::Texture::MIRROR);
         _detailedVoxelTexture->setWrap(osg::Texture3D::WRAP_R, osg::Texture3D::CLAMP_TO_BORDER);
+        _detailedVoxelTexture->setBorderColor(osg::Vec4f(0.0f,0.0f,0.0f, 1.0f / detailedVoxelImage->s()));
     } else {
         _detailedVoxelTexture->setWrap(osg::Texture::WRAP_S, osg::Texture::CLAMP_TO_EDGE);
         _detailedVoxelTexture->setWrap(osg::Texture::WRAP_T, osg::Texture::CLAMP_TO_EDGE);
         _detailedVoxelTexture->setWrap(osg::Texture3D::WRAP_R, osg::Texture3D::CLAMP_TO_BORDER);
+        _detailedVoxelTexture->setBorderColor(osg::Vec4f(0.0f,0.0f,0.0f, 1.0f / detailedVoxelImage->s()));
     }
     _detailedVoxelTexture->dirtyTextureObject();
 
