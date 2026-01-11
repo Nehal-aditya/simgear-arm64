@@ -26,15 +26,13 @@ using namespace std;
 
 namespace fmm = thinks::fast_marching_method;
 
-SGNewCloud::SGNewCloud(const SGPropertyNode *cld_def, mt* s)
+SGNewCloud::SGNewCloud(const SGPropertyNode *cld_def, mt* s, const simgear::SGReaderWriterOptions *options) :
+    _seed(s),
+    _options(options)
 {
-    // Set up the RNG with the passed in seed. This allows us to make the RNG repeatable
-    // if required.
-    _seed = s;
-
     _reflectX = mt_rand(_seed) > 0.5;
     _reflectY = mt_rand(_seed) > 0.5;
-    
+
     simgear::PropertyList detailedTextures = cld_def->getChildren("voxel-texture");
 
     const unsigned int cloudListSize = (unsigned int) detailedTextures.size();
@@ -62,13 +60,13 @@ void SGNewCloud::copySubImage(const osg::Image* srcImage, int src_s, int src_t, 
     }
 }
 
-const osg::ref_ptr<osg::Image> SGNewCloud::getDetailedCloud(const simgear::SGReaderWriterOptions *options) {
+const osg::ref_ptr<osg::Image> SGNewCloud::getDetailedCloud() {
     {
         const std::lock_guard<std::shared_mutex> lock_shared(SGNewCloud::_voxelImageCacheMutex); // Share lock the mutex for this scope    
         if (SGNewCloud::_detailedVoxelImageCache.contains(_voxelTextureFile)) return SGNewCloud::_detailedVoxelImageCache[_voxelTextureFile];
     }
 
-    osg::ref_ptr<osg::Image> voxelImage2D = osgDB::readRefImageFile(_voxelTextureFile, options);    
+    osg::ref_ptr<osg::Image> voxelImage2D = osgDB::readRefImageFile(_voxelTextureFile, _options);    
 
     if (voxelImage2D == nullptr) {
         SG_LOG(SG_ALL, SG_ALERT, "Unable to load cloud voxel image file " << _voxelTextureFile);
@@ -86,7 +84,7 @@ const osg::ref_ptr<osg::Image> SGNewCloud::getDetailedCloud(const simgear::SGRea
     return img;
 }
 
-const osg::ref_ptr<osg::Image> SGNewCloud::getRoughCloud(const simgear::SGReaderWriterOptions *options) {
+const osg::ref_ptr<osg::Image> SGNewCloud::getRoughCloud() {
 
     osg::ref_ptr<osg::Image> detailedImage = nullptr;
 
@@ -102,7 +100,7 @@ const osg::ref_ptr<osg::Image> SGNewCloud::getRoughCloud(const simgear::SGReader
 
     if (detailedImage == nullptr) {
         // No detailed image either, so read it
-        osg::ref_ptr<osg::Image> voxelImage2D = osgDB::readRefImageFile(_voxelTextureFile, options);        
+        osg::ref_ptr<osg::Image> voxelImage2D = osgDB::readRefImageFile(_voxelTextureFile, _options);        
 
         if (voxelImage2D == nullptr) {
             SG_LOG(SG_ALL, SG_ALERT, "Unable to load cloud voxel image file " << _voxelTextureFile);
@@ -228,3 +226,43 @@ osg::ref_ptr<osg::Image> SGNewCloud::generateCloud(osg::ref_ptr<osg::Image> voxe
     return voxelImage;
 }
 
+// Place a set of cloudVoxels within a particular voxelField
+void SGNewCloud::addCloudToVoxelField(osg::ref_ptr<osg::Image> voxelField, osg::ref_ptr<osg::Image> cloudVoxels, int x, int y, int z) {
+
+    const float SDFMin = 1.0f / (float) voxelField->s();
+
+    SG_LOG(SG_ENVIRONMENT, SG_DEBUG, "Cloud " << cloudVoxels->getName() << " : " << cloudVoxels->s() << "x" << cloudVoxels->t() << "x" << cloudVoxels->r() << " - " << "," << z);    
+
+    for (int k = 0; k < cloudVoxels->r(); ++k) {
+        for (int j = 0; j < cloudVoxels->t(); ++j) {
+            for (int i = 0; i < cloudVoxels->s(); ++i) {
+                int px = i + x;
+                int py = j + y;
+                int pz = k + z;
+
+                if (px < 0 || py < 0 || pz < 0) continue;
+                if (px > voxelField->s() - 1 || py > voxelField->t() - 1 || pz > voxelField->r() - 1) continue;
+
+                // Produce variant clouds by optionally reflecting the cloud in the X and/or Y axis.  For simplicity we can just
+                // do this with a simple coordinate transformation.
+                int ii = reflectX() ? cloudVoxels->s() - i - 1 : i;
+                int jj = reflectY() ? cloudVoxels->t() - j - 1 : j;
+
+                const osg::Vec4f cloudV = cloudVoxels->getColor(ii, jj, k);
+                if (cloudV[2] > 0.0f) {
+                    const osg::Vec4f currentV = voxelField->getColor(px, py, pz);
+                    // When merging with the existing voxel data we want to take the 
+                    // maximum Dimension, maximum Type, maximum density and minimum SDF (as the SDF in clouds is negative).
+                    const osg::Vec4f newV = osg::Vec4f(std::max(cloudV[0], currentV[0]),
+                                                    std::max(cloudV[1], currentV[1]),
+                                                    std::max(cloudV[2], currentV[2]),
+                                                    -SDFMin);
+                    voxelField->setColor(newV, px, py, pz);
+                }
+            }
+        }
+    }    
+}
+
+void SGNewCloud::addCloudToDetailedVoxelField(osg::ref_ptr<osg::Image> voxelField, int x, int y, int z) { addCloudToVoxelField(voxelField, getDetailedCloud(), x, y, z); }
+void SGNewCloud::addCloudToRoughVoxelField(osg::ref_ptr<osg::Image> voxelField, int x, int y, int z) { addCloudToVoxelField(voxelField, getRoughCloud(), x, y, z); }
