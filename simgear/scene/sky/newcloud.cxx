@@ -39,13 +39,12 @@ SGNewCloud::SGNewCloud(const SGPropertyNode *cld_def, mt* s)
 
     const unsigned int cloudListSize = (unsigned int) detailedTextures.size();
     if (cloudListSize == 0) {
-        _detailedVoxelTextureFile = "Textures/Sky/cu.medium.detailed.voxels.png";
-        _voxelTextureFile = "Textures/Sky/cu.medium.rough.voxels.png";
-        SG_LOG(SG_ENVIRONMENT, SG_ALERT, "Unable to find voxel-texture-detailed for cloud definition " << cld_def->getPath());        
+        _voxelTextureFile = "Textures/Sky/cu.medium.detailed.voxels.png";
+        SG_LOG(SG_ENVIRONMENT, SG_ALERT, "Unable to find voxel-texture for cloud definition " << cld_def->getPath());        
     } else {
         const unsigned int idx = mt_rand32(_seed) % cloudListSize;
-        _detailedVoxelTextureFile = detailedTextures[idx]->getStringValue();
-        SG_LOG(SG_ENVIRONMENT, SG_DEBUG, "Selected " << _detailedVoxelTextureFile << " for cloud definition " << cld_def->getPath());            
+        _voxelTextureFile = detailedTextures[idx]->getStringValue();
+        SG_LOG(SG_ENVIRONMENT, SG_DEBUG, "Selected " << _voxelTextureFile << " for cloud definition " << cld_def->getPath());            
     }
 }
 
@@ -66,13 +65,13 @@ void SGNewCloud::copySubImage(const osg::Image* srcImage, int src_s, int src_t, 
 const osg::ref_ptr<osg::Image> SGNewCloud::getDetailedCloud(const simgear::SGReaderWriterOptions *options) {
     {
         const std::lock_guard<std::shared_mutex> lock_shared(SGNewCloud::_voxelImageCacheMutex); // Share lock the mutex for this scope    
-        if (SGNewCloud::_detailedVoxelImageCache.contains(_detailedVoxelTextureFile)) return SGNewCloud::_detailedVoxelImageCache[_detailedVoxelTextureFile];
+        if (SGNewCloud::_detailedVoxelImageCache.contains(_voxelTextureFile)) return SGNewCloud::_detailedVoxelImageCache[_voxelTextureFile];
     }
 
-    osg::ref_ptr<osg::Image> voxelImage2D = osgDB::readRefImageFile(_detailedVoxelTextureFile, options);    
+    osg::ref_ptr<osg::Image> voxelImage2D = osgDB::readRefImageFile(_voxelTextureFile, options);    
 
     if (voxelImage2D == nullptr) {
-        SG_LOG(SG_ALL, SG_ALERT, "Unable to load cloud voxel image file " << _detailedVoxelTextureFile);
+        SG_LOG(SG_ALL, SG_ALERT, "Unable to load cloud voxel image file " << _voxelTextureFile);
         return nullptr;
     }
 
@@ -80,8 +79,8 @@ const osg::ref_ptr<osg::Image> SGNewCloud::getDetailedCloud(const simgear::SGRea
 
     {
         const std::lock_guard<std::shared_mutex> lock(SGNewCloud::_voxelImageCacheMutex); // Exclusive lock on the mutex for this scope
-        SGNewCloud::_detailedVoxelImageCache[_detailedVoxelTextureFile] = img;
-        SG_LOG(SG_ALL, SG_DEBUG, "Adding cloud voxel image file to cache " << _detailedVoxelTextureFile << " " << SGNewCloud::_detailedVoxelImageCache.size());
+        SGNewCloud::_detailedVoxelImageCache[_voxelTextureFile] = img;
+        SG_LOG(SG_ALL, SG_DEBUG, "Adding cloud voxel image file to cache " << _voxelTextureFile << " " << SGNewCloud::_detailedVoxelImageCache.size());
     }
 
     return img;

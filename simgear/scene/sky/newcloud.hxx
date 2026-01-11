@@ -30,7 +30,7 @@ public:
         // Generate a Cloud
         const osg::ref_ptr<osg::Image> getDetailedCloud(const simgear::SGReaderWriterOptions *options);
         const osg::ref_ptr<osg::Image> getRoughCloud(const simgear::SGReaderWriterOptions *options);
-        string getDetailedVoxelTextureFile() { return _detailedVoxelTextureFile; }
+        string getVoxelTextureFile() { return _voxelTextureFile; }
         bool reflectX() { return _reflectX; }
         bool reflectY() { return _reflectY; }
 
@@ -41,7 +41,6 @@ public:
         };
 
 private:
-        string _detailedVoxelTextureFile;
         string _voxelTextureFile;
         // RNG seed for this cloud
         mt* _seed;
