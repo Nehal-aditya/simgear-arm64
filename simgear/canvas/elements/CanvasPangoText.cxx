@@ -31,9 +31,9 @@
 #include <simgear/props/props.hxx>
 
 #include "CanvasPangoText.hxx"
-#include "PangoRendererCanvas.hxx"
-#include "PangoFontMapOSG.hxx"
-#include "pango-utils.hxx"
+#include "pangotext/PangoRendererCanvas.hxx"
+#include "pangotext/PangoFontMapOSG.hxx"
+#include "pangotext/pango-utils.hxx"
 
 namespace simgear {
 	namespace canvas {
@@ -57,14 +57,12 @@ namespace simgear {
 			_renderer = std::make_shared<PangoRendererCanvas>(this, _layout);
 			setForegroundColor("#000f");
 			setBackgroundColor("#0000");
-			setFontDescription("LiberationSans Normal Normal 14px");
+			setFontDescription("LiberationSans Normal Normal 500px");
 
 			setupStyle();
 		}
 
 		PangoText::~PangoText() {
-			_scene_group->removeChild(_bg);
-			_scene_group->removeChild(_glyphs);
 			g_object_unref(_layout);
 			g_object_unref(_context);
 		}
@@ -96,7 +94,7 @@ namespace simgear {
 			SG_LOG(SG_GUI, SG_ALERT, "PangoText::setColor part=" << Pango::enumToString(part) << " colorString=" << colorString);
 			if (!pango_color_parse_with_alpha(color, &alpha, colorString.c_str())) {
 				SG_LOG(
-					SG_GUI, SG_WARN,
+					SG_GUI, SG_ALERT,
 					"Canvas::PangoText::setColor(" << Pango::enumToString(part) << "): failed parsing color specification '" << colorString << "'"
 				);
 				return false;

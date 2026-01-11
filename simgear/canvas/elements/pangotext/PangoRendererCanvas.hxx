@@ -25,7 +25,7 @@
 #include <pango/pango-layout.h>
 #include <pango/pango-renderer.h>
 
-#include "CanvasPangoText.hxx"
+#include <simgear/canvas/elements/CanvasPangoText.hxx>
 
 struct Renderer {
 	PangoRenderer parent_instance;

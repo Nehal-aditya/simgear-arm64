@@ -20,7 +20,6 @@
 #ifndef CANVAS_PANGOTEXT_HXX_
 #define CANVAS_PANGOTEXT_HXX_
 
-#include <map>
 #include <string>
 #include <memory>
 
@@ -32,7 +31,7 @@
 #include <osg/Vec4>
 
 #include "CanvasElement.hxx"
-#include "PangoRendererCanvas.hxx"
+#include "pangotext/PangoRendererCanvas.hxx"
 
 class PangoRendererCanvas;
 

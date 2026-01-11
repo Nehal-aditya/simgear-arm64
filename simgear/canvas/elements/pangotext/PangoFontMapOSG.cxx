@@ -29,6 +29,7 @@
 #include <simgear/misc/ResourceManager.hxx>
 #include "PangoFontMapOSG.hxx"
 #include "PangoFontOSG.hxx"
+#include "simgear/canvas/elements/pango-utils.hxx"
 
 G_DEFINE_TYPE(FontMapOSG, font_map_osg, PANGO_TYPE_FONT_MAP);
 #define TYPE_FONT_MAP_OSG (font_map_osg_get_type())
@@ -72,7 +73,7 @@ PangoFontMapOSG::~PangoFontMapOSG() {
 
 PangoFont* PangoFontMapOSG::load_font(PangoContext* context, const PangoFontDescription* desc) {
 	char* str = pango_font_description_to_string(desc);
-	SG_LOG(SG_GENERAL, SG_ALERT, "PangoFontMapOSG::load_font family=" << str);
+	SG_LOG(SG_GENERAL, SG_ALERT, "PangoFontMapOSG::load_font family=" << str << " size=" << Pango::getFontSize(desc));
 	if (!_fontCache.count(str)) {
 		_fontCache[str] = new PangoFontOSG(this, desc);
 	}
@@ -115,7 +116,7 @@ PangoFontset* PangoFontMapOSG::load_fontset(PangoContext* context, const PangoFo
 
 	return PANGO_FONTSET(fontset);*/
         char *str = pango_font_description_to_string(desc);
-        const char* lang = pango_language_to_string(language);
+        //const char* lang = pango_language_to_string(language);
 	SG_LOG(SG_GENERAL, SG_ALERT, "PangoFontMapOSG::load_fontset desc=" << str);
         g_free(str);
         auto fontset = pango_fontset_simple_new(language);

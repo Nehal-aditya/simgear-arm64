@@ -28,6 +28,7 @@
 #include <simgear/canvas/CanvasSystemAdapter.hxx>
 #include <simgear/misc/ResourceManager.hxx>
 #include "PangoFontMapOSG.hxx"
+#include "simgear/canvas/elements/pango-utils.hxx"
 #include "PangoFontOSG.hxx"
 
 PangoFontMetrics* pango_font_metrics_new() {
@@ -99,7 +100,7 @@ PangoFontOSG::PangoFontOSG(PangoFontMapOSG* fontmap, const PangoFontDescription 
 	_pangoFontDesc = pango_font_description_copy(desc);
 	_descStr = std::string(pango_font_description_to_string(desc));
 	_fontMap[_descStr] = this;
-	_size = pango_font_description_get_size(desc) / PANGO_SCALE;
+	_size = Pango::getFontSize(desc);
 	_res = osgText::FontResolution(_size, _size);
 	
 	SG_LOG(SG_GENERAL, SG_ALERT, "PangoFontOSG: family=" << pango_font_description_get_family(desc) << " size=" << _size);

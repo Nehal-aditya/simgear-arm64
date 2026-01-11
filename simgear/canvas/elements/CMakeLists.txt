@@ -8,10 +8,6 @@ set(HEADERS
   CanvasPath.hxx
   CanvasText.hxx
   CanvasPangoText.hxx
-  PangoFontOSG.hxx
-  PangoFontMapOSG.hxx
-  PangoRendererCanvas.hxx
-  pango-utils.hxx
 )
 
 set(SOURCES
@@ -22,11 +18,8 @@ set(SOURCES
   CanvasPath.cxx
   CanvasText.cxx
   CanvasPangoText.cxx
-  PangoFontOSG.cxx
-  PangoFontMapOSG.cxx
-  PangoRendererCanvas.cxx
-  pango-utils.cxx
 )
+add_subdirectory(pangotext)
 
 simgear_scene_component(canvas-elements canvas/elements "${SOURCES}" "${HEADERS}")
 
