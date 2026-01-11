@@ -15,6 +15,7 @@
 #include <simgear/misc/sg_path.hxx>
 #include <simgear/props/props.hxx>
 #include <simgear/scene/util/SGReaderWriterOptions.hxx>
+#include <simgear/scene/util/SGImageUtils.hxx>
 #include <3rdparty/thinks_fmm/fast_marching_method.hpp>
 
 #include "newcloud.hxx"
@@ -34,23 +35,18 @@ SGNewCloud::SGNewCloud(const SGPropertyNode *cld_def, mt* s)
     _reflectX = mt_rand(_seed) > 0.5;
     _reflectY = mt_rand(_seed) > 0.5;
     
-    simgear::PropertyList detailedTextures = cld_def->getChildren("voxel-texture-detailed");
-    simgear::PropertyList roughTextures = cld_def->getChildren("voxel-texture-rough");
+    simgear::PropertyList detailedTextures = cld_def->getChildren("voxel-texture");
 
-    if (detailedTextures.size() != roughTextures.size()) SG_LOG(SG_ENVIRONMENT, SG_DEV_ALERT, "Size of voxel-texture-detailed array != voxel-texture-rough array.  Likely missing cloud textures for definition " << cld_def->getPath());        
-
-    const unsigned int cloudListSize = (unsigned int) std::min(detailedTextures.size(), roughTextures.size());
+    const unsigned int cloudListSize = (unsigned int) detailedTextures.size();
     if (cloudListSize == 0) {
         _detailedVoxelTextureFile = "Textures/Sky/cu.medium.detailed.voxels.png";
-        _roughVoxelTextureFile = "Textures/Sky/cu.medium.rough.voxels.png";
+        _voxelTextureFile = "Textures/Sky/cu.medium.rough.voxels.png";
         SG_LOG(SG_ENVIRONMENT, SG_ALERT, "Unable to find voxel-texture-detailed for cloud definition " << cld_def->getPath());        
     } else {
         const unsigned int idx = mt_rand32(_seed) % cloudListSize;
         _detailedVoxelTextureFile = detailedTextures[idx]->getStringValue();
-        _roughVoxelTextureFile = roughTextures[idx]->getStringValue();        
         SG_LOG(SG_ENVIRONMENT, SG_DEBUG, "Selected " << _detailedVoxelTextureFile << " for cloud definition " << cld_def->getPath());            
     }
-
 }
 
 SGNewCloud::~SGNewCloud() {
@@ -70,7 +66,7 @@ void SGNewCloud::copySubImage(const osg::Image* srcImage, int src_s, int src_t, 
 const osg::ref_ptr<osg::Image> SGNewCloud::getDetailedCloud(const simgear::SGReaderWriterOptions *options) {
     {
         const std::lock_guard<std::shared_mutex> lock_shared(SGNewCloud::_voxelImageCacheMutex); // Share lock the mutex for this scope    
-        if (SGNewCloud::_voxelImageCache.contains(_detailedVoxelTextureFile)) return SGNewCloud::_voxelImageCache[_detailedVoxelTextureFile];
+        if (SGNewCloud::_detailedVoxelImageCache.contains(_detailedVoxelTextureFile)) return SGNewCloud::_detailedVoxelImageCache[_detailedVoxelTextureFile];
     }
 
     osg::ref_ptr<osg::Image> voxelImage2D = osgDB::readRefImageFile(_detailedVoxelTextureFile, options);    
@@ -84,34 +80,55 @@ const osg::ref_ptr<osg::Image> SGNewCloud::getDetailedCloud(const simgear::SGRea
 
     {
         const std::lock_guard<std::shared_mutex> lock(SGNewCloud::_voxelImageCacheMutex); // Exclusive lock on the mutex for this scope
-        SGNewCloud::_voxelImageCache[_detailedVoxelTextureFile] = img;
-        SG_LOG(SG_ALL, SG_DEBUG, "Adding cloud voxel image file to cache " << _detailedVoxelTextureFile << " " << SGNewCloud::_voxelImageCache.size());
+        SGNewCloud::_detailedVoxelImageCache[_detailedVoxelTextureFile] = img;
+        SG_LOG(SG_ALL, SG_DEBUG, "Adding cloud voxel image file to cache " << _detailedVoxelTextureFile << " " << SGNewCloud::_detailedVoxelImageCache.size());
     }
 
     return img;
 }
 
-const osg::ref_ptr<osg::Image> SGNewCloud::getRoughCloud(const simgear::SGReaderWriterOptions *options, int scale) {
+const osg::ref_ptr<osg::Image> SGNewCloud::getRoughCloud(const simgear::SGReaderWriterOptions *options) {
+
+    osg::ref_ptr<osg::Image> detailedImage = nullptr;
+
     {
         const std::lock_guard<std::shared_mutex> lock_shared(SGNewCloud::_voxelImageCacheMutex); // Share lock the mutex for this scope    
-        if (SGNewCloud::_voxelImageCache.contains(_roughVoxelTextureFile)) return SGNewCloud::_voxelImageCache[_roughVoxelTextureFile];
-    }
-    
-    osg::ref_ptr<osg::Image> voxelImage2D = osgDB::readRefImageFile(_roughVoxelTextureFile, options);        
 
-    if (voxelImage2D == nullptr) {
-        SG_LOG(SG_ALL, SG_ALERT, "Unable to load cloud voxel image file " << _roughVoxelTextureFile);
-        return nullptr;
+        // Return the cached rough voxel image if available.
+        if (SGNewCloud::_roughVoxelImageCache.contains(_voxelTextureFile)) return SGNewCloud::_roughVoxelImageCache.at(_voxelTextureFile);
+
+        // Otherwise check if we already have the detailed one.
+        if (SGNewCloud::_detailedVoxelImageCache.contains(_voxelTextureFile)) return detailedImage = SGNewCloud::_detailedVoxelImageCache.at(_voxelTextureFile);
     }
 
-    osg::ref_ptr<osg::Image> img = generateCloud(voxelImage2D);
+    if (detailedImage == nullptr) {
+        // No detailed image either, so read it
+        osg::ref_ptr<osg::Image> voxelImage2D = osgDB::readRefImageFile(_voxelTextureFile, options);        
+
+        if (voxelImage2D == nullptr) {
+            SG_LOG(SG_ALL, SG_ALERT, "Unable to load cloud voxel image file " << _voxelTextureFile);
+            return nullptr;
+        }
+
+        // And generate and push into cache
+        detailedImage = generateCloud(voxelImage2D);
+        {
+            const std::lock_guard<std::shared_mutex> lock(SGNewCloud::_voxelImageCacheMutex); // Exclusive lock on the mutex for this scope
+            SGNewCloud::_detailedVoxelImageCache[_voxelTextureFile] = detailedImage;
+        }
+    }
+
+    // Now scale to the required dimensions
+    osg::ref_ptr<osg::Image> roughImage = ImageUtils::cloneImage(detailedImage);
+    roughImage->scaleImage(detailedImage->s() / _roughVoxelScale, detailedImage->t() / _roughVoxelScale, detailedImage->r() / _roughVoxelScale);
 
     {
+        // Put into the cache for the future
         const std::lock_guard<std::shared_mutex> lock(SGNewCloud::_voxelImageCacheMutex); // Exclusive lock on the mutex for this scope
-        SGNewCloud::_voxelImageCache[_roughVoxelTextureFile] = img;
+        SGNewCloud::_roughVoxelImageCache[_voxelTextureFile] = roughImage;
     }
 
-    return img;
+    return roughImage;
 }
 
 

@@ -29,25 +29,33 @@ public:
 
         // Generate a Cloud
         const osg::ref_ptr<osg::Image> getDetailedCloud(const simgear::SGReaderWriterOptions *options);
-        const osg::ref_ptr<osg::Image> getRoughCloud(const simgear::SGReaderWriterOptions *options, int scale);
+        const osg::ref_ptr<osg::Image> getRoughCloud(const simgear::SGReaderWriterOptions *options);
         string getDetailedVoxelTextureFile() { return _detailedVoxelTextureFile; }
         bool reflectX() { return _reflectX; }
         bool reflectY() { return _reflectY; }
 
+        // Manage the cache
+        inline static void setRoughVoxelScale(size_t scale) { 
+                if (scale != _roughVoxelScale) _roughVoxelImageCache.clear();
+                _roughVoxelScale = scale;
+        };
+
 private:
         string _detailedVoxelTextureFile;
-        string _roughVoxelTextureFile;
+        string _voxelTextureFile;
         // RNG seed for this cloud
         mt* _seed;
         bool _reflectX;
         bool _reflectY;
-
+        
         osg::ref_ptr<osg::Image> generateCloud(osg::ref_ptr<osg::Image> voxelImage2D);
         void copySubImage(const osg::Image* srcImage, int src_s, int src_t, int width, int height, osg::Image* destImage, int dest_s, int dest_t);
-
+        
         inline static std::shared_mutex _voxelImageCacheMutex;
         typedef std::unordered_map<std::string, osg::ref_ptr<osg::Image> > ImageCache;
-        inline static ImageCache _voxelImageCache;
+        inline static ImageCache _detailedVoxelImageCache;
+        inline static ImageCache _roughVoxelImageCache;
+        inline static size_t _roughVoxelScale;
 };
 
 
