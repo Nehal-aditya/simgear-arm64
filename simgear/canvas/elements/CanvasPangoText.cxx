@@ -89,23 +89,15 @@ namespace simgear {
 		}
 
 		bool PangoText::setColor(PangoRenderPart part, const std::string& colorString) {
-			PangoColor* color = new PangoColor;
-			short unsigned int alpha = 0;
-			SG_LOG(SG_GUI, SG_ALERT, "PangoText::setColor part=" << Pango::enumToString(part) << " colorString=" << colorString);
-			if (!pango_color_parse_with_alpha(color, &alpha, colorString.c_str())) {
+			osg::Vec4f color;
+			if (!simgear::parseColor(colorString, color)) {
 				SG_LOG(
 					SG_GUI, SG_ALERT,
 					"Canvas::PangoText::setColor(" << Pango::enumToString(part) << "): failed parsing color specification '" << colorString << "'"
 				);
 				return false;
 			} else {
-				SG_LOG(
-					SG_GUI, SG_ALERT,
-					"Canvas::PangoText::setColor(" << Pango::enumToString(part) <<
-						"): setting color to (red=" << color->red << ", green=" << color->green <<
-						", blue=" << color->blue << ", alpha=" << alpha
-				);
-				_renderer->set_color(part, color, alpha);
+				_renderer->set_color(part, color);
 				return true;
 			}
 		}

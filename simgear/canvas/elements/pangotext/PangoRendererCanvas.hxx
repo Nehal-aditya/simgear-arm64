@@ -94,11 +94,11 @@ class PangoRendererCanvas {
 		void draw_trapezoid(PangoRenderPart part, double y1, double x11, double x21, double y2, double x12, double x22);
 		static PangoRendererCanvas* getRenderer(PangoRenderer* renderer);
 
-		osg::Vec4i get_color(PangoRenderPart renderPart);
-		void set_color(PangoRenderPart renderPart, PangoColor* color, short unsigned int alpha);
+		osg::Vec4f get_color(PangoRenderPart renderPart);
+		void set_color(PangoRenderPart renderPart, osg::Vec4f color);
 	private:
 		size_t _glyphs_drawn;
-		std::map<PangoRenderPart, osg::Vec4i> _colorMap;
+		std::map<PangoRenderPart, osg::Vec4f> _colorMap;
 		static std::map<PangoRenderer*, PangoRendererCanvas*> _rendererMap;
 		simgear::canvas::PangoText* _el;
 		PangoRenderer* _renderer;

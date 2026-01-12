@@ -18,6 +18,7 @@
 // Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301, USA
 
 #include <glib-object.h>
+#include <osg/Array>
 #include <osgText/Text>
 #include <pango/pango-layout.h>
 #include <pango/pango-context.h>
@@ -63,6 +64,13 @@ void renderer_class_init(RendererClass* klass) {
 
 std::map<PangoRenderer*, PangoRendererCanvas*> PangoRendererCanvas::_rendererMap;
 
+
+// Helper to be able to print osg::Vec4i through SG_LOG
+std::ostream& operator<<(std::ostream& os, const osg::Vec4f& v) {
+	os << "[" << v.r() << ", " << v.g() << ", " << v.b() << ", " << v.a() << "]";
+	return os;
+}
+
 PangoRendererCanvas* PangoRendererCanvas::getRenderer(PangoRenderer* renderer) {
 	if (_rendererMap.count(renderer)) {
 		return _rendererMap[renderer];
@@ -82,29 +90,22 @@ PangoRendererCanvas::~PangoRendererCanvas() {
 	g_object_unref(_renderer);
 }
 
-void PangoRendererCanvas::set_color(PangoRenderPart renderPart, PangoColor* color, short unsigned int alpha) {
-	_colorMap[renderPart] = {color->red / 255, color->green / 255, color->blue / 255, alpha / 255};
-	SG_LOG(
-		SG_GUI, SG_ALERT,
-		"PangoRendererCanvas::setColor(" << Pango::enumToString(renderPart) << "): (red=" <<
-		_colorMap[renderPart].r() << ", green=" << _colorMap[renderPart].g() << ", blue=" <<
-		_colorMap[renderPart].b() << ", alpha=" << _colorMap[renderPart].a() << ")"
-	);
+void PangoRendererCanvas::set_color(PangoRenderPart renderPart, osg::Vec4f color) {
+	_colorMap[renderPart] = color;
 }
 
-osg::Vec4i PangoRendererCanvas::get_color(PangoRenderPart renderPart) {
-	// Convert Pango colors to OSG colors by dividing them by 255 since Pango uses 2 bytes to store colors but OSG uses only 1 byte.
+osg::Vec4f PangoRendererCanvas::get_color(PangoRenderPart renderPart) {
 	PangoColor* color = pango_renderer_get_color(_renderer, renderPart);
-	short unsigned int alpha = pango_renderer_get_alpha(_renderer, renderPart) / 255;
+	float alpha = pango_renderer_get_alpha(_renderer, renderPart);
 
 	// If no color is specified in the currently rendered layout's markup, pango_renderer_get_color returns null
 	// We then use the global color set through PangoText::setForegroundColor / setBackgroundColor
-	if (color and alpha) {
+	if (color) {
 		return {
-			color->red / 255,
-			color->green / 255,
-			color->blue / 255,
-			alpha > 0 ? alpha : _colorMap[renderPart].a()
+			(float)color->red / 65535,
+			(float)color->green / 65535,
+			(float)color->blue / 65535,
+			alpha > 0 ? alpha / 65535 : _colorMap[renderPart].a()
 		};
 	} else {
 		return _colorMap[renderPart];
@@ -113,7 +114,6 @@ osg::Vec4i PangoRendererCanvas::get_color(PangoRenderPart renderPart) {
 
 void PangoRendererCanvas::begin() {
 	// Text is being redrawn, get rid of all the old stuff.
-	// TODO: Does this automatically free the memory for the elements being removed from _bg and _glyphs ?
 	_glyphs_drawn = 0;
 	_el->_glyphs->removeChildren(0, _el->_glyphs->getNumChildren());
 	_el->_bg->removeChildren(0, _el->_bg->getNumChildren());
@@ -121,9 +121,8 @@ void PangoRendererCanvas::begin() {
 
 // Draws a span of glyphs that share the same style (font, color, etc.) and are on the same line
 void PangoRendererCanvas::draw_glyphs(PangoFont* font, PangoGlyphString* glyphs, int x, int y) {
-	SG_LOG(SG_GUI, SG_ALERT, "PangoRendererCanvas::draw_glyphs called");
 	if (!font) {
-		SG_LOG(SG_GUI, SG_ALERT, "PangoRendererCanvas::draw_glyph got null font !");
+		SG_LOG(SG_GUI, SG_DEV_WARN, "PangoRendererCanvas::draw_glyph got null font !");
 		return;
 	}
 	int x_position = 0;
@@ -153,18 +152,12 @@ void PangoRendererCanvas::draw_glyphs(PangoFont* font, PangoGlyphString* glyphs,
 	}
 }
 
-// Helper to be able to print osg::Vec4i through SG_LOG
-std::ostream& operator<<(std::ostream& os, const osg::Vec4i& v) {
-	os << "[" << v.r() << ", " << v.g() << ", " << v.b() << ", " << v.a() << "]";
-	return os;
-}
-
 // Draws a single glyph (also know as char or letter)
 void PangoRendererCanvas::draw_glyph(PangoFont* pangoFont, PangoGlyph glyph, int x, int y) {
 	PangoFontDescription* desc = pango_font_describe_with_absolute_size(pangoFont);
 	unsigned int fontSize = Pango::getFontSize(desc);
 	PangoFontOSG* font = PangoFontOSG::getFont(pangoFont);
-	osg::Vec4i color = get_color(PANGO_RENDER_PART_FOREGROUND);
+	osg::Vec4f color = get_color(PANGO_RENDER_PART_FOREGROUND);
 	
 	PangoRectangle* glyph_extents = new PangoRectangle;
 	font->get_glyph_extents(glyph, glyph_extents, nullptr);
@@ -179,15 +172,13 @@ void PangoRendererCanvas::draw_glyph(PangoFont* pangoFont, PangoGlyph glyph, int
 	float right = x + x_offset + width;
 	float bottom = y + y_offset + height;
 
-	SG_LOG(
-		SG_GUI, SG_ALERT,
-		"PangoRendererCanvas::draw_glyph called, with font " << desc->family_name << ", glyph " << glyph <<
-		", color " << color << ", fontSize " << fontSize
-	);
-
 	if (color.a() > 0) {
 		if (!font->_osgFont) {
 			// Something went wrong during loading of the font file through OSG, can't draw anything
+			if (!font) {
+				SG_LOG(SG_GUI, SG_DEV_WARN, "PangoRendererCanvas::draw_glyph got null font->_osgFont !");
+				return;
+			}
 			return;
 		}
 		auto osgGlyph = font->_osgFont->getGlyph({fontSize, fontSize}, glyph + 29);
@@ -244,7 +235,12 @@ void PangoRendererCanvas::draw_glyph(PangoFont* pangoFont, PangoGlyph glyph, int
 		colors->front().set(color.r(), color.g(), color.b(), color.a());
 		geom->setColorArray(colors, osg::Array::BIND_OVERALL);
 
-		osg::DrawArrays* prim = new osg::DrawArrays(osg::PrimitiveSet::TRIANGLES, 0, 6);
+		osg::Vec3Array* normals = new osg::Vec3Array(6);
+		normals->setDataVariance(osg::Object::DYNAMIC);
+		normals->front().set(PANGO_RENDER_PART_FOREGROUND, 0, 0);
+		geom->setNormalArray(normals, osg::Array::BIND_OVERALL);
+
+ 		osg::DrawArrays* prim = new osg::DrawArrays(osg::PrimitiveSet::TRIANGLES, 0, 6);
 		prim->setDataVariance(osg::Object::DYNAMIC);
 		geom->addPrimitiveSet(prim);
 
@@ -283,11 +279,7 @@ void PangoRendererCanvas::draw_glyph(PangoFont* pangoFont, PangoGlyph glyph, int
 // Draws a trapezoid. Used mostly for background coloring,
 // but Pango also uses it to draw strikethrough, underline, etc.
 void PangoRendererCanvas::draw_trapezoid(PangoRenderPart part, double y1, double x11, double x21, double y2, double x12, double x22) {
-	osg::Vec4i color = get_color(part);
-	SG_LOG(
-		SG_GUI, SG_ALERT, "PangoRendererCanvas::draw_trapezoid called, color " << color <<
-		" y1 " << y1 << " x11 " << x11 << " x12 " << x12 << " y2 " << y2 << " x21 " << x21 << " x22 " << x22
-	);
+	osg::Vec4f color = get_color(part);
 
 	if (color.a() > 0) {
 		osg::Geometry* geom = new osg::Geometry;
@@ -306,24 +298,24 @@ void PangoRendererCanvas::draw_trapezoid(PangoRenderPart part, double y1, double
 
 		osg::Vec4Array* colors = new osg::Vec4Array(1);
 		colors->setDataVariance(osg::Object::DYNAMIC);
-		colors->front().set(color.r(), color.g(), color.b(), 255);
+		colors->front().set(color.r(), color.g(), color.b(), color.a());
 		geom->setColorArray(colors, osg::Array::BIND_OVERALL);
-
+ 
+		osg::Vec3Array* normals = new osg::Vec3Array(6);
+		normals->setDataVariance(osg::Object::DYNAMIC);
+		normals->front().set(part, 0, 0);
+		geom->setNormalArray(normals, osg::Array::BIND_OVERALL);
+ 
 		osg::DrawArrays* prim = new osg::DrawArrays(osg::PrimitiveSet::TRIANGLES, 0, 6);
 		prim->setDataVariance(osg::Object::DYNAMIC);
 		geom->addPrimitiveSet(prim);
 
 		osg::ref_ptr<osg::StateSet> stateSet = new osg::StateSet;
-		//stateSet->setDefineList(defineList);
-		// Cache it
-		//statesets.push_back(stateSet.get());
 
 		stateSet->setRenderingHint(osg::StateSet::TRANSPARENT_BIN);
 		stateSet->setMode(GL_BLEND, osg::StateAttribute::ON);
 
-		//stateSet->addUniform(new osg::Uniform("glyphTexture", 0));
-
-		auto program = new SGProgram;
+ 		auto program = new SGProgram;
 		auto vs = new osg::Shader(osg::Shader::VERTEX);
 		if (simgear::loadShaderFromDataFile(vs, "Shaders/Canvas/pangotext.vert")) {
 			program->addShader(vs);
@@ -337,7 +329,7 @@ void PangoRendererCanvas::draw_trapezoid(PangoRenderPart part, double y1, double
 			SG_LOG(SG_GL, SG_ALERT, "canvas::PangoText: Failed to load fragment shader");
 		}
 		stateSet->setAttributeAndModes(program);
-
+ 
 		geom->setStateSet(stateSet.release());
 
 
