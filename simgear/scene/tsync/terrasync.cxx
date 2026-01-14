@@ -499,13 +499,13 @@ std::string SGTerraSync::WorkerThread::dnsSelectServerForService(const std::stri
     while (!r->isComplete() && !r->isTimeout()) {
         dnsClient.update(0);
     }
-
+#if defined(SIMGEAR_USING_CARES_DNS)
     if (naptrRequest->hasError()) {
         simgear::reportFailure(simgear::LoadFailure::NetworkError, simgear::ErrorCode::TerraSync,
                         "DNS query failed for DNSDN:"s + _dnsdn + ":" + naptrRequest->errorMessage());
         return {};
     }
-
+#endif
     if( naptrRequest->entries.empty() ) {
         simgear::reportFailure(simgear::LoadFailure::NetworkError, simgear::ErrorCode::TerraSync,
                         "No DNS entries found for DNSDN:"s + _dnsdn + " with service '"s + naptrRequest->qservice + "'"s);
