@@ -1175,6 +1175,12 @@ void HTTPRepository::setRecheckTimeoutEnabled(bool enabled)
     _d->isRecheckTimeoutEnabled = enabled;
 }
 
+void HTTPRepository::setMaximumPermittedFailureCount(size_t count)
+{
+    _d->maxPermittedFailures = count;
+}
+
+
 bool HTTPRepository::isRecheckTimeoutEnabled() const
 {
     return _d->isRecheckTimeoutEnabled;
@@ -1602,7 +1608,7 @@ void HTTPRepoGetRequest::cancel()
                "Repo:" << baseUrl << " exceeded failure count ("
                        << failures.size() << "), abandoning");
 
-        status = HTTPRepository::REPO_PARTIAL_UPDATE;
+        status = (maxPermittedFailures == 0) ? HTTPRepository::REPO_ERROR_IO : HTTPRepository::REPO_PARTIAL_UPDATE;
 
         queuedRequests.clear();
         auto copyOfActiveRequests = activeRequests;

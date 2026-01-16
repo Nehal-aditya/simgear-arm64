@@ -58,6 +58,7 @@ public:
 
 
   HTTPRepository::FailureVec failures;
+
   size_t maxPermittedFailures = 16;
 
   HTTPRepoPrivate(HTTPRepository* parent)

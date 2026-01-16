@@ -98,6 +98,14 @@ public:
    */
   void setInstalledCopyPath(const SGPath &copyPath);
 
+  /**
+   * @brief By default, some number of files are allowed to fail
+   * synchronization, presumably since they will be updated on a future run.
+   * For certain uses cases, this may not be appropriate, so this method allows
+   * reducing the value, eg to zero, so that any sync failure is fatal.
+   */
+  void setMaximumPermittedFailureCount(size_t count);
+
   static std::string resultCodeAsString(ResultCode code);
 
   enum class SyncAction { Add, Update, Delete, UpToDate };
