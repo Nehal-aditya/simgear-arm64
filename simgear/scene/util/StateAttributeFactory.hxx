@@ -43,11 +43,8 @@ public:
 
     // Voxel textures for clouds
     osg::Texture3D* getDetailedCloudVoxelTexture() { return _detailedVoxelTexture.get(); }
-    osg::Image* getDetailedCloudVoxelImage() { return _detailedVoxelImage.get(); }
     osg::Texture3D* getRoughCloudVoxelTexture() { return _roughVoxelTexture.get(); }
-    osg::Image* getRoughCloudVoxelImage() { return _roughVoxelImage.get(); }
     osg::Texture3D* getCloudVoxelShadeTexture() { return _cloudVoxelShadeTexture.get(); }
-    osg::Image* getCloudVoxelShadeImage() { return _cloudVoxelShadeImage.get(); }
     void setCloudVoxelImages(osg::ref_ptr<osg::Image> detailedVoxelImage, osg::ref_ptr<osg::Image> retailedVoxelImage, osg::ref_ptr<osg::Image> voxelShadeImage, bool repeat);
 
     // cull front and back facing polygons
@@ -74,11 +71,6 @@ protected:
     osg::ref_ptr<osg::CullFace> _cullFaceBack;
     osg::ref_ptr<osg::Depth> _standardDepth;
     osg::ref_ptr<osg::Depth> _standardDepthWritesDisabled;
-
-    // The Image for the CloudVoxelTexture and CloudVoxelShadeTexture
-    osg::ref_ptr<osg::Image> _detailedVoxelImage;
-    osg::ref_ptr<osg::Image> _roughVoxelImage;
-    osg::ref_ptr<osg::Image> _cloudVoxelShadeImage;
 
     typedef std::map<int, osg::ref_ptr<osg::Texture3D>> NoiseMap;
     NoiseMap _noises;

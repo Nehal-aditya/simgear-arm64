@@ -20,49 +20,87 @@ using std::vector;
 /**
  * 3D cloud class.
  */
-class SGNewCloud final {
+
+class SGVoxelCloud {
 
 public:
-        SGNewCloud(const SGPropertyNode *cld_def, mt* s, const simgear::SGReaderWriterOptions *options);
+        SGVoxelCloud() {};
+        virtual ~SGVoxelCloud() {};
 
-        ~SGNewCloud();  // non-virtual intentional
+        virtual void addCloudToDetailedVoxelField(osg::ref_ptr<osg::Image> voxelField, float voxelSize, osg::Vec3f p) const = 0;
+        virtual void addCloudToRoughVoxelField(osg::ref_ptr<osg::Image> voxelField, float voxelSize, osg::Vec3f p) const = 0;
 
-        // Generate a Cloud
-        const osg::ref_ptr<osg::Image> getDetailedCloud();
-        const osg::ref_ptr<osg::Image> getRoughCloud();
-        void addCloudToDetailedVoxelField(osg::ref_ptr<osg::Image> voxelField, int x, int y, int z);
-        void addCloudToRoughVoxelField(osg::ref_ptr<osg::Image> voxelField, int x, int y, int z);
-        string getVoxelTextureFile() { return _voxelTextureFile; }
-        bool reflectX() { return _reflectX; }
-        bool reflectY() { return _reflectY; }
+        // Factory
+        static SGVoxelCloud* buildCloud(const SGPropertyNode *cld_def, mt* s, const simgear::SGReaderWriterOptions *options);
+};
 
+class SGVoxelTextureCloud : public SGVoxelCloud {
+        
+public:
+        SGVoxelTextureCloud(const SGPropertyNode *cld_def, mt* s, const simgear::SGReaderWriterOptions *options);
+        ~SGVoxelTextureCloud(); 
+
+        void addCloudToDetailedVoxelField(osg::ref_ptr<osg::Image> voxelField, float voxelSize, osg::Vec3f p) const override;
+        void addCloudToRoughVoxelField(osg::ref_ptr<osg::Image> voxelField, float voxelSize, osg::Vec3f p) const override;
+        
         // Manage the cache
         inline static void setRoughVoxelScale(size_t scale) { 
                 if (scale != _roughVoxelScale) _roughVoxelImageCache.clear();
                 _roughVoxelScale = scale;
         };
-
+        
 private:
         string _voxelTextureFile;
+
         // RNG seed for this cloud
         mt* _seed;
         const simgear::SGReaderWriterOptions* _options;
         bool _reflectX;
         bool _reflectY;
         
-        osg::ref_ptr<osg::Image> generateCloud(osg::ref_ptr<osg::Image> voxelImage2D);
-        void copySubImage(const osg::Image* srcImage, int src_s, int src_t, int width, int height, osg::Image* destImage, int dest_s, int dest_t);
-
-        void addCloudToVoxelField(osg::ref_ptr<osg::Image> voxelField, osg::ref_ptr<osg::Image> cloudVoxels, int x, int y, int z);
+        void copySubImage(const osg::Image* srcImage, int src_s, int src_t, int width, int height, osg::Image* destImage, int dest_s, int dest_t) const;
+        
+        // Generate a Cloud
+        osg::ref_ptr<osg::Image> generateCloud(osg::ref_ptr<osg::Image> voxelImage2D) const;
+        const osg::ref_ptr<osg::Image> getDetailedCloud() const;
+        const osg::ref_ptr<osg::Image> getRoughCloud() const;
+        
+        void addCloudToVoxelField(osg::ref_ptr<osg::Image> voxelField, osg::ref_ptr<osg::Image> cloudVoxels, float voxelSize, osg::Vec3f p) const;
         
         inline static std::shared_mutex _voxelImageCacheMutex;
         typedef std::unordered_map<std::string, osg::ref_ptr<osg::Image> > ImageCache;
         inline static ImageCache _detailedVoxelImageCache;
         inline static ImageCache _roughVoxelImageCache;
         inline static size_t _roughVoxelScale;
-
 };
 
+class SGVoxelLayerCloud : public SGVoxelCloud {
+        
+public:
+        SGVoxelLayerCloud(const SGPropertyNode *cld_def, mt* s, float coverage, float thicknessM);
+        ~SGVoxelLayerCloud(); 
+
+        void addCloudToDetailedVoxelField(osg::ref_ptr<osg::Image> voxelField, float voxelSize, osg::Vec3f p) const override;
+        void addCloudToRoughVoxelField(osg::ref_ptr<osg::Image> voxelField, float voxelSize, osg::Vec3f p) const override;
+        void addCloudToVoxelField(osg::ref_ptr<osg::Image> voxelField, float voxelSize, osg::Vec3f p) const;
+
+private:
+        mt* _seed;
+        float _coverage;    // Percentage coverage
+        float _thicknessM;   // Thickness of layer in M
+
+        float _minDensity;  // Density of the field
+        float _maxDensity;
+        float _minType;     // Cloud type 0 = wispy, 1 = structured
+        float _maxType;
+
+        // Perlin noise parameters.
+        int    _perlinNoiseFrequency;
+        double _perlinAlpha;
+        double _perlinBeta;
+        int    _perlinN;
+
+};
 
 
 #endif // _NEWCLOUD_HXX

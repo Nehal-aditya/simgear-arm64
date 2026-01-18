@@ -91,11 +91,12 @@ StateAttributeFactory::StateAttributeFactory()
     // Cloud Voxel Textures.  The Image of this will be replaced with clouds by FGClouds, but needs
     // to have a A value > 0 as it is used as a Signed Distance Field (SDF), and a value of 0 will
     // cause the cloud shader to tight loop
-    _detailedVoxelImage = new osg::Image;
-    _detailedVoxelImage->allocateImage(1, 1, 1, GL_RGBA, GL_FLOAT);
-    _detailedVoxelImage->setColor(osg::Vec4f(0.0f,0.0f,0.0f,1.0f), 0,0,0);    
+    osg::ref_ptr<osg::Image> detailedVoxelImage = new osg::Image;
+    detailedVoxelImage->allocateImage(1, 1, 1, GL_RGBA, GL_FLOAT);
+    detailedVoxelImage->setColor(osg::Vec4f(0.0f,0.0f,0.0f,1.0f), 0,0,0);    
+    detailedVoxelImage->setName("Initial detailedVoxelImage - no data");
     _detailedVoxelTexture = new osg::Texture3D;
-    _detailedVoxelTexture->setImage(_detailedVoxelImage);
+    _detailedVoxelTexture->setImage(detailedVoxelImage);
     _detailedVoxelTexture->setFilter(osg::Texture::MIN_FILTER, osg::Texture::LINEAR);
     _detailedVoxelTexture->setFilter(osg::Texture::MAG_FILTER, osg::Texture::LINEAR);
 
@@ -104,14 +105,15 @@ StateAttributeFactory::StateAttributeFactory()
     _detailedVoxelTexture->setWrap(osg::Texture::WRAP_T, osg::Texture::CLAMP_TO_BORDER);
     _detailedVoxelTexture->setWrap(osg::Texture3D::WRAP_R, osg::Texture3D::CLAMP_TO_BORDER);
     _detailedVoxelTexture->setBorderColor(osg::Vec4f(0.0f,0.0f,0.0f,1.0f));
-    _detailedVoxelTexture->setDataVariance(osg::Object::STATIC);
+    _detailedVoxelTexture->setDataVariance(osg::Object::DYNAMIC);
 
 
-    _roughVoxelImage = new osg::Image;
-    _roughVoxelImage->allocateImage(1, 1, 1, GL_RGBA, GL_FLOAT);
-    _roughVoxelImage->setColor(osg::Vec4f(0.0f,0.0f,0.0f,1.0f), 0,0,0);    
+    osg::ref_ptr<osg::Image> roughVoxelImage = new osg::Image;
+    roughVoxelImage->allocateImage(1, 1, 1, GL_RGBA, GL_FLOAT);
+    roughVoxelImage->setColor(osg::Vec4f(0.0f,0.0f,0.0f,1.0f), 0,0,0);    
+    roughVoxelImage->setName("Initial roughVoxelImage - no data");
     _roughVoxelTexture = new osg::Texture3D;
-    _roughVoxelTexture->setImage(_roughVoxelImage);
+    _roughVoxelTexture->setImage(roughVoxelImage);
     _roughVoxelTexture->setFilter(osg::Texture::MIN_FILTER, osg::Texture::LINEAR);
     _roughVoxelTexture->setFilter(osg::Texture::MAG_FILTER, osg::Texture::LINEAR);
 
@@ -120,14 +122,15 @@ StateAttributeFactory::StateAttributeFactory()
     _roughVoxelTexture->setWrap(osg::Texture::WRAP_T, osg::Texture::CLAMP_TO_BORDER);
     _roughVoxelTexture->setWrap(osg::Texture3D::WRAP_R, osg::Texture3D::CLAMP_TO_BORDER);
     _roughVoxelTexture->setBorderColor(osg::Vec4f(0.0f,0.0f,0.0f,1.0f));
-    _roughVoxelTexture->setDataVariance(osg::Object::STATIC);
+    _roughVoxelTexture->setDataVariance(osg::Object::DYNAMIC);
 
     // Cloud Shading Texture.  The Image of this will be replaced with clouds by FGClouds
-    _cloudVoxelShadeImage = new osg::Image;
-    _cloudVoxelShadeImage->allocateImage(1, 1, 1, GL_RGB, GL_FLOAT);
-    _cloudVoxelShadeImage->setColor(osg::Vec4f(0.0f,0.0f,0.0f,0.0f), 0,0,0);    
+    osg::ref_ptr<osg::Image> cloudVoxelShadeImage = new osg::Image;
+    cloudVoxelShadeImage->allocateImage(1, 1, 1, GL_RGB, GL_FLOAT);
+    cloudVoxelShadeImage->setColor(osg::Vec4f(0.0f,0.0f,0.0f,0.0f), 0,0,0);    
+    roughVoxelImage->setName("Initial cloudVoxelShadeImage - no data");
     _cloudVoxelShadeTexture = new osg::Texture3D;
-    _cloudVoxelShadeTexture->setImage(_cloudVoxelShadeImage);
+    _cloudVoxelShadeTexture->setImage(cloudVoxelShadeImage);
     _cloudVoxelShadeTexture->setFilter(osg::Texture::MIN_FILTER, osg::Texture::LINEAR);
     _cloudVoxelShadeTexture->setFilter(osg::Texture::MAG_FILTER, osg::Texture::LINEAR);
 
@@ -136,7 +139,7 @@ StateAttributeFactory::StateAttributeFactory()
     _cloudVoxelShadeTexture->setWrap(osg::Texture::WRAP_T, osg::Texture::CLAMP_TO_BORDER);
     _cloudVoxelShadeTexture->setWrap(osg::Texture3D::WRAP_R, osg::Texture3D::CLAMP_TO_BORDER);
     _cloudVoxelShadeTexture->setBorderColor(osg::Vec4f(0.0f,0.0f,0.0f,0.0f));
-    _cloudVoxelShadeTexture->setDataVariance(osg::Object::STATIC);
+    _cloudVoxelShadeTexture->setDataVariance(osg::Object::DYNAMIC);
 
     // Cull front facing polygons
     _cullFaceFront = new CullFace(CullFace::FRONT);
@@ -268,8 +271,8 @@ osg::Texture3D* StateAttributeFactory::getCloudNoiseTexture(int s)
 }
 
 void StateAttributeFactory::setCloudVoxelImages(osg::ref_ptr<osg::Image> detailedVoxelImage, osg::ref_ptr<osg::Image> roughVoxelImage, osg::ref_ptr<osg::Image> voxelShadeImage, bool repeat) {
-    _detailedVoxelImage = detailedVoxelImage;
-    _detailedVoxelTexture->setImage(_detailedVoxelImage);
+
+    _detailedVoxelTexture->setImage(detailedVoxelImage);
     if (repeat) {
         _detailedVoxelTexture->setWrap(osg::Texture::WRAP_S, osg::Texture::MIRROR);
         _detailedVoxelTexture->setWrap(osg::Texture::WRAP_T, osg::Texture::MIRROR);
@@ -283,12 +286,10 @@ void StateAttributeFactory::setCloudVoxelImages(osg::ref_ptr<osg::Image> detaile
     }
     _detailedVoxelTexture->dirtyTextureObject();
 
-    _roughVoxelImage = roughVoxelImage;
-    _roughVoxelTexture->setImage(_roughVoxelImage);
+    _roughVoxelTexture->setImage(roughVoxelImage);
     _roughVoxelTexture->dirtyTextureObject();
 
-    _cloudVoxelShadeImage = voxelShadeImage;
-    _cloudVoxelShadeTexture->setImage(_cloudVoxelShadeImage);
+    _cloudVoxelShadeTexture->setImage(voxelShadeImage);
     _cloudVoxelShadeTexture->dirtyTextureObject();
 }
 
