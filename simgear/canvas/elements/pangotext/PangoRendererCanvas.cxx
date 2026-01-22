@@ -20,6 +20,7 @@
 #include <glib-object.h>
 #include <osg/Array>
 #include <osgText/Text>
+#include <pango/pango-font.h>
 #include <pango/pango-layout.h>
 #include <pango/pango-context.h>
 #include <pango/pango-renderer.h>
@@ -38,6 +39,7 @@
 #include "PangoRendererCanvas.hxx"
 #include "PangoFontOSG.hxx"
 #include "pango-utils.hxx"
+#include "simgear/debug/debug_types.h"
 
 G_DEFINE_TYPE(Renderer, renderer, PANGO_TYPE_RENDERER);
 #define TYPE_RENDERER (renderer_get_type())
@@ -122,7 +124,7 @@ void PangoRendererCanvas::begin() {
 // Draws a span of glyphs that share the same style (font, color, etc.) and are on the same line
 void PangoRendererCanvas::draw_glyphs(PangoFont* font, PangoGlyphString* glyphs, int x, int y) {
 	if (!font) {
-		SG_LOG(SG_GUI, SG_DEV_WARN, "PangoRendererCanvas::draw_glyph got null font !");
+		SG_LOG(SG_GUI, SG_DEV_WARN, "PangoRendererCanvas::draw_glyphs got null font !");
 		return;
 	}
 	int x_position = 0;
@@ -157,6 +159,7 @@ void PangoRendererCanvas::draw_glyph(PangoFont* pangoFont, PangoGlyph glyph, int
 	PangoFontDescription* desc = pango_font_describe_with_absolute_size(pangoFont);
 	unsigned int fontSize = Pango::getFontSize(desc);
 	PangoFontOSG* font = PangoFontOSG::getFont(pangoFont);
+	unsigned short charcode = font->utfCodeForGlyph(glyph);
 	osg::Vec4f color = get_color(PANGO_RENDER_PART_FOREGROUND);
 	
 	PangoRectangle* glyph_extents = new PangoRectangle;
@@ -181,7 +184,7 @@ void PangoRendererCanvas::draw_glyph(PangoFont* pangoFont, PangoGlyph glyph, int
 			}
 			return;
 		}
-		auto osgGlyph = font->_osgFont->getGlyph({fontSize, fontSize}, glyph + 29);
+		auto osgGlyph = font->_osgFont->getGlyph({fontSize, fontSize}, charcode);
 		auto glyphInfo = osgGlyph->getOrCreateTextureInfo(osgText::NO_TEXT_SHADER);
 		if (!glyphInfo || !glyphInfo->texture) {
 			// not initialized yet apparently

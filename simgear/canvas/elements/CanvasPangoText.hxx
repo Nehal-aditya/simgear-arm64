@@ -59,9 +59,12 @@ namespace simgear {
 				void setBackgroundColor(const std::string& colorString);
 				void setFontDescription(const std::string& name);
 				void setAlignment(const std::string& align_string);
+				void setMaxWidth(int maxWidth);
+				void setMaxHeight(int maxHeight);
 
 				int heightForWidth(int w) const;
 				int maxWidth() const;
+				int maxHeight() const;
 
 				/// Number of text lines.
 				size_t lineCount() const;

@@ -17,6 +17,8 @@
 // License along with this library; if not, write to the Free Software
 // Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301, USA
 
+#include <pango/pango-layout.h>
+#include <pango/pango-types.h>
 #include <string>
 #include <memory>
 
@@ -80,6 +82,8 @@ namespace simgear {
 			addStyle("markup", "", &PangoText::setMarkup);
 			addStyle("text", "", &PangoText::setText);
 			addStyle("font", "", &PangoText::setFontDescription);
+			addStyle("max-width", "numeric", &PangoText::setMaxWidth);
+			addStyle("max-height", "numeric", &PangoText::setMaxHeight);
 		}
 
 		void PangoText::setText(const std::string& text) {
@@ -131,13 +135,37 @@ namespace simgear {
 		}
 		void PangoText::setAlignment(const std::string& align_string) {}
 
-		int PangoText::heightForWidth(int w) const { return 0; }
-		int PangoText::maxWidth() const { return 0; }
+		void PangoText::setMaxWidth(int maxWidth) {
+			pango_layout_set_width(_layout, maxWidth * PANGO_SCALE);
+			_renderer->draw_layout(_layout);
+		}
 
-		/// Number of text lines.
-		size_t PangoText::lineCount() const { return 0; }
-		/// Number of characters in @a line.
-		size_t PangoText::lineLength(size_t line) const { return 0; }
+		void PangoText::setMaxHeight(int maxHeight) {
+			pango_layout_set_height(_layout, maxHeight * PANGO_SCALE);
+			_renderer->draw_layout(_layout);
+		}
+
+		int PangoText::heightForWidth(int w) const { return 0; }
+		int PangoText::maxWidth() const {
+			return pango_layout_get_width(_layout) / PANGO_SCALE;
+		}
+		int PangoText::maxHeight() const {
+			return pango_layout_get_height(_layout) / PANGO_SCALE;
+		}
+
+		// Number of text lines.
+		size_t PangoText::lineCount() const {
+			return pango_layout_get_line_count(_layout);
+		}
+		// Number of characters in @a line.
+		size_t PangoText::lineLength(size_t lineIndex) const {
+			PangoLayoutLine *line = pango_layout_get_line_readonly(_layout, lineIndex);
+			if (line) {
+				const char *text = pango_layout_get_text(_layout);
+				return g_utf8_strlen(text + line->start_index, line->length);
+			}
+			return -1;
+		}
 
 		/**
 		* @brief map a pixel location to a line,char position

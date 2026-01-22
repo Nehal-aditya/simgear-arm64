@@ -18,6 +18,7 @@
 // Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301, USA
 
 #include <glib-object.h>
+#include <pango/pango-coverage.h>
 #include <pango/pango-font.h>
 #include <pango/pango-engine.h>
 #include <harfbuzz/hb.h>
@@ -74,42 +75,31 @@ std::map<std::string, PangoFontOSG*> PangoFontOSG::_fontMap;
 PangoFontOSG* PangoFontOSG::getFont(PangoFont* font) {
 	FontOSG* fontOsg = FONT_OSG(font);
 	std::string desc = std::string(pango_font_description_to_string(fontOsg->desc));
-	if (_fontMap.count(desc)) {
+	if (_fontMap.find(desc) != _fontMap.end()) {
 		return _fontMap[desc];
 	} else {
 		return nullptr;
 	}
 }
 
-int num_glyph_alternates(osgText::Font* font, int code, osgText::FontResolution res) {
-	int c = 0;
-	if (code == '-') {
-		if (font->getGlyph(res, 0x2010)) {
-			c++;
-		}
-	} else if (code == 0x2010) {
-		if (font ->getGlyph(res, '-')) {
-			c++;
-		}
-	}
-	return c;
-}
-
 PangoFontOSG::PangoFontOSG(PangoFontMapOSG* fontmap, const PangoFontDescription *desc) {
+	_coverage = pango_coverage_new();
 	_pangoFont = nullptr;
 	_pangoFontDesc = pango_font_description_copy(desc);
 	_descStr = std::string(pango_font_description_to_string(desc));
 	_fontMap[_descStr] = this;
 	_size = Pango::getFontSize(desc);
-	_res = osgText::FontResolution(_size, _size);
-	
-	SG_LOG(SG_GENERAL, SG_ALERT, "PangoFontOSG: family=" << pango_font_description_get_family(desc) << " size=" << _size);
 
 	_path = fontmap->path_for_description(desc);
+	if (_path.empty()) {
+		SG_LOG(SG_GUI, SG_ALERT, "PangoFontOSG: unknown font '" << _descStr << "'");
+		return;
+	}
+
 	SGPath absPath = simgear::ResourceManager::instance()->findPath("Fonts/" + _path);
 	if (absPath.isNull()) {
 		SG_LOG(SG_GUI, SG_ALERT, "PangoFontOSG: failed to find font file 'Fonts/" << _path << "' !");
-		_absPath = "/media/admin/Toshiba-1TB/flightgear/fgdata-git/Fonts/LiberationFonts/LiberationSans-Regular.ttf";
+		_absPath = simgear::ResourceManager::instance()->findPath("Fonts/LiberationFonts/LiberationSans-Regular.ttf").utf8Str();
 	} else {
 		_absPath = absPath.utf8Str();
 	}
@@ -131,6 +121,16 @@ PangoFontOSG::PangoFontOSG(PangoFontMapOSG* fontmap, const PangoFontDescription 
 	hb_face_destroy(face);
 	hb_font_set_scale(_hbFont, _size * PANGO_SCALE, _size * PANGO_SCALE);
 	hb_font_set_ptem(_hbFont, _size);
+
+	for (int i = 0; i < 0xFFFF; i++) {
+		hb_codepoint_t glyph;
+		if (hb_font_get_nominal_glyph(_hbFont, i, &glyph)) {
+			_glyphUnicodeMap[glyph] = i;
+			pango_coverage_set(_coverage, i, PANGO_COVERAGE_EXACT);
+		} else {
+			pango_coverage_set(_coverage, i, PANGO_COVERAGE_NONE);
+		}
+	}
 }
 
 PangoFontOSG::~PangoFontOSG() {
@@ -148,27 +148,14 @@ PangoFontDescription* PangoFontOSG::describe_absolute() {
 }
 
 PangoCoverage* PangoFontOSG::get_coverage(PangoLanguage* language) {
-	PangoCoverage* coverage = pango_coverage_new();
-	if (!_osgFont) {
-		return coverage;
-	}
-	for (int i = 0; i < 256 ; i++) {
-		osgText::Glyph* glyph = _osgFont->getGlyph(_res, i + 29);
-		if (glyph) {
-			pango_coverage_set(coverage, i, PANGO_COVERAGE_EXACT);
-		} else {
-			int glyphAlternates = num_glyph_alternates(_osgFont, i, _res);
-			if (glyphAlternates > 0) {
-				pango_coverage_set(coverage, i, PANGO_COVERAGE_APPROXIMATE);
-			} else {
-				pango_coverage_set(coverage, i, PANGO_COVERAGE_NONE);
-			}
-		}
-	}
-	return coverage;
+	return pango_coverage_copy(_coverage);
 }
 
 PangoFontMetrics* PangoFontOSG::get_metrics(PangoLanguage* language) {
+	if (!valid()) {
+		return nullptr;
+	}
+
 	PangoFontMetrics* metrics = pango_font_metrics_new();
 
 	hb_font_extents_t extents;
@@ -204,6 +191,10 @@ PangoFontMetrics* PangoFontOSG::get_metrics(PangoLanguage* language) {
 }
 
 void PangoFontOSG::get_glyph_extents(PangoGlyph pangoGlyph, PangoRectangle* ink_rect, PangoRectangle* logical_rect) {
+	if (!valid()) {
+		return;
+	}
+
 	if (pangoGlyph == PANGO_GLYPH_EMPTY) {
 		if (ink_rect) {
 			ink_rect->x = 0;
@@ -245,12 +236,29 @@ void PangoFontOSG::get_glyph_extents(PangoGlyph pangoGlyph, PangoRectangle* ink_
 }
 
 void PangoFontOSG::get_features(hb_feature_t* features, guint len, guint* num_features) {
+	if (!valid()) {
+		*num_features = 0;
+		return;
+	}
+	// TODO: find a way to extract font features through HarfBuzz
 	*num_features = 0;
 }
 
 hb_font_t* PangoFontOSG::create_hb_font() {
-	hb_font_reference(_hbFont);
-	return _hbFont;
+	if (!valid()) {
+		return nullptr;
+	}
+	//hb_font_reference(_hbFont);
+	return hb_font_create_sub_font(_hbFont);
+}
+
+unsigned short PangoFontOSG::utfCodeForGlyph(PangoGlyph glyph) {
+	auto it =_glyphUnicodeMap.find(glyph);
+	if (it !=_glyphUnicodeMap.end()) {
+		return it->second;
+	} else {
+		return 0;
+	}
 }
 
 PangoFont* PangoFontOSG::gobj() {

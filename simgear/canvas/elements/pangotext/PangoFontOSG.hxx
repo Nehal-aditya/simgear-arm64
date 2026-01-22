@@ -107,14 +107,19 @@ class PangoFontOSG {
 		PangoFontDescription* describe_absolute();
 		hb_font_t* create_hb_font();
 
-		osgText::FontResolution getResolution() {
-			return _res;
+		unsigned short utfCodeForGlyph(PangoGlyph glyph);
+		
+		// If loading the font through both OSG and HarfBuzz was successful, the font is valid.
+		bool valid() {
+			return _osgFont && _hbFont;
 		}
 
 		PangoFont* gobj();
 		simgear::canvas::FontPtr _osgFont;
 		hb_font_t* _hbFont;
 	private:
+		// Stores the mapping from glyph codes as used by Pango to unicode character codes
+		std::map<PangoGlyph, unsigned short> _glyphUnicodeMap;
 		FontOSG* _pangoFont;
 		PangoFontDescription* _pangoFontDesc;
 		std::string _descStr;
@@ -122,7 +127,6 @@ class PangoFontOSG {
 		std::string _absPath;
 		static std::map<std::string, PangoFontOSG*> _fontMap;
 		int _size;
-		osgText::FontResolution _res;
 		PangoCoverage* _coverage;
 };
 
