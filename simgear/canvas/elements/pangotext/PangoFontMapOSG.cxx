@@ -73,12 +73,10 @@ PangoFontMapOSG::~PangoFontMapOSG() {
 
 PangoFont* PangoFontMapOSG::load_font(PangoContext* context, const PangoFontDescription* desc) {
 	char* str = pango_font_description_to_string(desc);
-	SG_LOG(SG_GENERAL, SG_ALERT, "PangoFontMapOSG::load_font family=" << str << " size=" << Pango::getFontSize(desc));
 	if (!_fontCache.count(str)) {
 		_fontCache[str] = new PangoFontOSG(this, desc);
 	}
 	PangoFont* ret = _fontCache[str]->gobj();
-	SG_LOG(SG_GENERAL, SG_ALERT, "PangoFontMapOSG::load_font ret = " << ret);
 	return ret;
 }
 
@@ -117,7 +115,6 @@ PangoFontset* PangoFontMapOSG::load_fontset(PangoContext* context, const PangoFo
 	return PANGO_FONTSET(fontset);*/
         char *str = pango_font_description_to_string(desc);
         //const char* lang = pango_language_to_string(language);
-	SG_LOG(SG_GENERAL, SG_ALERT, "PangoFontMapOSG::load_fontset desc=" << str);
         g_free(str);
         auto fontset = pango_fontset_simple_new(language);
         pango_fontset_simple_append(fontset, load_font(context, desc));
@@ -134,7 +131,15 @@ std::string PangoFontMapOSG::path_for_description(const PangoFontDescription* de
 	std::string family = pango_font_description_get_family(desc);
 	PangoStyle style = pango_font_description_get_style(desc);
 	PangoWeight weight = pango_font_description_get_weight(desc);
-	std::string path = "LiberationFonts/" + family + "-";
+	std::string path;
+	if (family.find("Liberation") != std::string::npos) {
+		path = "LiberationFonts/" + family + "-";
+	} else if (family.find("B612") != std::string::npos) {
+		path = "B612/" + family + "-";
+	} else {
+		// unsupported family
+		return "";
+	}
 	if (weight == PANGO_WEIGHT_BOLD) {
 		path += "Bold";
 	}
@@ -166,7 +171,6 @@ void PangoFontMapOSG::list_families(PangoFontFamily*** families, int* n_families
 	for (simgear::PropertyList::iterator it = fonts.begin(); it != fonts.end(); it++) {
 		familyNames.insert((*it)->getStringValue("family", ""));
 	}
-	SG_LOG(SG_GENERAL, SG_ALERT, "families " << (*familyNames.begin()));
 	*n_families = familyNames.size();
 }
 
