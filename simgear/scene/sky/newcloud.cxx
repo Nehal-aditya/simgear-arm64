@@ -192,54 +192,54 @@ osg::ref_ptr<osg::Image> SGVoxelTextureCloud::generateCloud(osg::ref_ptr<osg::Im
         }
     }
 
-    auto gridSize = std::array<size_t, 3>{{(size_t) voxelImage->s(), (size_t) voxelImage->t(), (size_t)  voxelImage->r()}};
+    try {
+        // The aim of the dimension profile is to provide a positive gradient towards the centre of the cloud.
+        // It's not critical that this goes right to the centre.
+        auto gridSize = std::array<size_t, 3>{{(size_t) voxelImage->s(), (size_t) voxelImage->t(), (size_t)  voxelImage->r()}};
+        auto sdf = fmm::SignedArrivalTime(
+            gridSize,
+            cloudBoundaryIndices,
+            cloudBoundaryDistances,
+            fmm::DistanceSolver<float, 3>(1.0));
 
-    // The aim of the dimension profile is to provide a positive gradient towards the centre of the cloud.
-    // It's not critical that this goes right to the centre.
-    auto gridSpacing = std::array<float, 3>{{1.0f, 1.0f, 1.0f}};
-    auto uniformSpeed = 0.3f * float(std::min(voxelImage->s(), std::min(voxelImage->t(), voxelImage->r())));
+        // The SDF is now calculated, so write it back to the voxel data.
+        // The Voxel layout is as follows
+        // 0 .r - Dimension.  This is a positive gradient with 1.0 at the center of the cloud, and 0.0 at the edge
+        // 1 .g - Type.  From wispy (0.0) to billowy (1.0)
+        // 2 .b - Density.  0.0 is no cloud density, 1.0 is fully opaque density.  Use this to determine if there is any cloud at this location.
+        // 3 .a - Signed Distance Field in UV space.  The maximum radius sphere centered on this point that doesn't contain any cloud density.  
+        //        Used for adaptive ray marching.  Negative values represent areas inside the cloud.
 
-    //auto gridSpacing = std::array<float, 3>{{1.0f / (float) voxelImage->s(), 1.0f / (float) voxelImage->t(), 1.0f / (float) voxelImage->r()}};
-    //auto uniformSpeed = 0.25f;
+        std::size_t idx = 0;
+        for (auto k = 0; k < voxelImage->r(); ++k) {
+            for (auto j = 0; j < voxelImage->t(); ++j) {
+                for (auto i = 0; i < voxelImage->s(); ++i) {
 
+                    // ffm values are < 0.0f as we are inside the boundary
+                    // and may have a distance < -1.0f.  So use the absolute value and normalize.
+                    float s = 0.3f * sdf[idx++];
+                    float distance = std::min(abs(s), 1.0f);
 
-    auto sdf = fmm::SignedArrivalTime(
-        gridSize,
-        cloudBoundaryIndices,
-        cloudBoundaryDistances,
-        fmm::UniformSpeedEikonalSolver<float, 3>(gridSpacing, uniformSpeed));
-
-        
-    // The SDF is now calculated, so write it back to the voxel data.
-    // The Voxel layout is as follows
-    // 0 .r - Dimension.  This is a positive gradient with 1.0 at the center of the cloud, and 0.0 at the edge
-    // 1 .g - Type.  From wispy (0.0) to billowy (1.0)
-    // 2 .b - Density.  0.0 is no cloud density, 1.0 is fully opaque density.  Use this to determine if there is any cloud at this location.
-    // 3 .a - Signed Distance Field in UV space.  The maximum radius sphere centered on this point that doesn't contain any cloud density.  
-    //        Used for adaptive ray marching.  Negative values represent areas inside the cloud.
-
-    std::size_t idx = 0;
-    for (auto k = 0; k < voxelImage->r(); ++k) {
-        for (auto j = 0; j < voxelImage->t(); ++j) {
-            for (auto i = 0; i < voxelImage->s(); ++i) {
-
-                // ffm values are < 0.0f as we are inside the boundary
-                // and may have a distance > 1.0f.  So use the absolute value and normalize.
-                float s = sdf[idx++];
-                float distance = std::min(abs(s), 1.0f);
-                //std::cout << std::setw(6) << std::fixed << std::setprecision(4) << s << " ";
-                osg::Vec4f c = voxelImage->getColor(i,j,k);      
-                if (c[2] > 0.0f) {
-                    // Write out the dimension profile from the calculation
-                    c[0] = distance*distance;
-                    c[3] = -1.0f;  // -ve SDF inside clouds
-                    voxelImage->setColor(c, i,j,k);
+                    //std::cout << std::setw(6) << std::fixed << std::setprecision(4) << s << " ";
+                    osg::Vec4f c = voxelImage->getColor(i,j,k);      
+                    if (c[2] > 0.0f) {
+                        // Write out the dimension profile from the calculation
+                        c[0] = distance;
+                        c[3] = -1.0f;  // -ve SDF inside clouds
+                        voxelImage->setColor(c, i,j,k);
+                    }
                 }
+                //std::cout << "\n";
             }
-            //std::cout << "\n";
-        }
-        //std::cout << "\n\n";
+            //std::cout << "\n\n";
+        }  
     }  
+    catch (const std::exception& e) {
+        // The fmm may through exceptions if it is unable to generate an SDF.  Given that 
+        // our data has a random element, this is insufficient reason to terminate FlightGear,
+        // so we will simply log this.
+        SG_LOG(SG_ENVIRONMENT, SG_DEV_ALERT, "Cloud Fast Marching Method to generate dimension field  for voxel texture " << voxelImage->getName() << " and threw exception: '" << e.what() << "'. Ignoring.  Cloud rendering will be impacted");
+    } 
 
     return voxelImage;
 }
