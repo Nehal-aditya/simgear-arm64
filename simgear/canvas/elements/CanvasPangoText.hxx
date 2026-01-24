@@ -29,6 +29,7 @@
 #include <osg/Vec2>
 #include <osg/Vec3>
 #include <osg/Vec4>
+#include <type_traits>
 
 #include "CanvasElement.hxx"
 #include "pangotext/PangoRendererCanvas.hxx"
@@ -39,7 +40,43 @@ namespace simgear {
 	namespace canvas {
 		class PangoText: public Element {
 			public:
-				friend class PangoRendererCanvas;
+				friend PangoRendererCanvas;
+
+				enum class Alignment: int {
+					Left = 0x01,
+					HCenter = 0x02,
+					Right = 0x04,
+					Top = 0x10,
+					VCenter = 0x20,
+					Baseline = 0x40,
+					Bottom = 0x80,
+					Center = HCenter | VCenter,
+				};
+
+				friend Alignment operator+(Alignment left, Alignment right) {
+					return 
+						static_cast<Alignment>(
+							static_cast<std::underlying_type<Alignment>::type>(left) |
+							static_cast<std::underlying_type<Alignment>::type>(right)
+						);
+				}
+
+				friend Alignment operator-(Alignment left, Alignment right) {
+					return 
+						static_cast<Alignment>(
+							static_cast<std::underlying_type<Alignment>::type>(left) &
+							~(static_cast<std::underlying_type<Alignment>::type>(right))
+						);
+				}
+
+				friend bool operator&(Alignment left, Alignment right) {
+					return 
+						static_cast<Alignment>(
+							static_cast<std::underlying_type<Alignment>::type>(left) &
+							static_cast<std::underlying_type<Alignment>::type>(right)
+						) == right;
+				}
+
 				static const std::string TYPE_NAME;
 				static void staticInit();
 
@@ -62,6 +99,7 @@ namespace simgear {
 				void setMaxWidth(int maxWidth);
 				void setMaxHeight(int maxHeight);
 
+				Alignment alignment() { return _alignment; };
 				int heightForWidth(int w) const;
 				int maxWidth() const;
 				int maxHeight() const;
@@ -90,13 +128,19 @@ namespace simgear {
 				*/
 				osg::Vec2 getCursorPos(size_t line, size_t character) const;
 
-				osg::ref_ptr<osg::Geode> _glyphs;
-				osg::ref_ptr<osg::Geode> _bg;
+
 			protected:
 				bool setColor(PangoRenderPart part, const std::string& colorString);
+				// Recalculate offset of the text position for correct positioning with different alignments
+				void updateOffset();
 				virtual osg::StateSet* getOrCreateStateSet();
 
+				osg::ref_ptr<osg::Geode> _glyphs;
+				osg::ref_ptr<osg::Geode> _bg;
+
 			private:
+				osg::Vec2f _offset;
+				Alignment _alignment;
 				std::shared_ptr<PangoRendererCanvas> _renderer;
 				PangoContext* _context;
 				PangoLayout* _layout;

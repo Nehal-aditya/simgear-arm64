@@ -117,6 +117,7 @@ osg::Vec4f PangoRendererCanvas::get_color(PangoRenderPart renderPart) {
 void PangoRendererCanvas::begin() {
 	// Text is being redrawn, get rid of all the old stuff.
 	_glyphs_drawn = 0;
+	_el->updateOffset();
 	_el->_glyphs->removeChildren(0, _el->_glyphs->getNumChildren());
 	_el->_bg->removeChildren(0, _el->_bg->getNumChildren());
 }
@@ -205,6 +206,11 @@ void PangoRendererCanvas::draw_glyph(PangoFont* pangoFont, PangoGlyph glyph, int
 		bottom += fVertQuadMargin;
 		top -= fVertQuadMargin;
 
+		left += _el->_offset.x();
+		right += _el->_offset.x();
+		top += _el->_offset.y();
+		bottom += _el->_offset.y();
+
 		mintc.x() -= fHorizTCMargin;
 		mintc.y() -= fVertTCMargin;
 		maxtc.x() += fHorizTCMargin;
@@ -291,12 +297,16 @@ void PangoRendererCanvas::draw_trapezoid(PangoRenderPart part, double y1, double
 
 		osg::Vec3Array* vertices = new osg::Vec3Array(6);
 		vertices->setDataVariance(osg::Object::DYNAMIC);
-		(*vertices)[0].set(x11, y1, 0);
-		(*vertices)[1].set(x12, y2, 0);
-		(*vertices)[2].set(x21, y1, 0);
-		(*vertices)[3].set(x12, y2, 0);
-		(*vertices)[4].set(x22, y2, 0);
-		(*vertices)[5].set(x21, y1, 0);
+
+		float xOff = _el->_offset.x();
+		float yOff = _el->_offset.y();
+
+		(*vertices)[0].set(x11 + xOff, y1 + yOff, 0);
+		(*vertices)[1].set(x12 + xOff, y2 + yOff, 0);
+		(*vertices)[2].set(x21 + xOff, y1 + yOff, 0);
+		(*vertices)[3].set(x12 + xOff, y2 + yOff, 0);
+		(*vertices)[4].set(x22 + xOff, y2 + yOff, 0);
+		(*vertices)[5].set(x21 + xOff, y1 + yOff, 0);
 		geom->setVertexArray(vertices);
 
 		osg::Vec4Array* colors = new osg::Vec4Array(1);

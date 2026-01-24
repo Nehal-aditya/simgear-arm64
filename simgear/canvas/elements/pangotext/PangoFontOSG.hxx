@@ -48,6 +48,7 @@ class PangoFontOSG {
 		PangoFontOSG(PangoFontMapOSG* fontmap, const PangoFontDescription *desc);
 		~PangoFontOSG();
 		static PangoFontOSG* getFont(PangoFont* font);
+		static PangoFontOSG* getFont(const std::string& desc);
 
 		static PangoFontMetrics* c_get_metrics(PangoFont* font, PangoLanguage* language) {
 			PangoFontOSG* instance = getFont(font);

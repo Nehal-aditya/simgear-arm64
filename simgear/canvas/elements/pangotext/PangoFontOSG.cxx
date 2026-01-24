@@ -75,6 +75,10 @@ std::map<std::string, PangoFontOSG*> PangoFontOSG::_fontMap;
 PangoFontOSG* PangoFontOSG::getFont(PangoFont* font) {
 	FontOSG* fontOsg = FONT_OSG(font);
 	std::string desc = std::string(pango_font_description_to_string(fontOsg->desc));
+	return getFont(desc);
+}
+
+PangoFontOSG* PangoFontOSG::getFont(const std::string& desc) {
 	if (_fontMap.find(desc) != _fontMap.end()) {
 		return _fontMap[desc];
 	} else {

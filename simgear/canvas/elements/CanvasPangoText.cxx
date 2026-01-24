@@ -17,6 +17,9 @@
 // License along with this library; if not, write to the Free Software
 // Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301, USA
 
+#include <pango/pango-context.h>
+#include <pango/pango-font.h>
+#include <pango/pango-language.h>
 #include <pango/pango-layout.h>
 #include <pango/pango-types.h>
 #include <string>
@@ -35,6 +38,7 @@
 #include "CanvasPangoText.hxx"
 #include "pangotext/PangoRendererCanvas.hxx"
 #include "pangotext/PangoFontMapOSG.hxx"
+#include "pangotext/PangoFontOSG.hxx"
 #include "pangotext/pango-utils.hxx"
 
 namespace simgear {
@@ -59,7 +63,7 @@ namespace simgear {
 			_renderer = std::make_shared<PangoRendererCanvas>(this, _layout);
 			setForegroundColor("#000f");
 			setBackgroundColor("#0000");
-			setFontDescription("LiberationSans Normal Normal 500px");
+			setFontDescription("LiberationSans Normal Normal 14px");
 
 			setupStyle();
 		}
@@ -84,6 +88,7 @@ namespace simgear {
 			addStyle("font", "", &PangoText::setFontDescription);
 			addStyle("max-width", "numeric", &PangoText::setMaxWidth);
 			addStyle("max-height", "numeric", &PangoText::setMaxHeight);
+			addStyle("alignment", "", &PangoText::setAlignment);
 		}
 
 		void PangoText::setText(const std::string& text) {
@@ -117,6 +122,7 @@ namespace simgear {
 		}
 
 		void PangoText::setMarkup(const std::string& markup) {
+			pango_layout_set_attributes(_layout, nullptr);
 			pango_layout_set_markup(_layout, markup.c_str(), markup.size());
 			_renderer->draw_layout(_layout);
 		}
@@ -133,7 +139,51 @@ namespace simgear {
 			pango_context_set_font_description(_context, desc);
 			_renderer->draw_layout(_layout);
 		}
-		void PangoText::setAlignment(const std::string& align_string) {}
+
+		void PangoText::setAlignment(const std::string& align_string) {
+			Alignment hAlign;
+			PangoAlignment pangoAlign;
+			Alignment vAlign;
+			size_t hyphenPos = align_string.find("-");
+			if (hyphenPos == std::string::npos) {
+				SG_LOG(SG_GUI, SG_WARN, "canvas::PangoText::setAlignment: invalid alignment string '" << align_string << "'");
+				return;
+			}
+			const std::string hAlignStr = align_string.substr(0, hyphenPos);
+			const std::string vAlignStr = align_string.substr(hyphenPos + 1);
+
+			if (hAlignStr == "left") {
+				hAlign = Alignment::Left;
+				pangoAlign = PANGO_ALIGN_LEFT;
+			} else if (hAlignStr == "center") {
+				hAlign = Alignment::HCenter;
+				pangoAlign = PANGO_ALIGN_CENTER;
+			} else if (hAlignStr == "right") {
+				hAlign = Alignment::Right;
+				pangoAlign = PANGO_ALIGN_RIGHT;
+			} else {
+				hAlign = Alignment::Left;
+				pangoAlign = PANGO_ALIGN_RIGHT;
+				SG_LOG(SG_GUI, SG_WARN, "canvas::PangoText::setAlignment: unknown horizontal alignment '" << hAlignStr << "'");
+			}
+			if (vAlignStr == "top") {
+				vAlign = Alignment::Top;
+			} else if (vAlignStr == "center") {
+				vAlign = Alignment::VCenter;
+			} else if (vAlignStr == "baseline") {
+				vAlign = Alignment::Baseline;
+			} else if (vAlignStr == "bottom") {
+				vAlign = Alignment::Bottom;
+			} else {
+				vAlign = Alignment::Baseline;
+				SG_LOG(SG_GUI, SG_WARN, "canvas::PangoText::setAlignment: unknown vertical alignment '" << vAlignStr << "'");
+			}
+
+			_alignment = hAlign + vAlign;
+
+			pango_layout_set_alignment(_layout, pangoAlign);
+			_renderer->draw_layout(_layout);
+		}
 
 		void PangoText::setMaxWidth(int maxWidth) {
 			pango_layout_set_width(_layout, maxWidth * PANGO_SCALE);
@@ -184,6 +234,38 @@ namespace simgear {
 		* @return osg::Vec2 : top-left of the glyph box in pixels
 		*/
 		osg::Vec2 PangoText::getCursorPos(size_t line, size_t character) const { return {}; }
+
+		void PangoText::updateOffset() {
+			if (pango_layout_get_line_count(_layout) == 0) {
+				_offset.x() = 0;
+				_offset.y() = 0;
+				return;
+			}
+			PangoRectangle rect;
+			pango_layout_get_pixel_extents(_layout, nullptr, &rect);
+			
+			int lineHeight;
+			pango_layout_line_get_height(pango_layout_get_line_readonly(_layout, 0), &lineHeight);
+			lineHeight /= PANGO_SCALE;
+
+			if (_alignment & Alignment::Left) {
+				_offset.x() = -rect.x;
+			} else if (_alignment & Alignment::HCenter) {
+				_offset.x() = -rect.x - rect.width * 0.5;
+			} else if (_alignment & Alignment::Right) {
+				_offset.x() = -rect.x - rect.width;
+			}
+
+			if (_alignment & Alignment::Top) {
+				_offset.y() = -rect.y;
+			} else if (_alignment & Alignment::VCenter) {
+				_offset.y() = -rect.y - lineHeight * 0.5;
+			} else if (_alignment & Alignment::Baseline) {
+				_offset.y() = -rect.y - pango_layout_get_baseline(_layout) / (float)PANGO_SCALE;
+			} else if (_alignment & Alignment::Bottom) {
+				_offset.y() = -rect.y - lineHeight;
+			}
+		}
 
 		osg::StateSet* PangoText::getOrCreateStateSet() {
 			if (!_scene_group.valid()) {
