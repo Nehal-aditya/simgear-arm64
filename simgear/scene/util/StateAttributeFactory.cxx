@@ -126,9 +126,9 @@ StateAttributeFactory::StateAttributeFactory()
 
     // Cloud Shading Texture.  The Image of this will be replaced with clouds by FGClouds
     osg::ref_ptr<osg::Image> cloudVoxelShadeImage = new osg::Image;
-    cloudVoxelShadeImage->allocateImage(1, 1, 1, GL_RGB, GL_FLOAT);
+    cloudVoxelShadeImage->allocateImage(1, 1, 1, GL_RGBA, GL_FLOAT);
     cloudVoxelShadeImage->setColor(osg::Vec4f(0.0f,0.0f,0.0f,0.0f), 0,0,0);    
-    roughVoxelImage->setName("Initial cloudVoxelShadeImage - no data");
+    cloudVoxelShadeImage->setName("Initial cloudVoxelShadeImage - no data");
     _cloudVoxelShadeTexture = new osg::Texture3D;
     _cloudVoxelShadeTexture->setImage(cloudVoxelShadeImage);
     _cloudVoxelShadeTexture->setFilter(osg::Texture::MIN_FILTER, osg::Texture::LINEAR);
