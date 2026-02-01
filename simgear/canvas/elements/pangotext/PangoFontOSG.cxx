@@ -110,7 +110,7 @@ PangoFontOSG::PangoFontOSG(PangoFontMapOSG* fontmap, const PangoFontDescription 
 
 	_osgFont = simgear::canvas::Canvas::getSystemAdapter()->getFont(_path);
 	if (!_osgFont) {
-		SG_LOG(SG_GUI, SG_ALERT, "PangoFontOSG: Failed to load font from " << _path);
+		SG_LOG(SG_GUI, SG_ALERT, "PangoFontOSG: OSG failed to load font from " << _path);
 	} else {
 		_osgFont->setTextureSizeHint(2048, 2048);
 	}
@@ -217,24 +217,47 @@ void PangoFontOSG::get_glyph_extents(PangoGlyph pangoGlyph, PangoRectangle* ink_
 		hb_font_extents_t font_extents;
 
 		if (!hb_font_get_glyph_extents(_hbFont, pangoGlyph, &extents)) {
-			SG_LOG(SG_GENERAL, SG_ALERT, "PangoFontOSG::get_glyph_extents: hb_font_get_glyph_extents() failed for char " << (char)pangoGlyph);
+			SG_LOG(
+				SG_GENERAL, SG_DEBUG,
+				"PangoFontOSG::get_glyph_extents: hb_font_get_glyph_extents() failed for char " << utfCodeForGlyph(pangoGlyph)
+			);
+			return;
 		}
 		hb_font_get_extents_for_direction(_hbFont, HB_DIRECTION_LTR, &font_extents);
 
-		if (ink_rect) {
-			ink_rect->x = extents.x_bearing;
-			ink_rect->width = extents.width;
-			ink_rect->y = -extents.y_bearing;
-			ink_rect->height = -extents.height;
-		}
+		osgText::Glyph* glyph = _osgFont->getGlyph({_size, _size}, utfCodeForGlyph(pangoGlyph));
 
-		if (logical_rect) {
-			hb_position_t x, y;
-			hb_font_get_glyph_advance_for_direction(_hbFont, pangoGlyph, HB_DIRECTION_LTR, &x, &y);
-			logical_rect->x = 0;
-			logical_rect->width = x;
-			logical_rect->y = -font_extents.ascender;
-			logical_rect->height = font_extents.ascender - font_extents.descender;
+		if (glyph) {
+			if (ink_rect) {
+				// We need to use OSG's glyph width here because the sizes we get from HarfBuzz are a little bit smaller than
+				// the actual size of the OSG glyph, which leads to characters like i and l being almost invisble with small fonts.
+
+				// HB version:
+				/*
+				ink_rect->x = extents.x_bearing;
+				ink_rect->width = extents.width;
+				*/
+				ink_rect->x = glyph->getHorizontalBearing().x() * _size * PANGO_SCALE;
+				ink_rect->width = glyph->getWidth() * _size * PANGO_SCALE;
+				ink_rect->y = -extents.y_bearing;
+				ink_rect->height = -extents.height;
+			}
+
+			if (logical_rect) {
+				// We need to use OSG's glyph width here because the sizes we get from HarfBuzz are a little bit smaller than
+				// the actual size of the OSG glyph, which leads to characters like i and l being almost invisble with small fonts.
+
+				// HB version:
+				/* hb_position_t x, y;
+				hb_font_get_glyph_advance_for_direction(_hbFont, pangoGlyph, HB_DIRECTION_LTR, &x, &y);
+				logical_rect->x = 0;
+				logical_rect->width = x;
+				*/
+				logical_rect->x = 0;
+				logical_rect->width = glyph->getWidth() * _size * PANGO_SCALE;
+				logical_rect->y = -font_extents.ascender;
+				logical_rect->height = font_extents.ascender - font_extents.descender;
+			}
 		}
 	}
 }

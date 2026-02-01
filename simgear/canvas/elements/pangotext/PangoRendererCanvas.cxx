@@ -177,16 +177,16 @@ void PangoRendererCanvas::draw_glyph(PangoFont* pangoFont, PangoGlyph glyph, int
 	float bottom = y + y_offset + height;
 
 	if (color.a() > 0) {
-		if (!font->_osgFont) {
-			// Something went wrong during loading of the font file through OSG, can't draw anything
+		if (!font->valid()) {
+			// Something went wrong during loading of the font files, can't draw anything
 			if (!font) {
-				SG_LOG(SG_GUI, SG_DEV_WARN, "PangoRendererCanvas::draw_glyph got null font->_osgFont !");
+				SG_LOG(SG_GUI, SG_DEV_WARN, "PangoRendererCanvas::draw_glyph got invalid font !");
 				return;
 			}
 			return;
 		}
 		auto osgGlyph = font->_osgFont->getGlyph({fontSize, fontSize}, charcode);
-		auto glyphInfo = osgGlyph->getOrCreateTextureInfo(osgText::NO_TEXT_SHADER);
+		auto glyphInfo = osgGlyph->getOrCreateTextureInfo(osgText::GREYSCALE);
 		if (!glyphInfo || !glyphInfo->texture) {
 			// not initialized yet apparently
 			return;

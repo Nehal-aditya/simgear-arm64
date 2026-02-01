@@ -38,7 +38,6 @@
 #include "CanvasPangoText.hxx"
 #include "pangotext/PangoRendererCanvas.hxx"
 #include "pangotext/PangoFontMapOSG.hxx"
-#include "pangotext/PangoFontOSG.hxx"
 #include "pangotext/pango-utils.hxx"
 
 namespace simgear {
@@ -101,7 +100,7 @@ namespace simgear {
 			osg::Vec4f color;
 			if (!simgear::parseColor(colorString, color)) {
 				SG_LOG(
-					SG_GUI, SG_ALERT,
+					SG_GUI, SG_WARN,
 					"Canvas::PangoText::setColor(" << Pango::enumToString(part) << "): failed parsing color specification '" << colorString << "'"
 				);
 				return false;
@@ -131,7 +130,7 @@ namespace simgear {
 			PangoFontDescription* desc = pango_font_description_from_string(descString.c_str());
 			if (!desc) {
 				SG_LOG(
-					SG_GENERAL, SG_ALERT,
+					SG_GENERAL, SG_WARN,
 					"CanvasPangoText::setFontDescription: failed to parse font description '" << descString << "'"
 				);
 				return;
@@ -196,11 +195,15 @@ namespace simgear {
 		}
 
 		int PangoText::heightForWidth(int w) const { return 0; }
-		int PangoText::maxWidth() const {
-			return pango_layout_get_width(_layout) / PANGO_SCALE;
+		int PangoText::width() const {
+			PangoRectangle rect;
+			pango_layout_get_pixel_extents(_layout, nullptr, &rect);
+			return rect.width;
 		}
-		int PangoText::maxHeight() const {
-			return pango_layout_get_height(_layout) / PANGO_SCALE;
+		int PangoText::height() const {
+			PangoRectangle rect;
+			pango_layout_get_pixel_extents(_layout, nullptr, &rect);
+			return rect.height;
 		}
 
 		// Number of text lines.

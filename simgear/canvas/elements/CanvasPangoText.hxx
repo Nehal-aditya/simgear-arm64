@@ -32,7 +32,7 @@
 #include <type_traits>
 
 #include "CanvasElement.hxx"
-#include "pangotext/PangoRendererCanvas.hxx"
+#include <simgear/canvas/elements/pangotext/PangoRendererCanvas.hxx>
 
 class PangoRendererCanvas;
 
@@ -101,8 +101,8 @@ namespace simgear {
 
 				Alignment alignment() { return _alignment; };
 				int heightForWidth(int w) const;
-				int maxWidth() const;
-				int maxHeight() const;
+				int width() const;
+				int height() const;
 
 				/// Number of text lines.
 				size_t lineCount() const;
