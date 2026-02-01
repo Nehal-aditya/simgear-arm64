@@ -1,17 +1,15 @@
 set(HEADERS
-        ${HEADERS}
-        pangotext/PangoFontOSG.hxx
-        pangotext/PangoFontMapOSG.hxx
-        pangotext/PangoRendererCanvas.hxx
-        pangotext/pango-utils.hxx
-        PARENT_SCOPE
+        PangoFontOSG.hxx
+        PangoFontMapOSG.hxx
+        PangoRendererCanvas.hxx
+        pango-utils.hxx
 )
 
 set(SOURCES
-	${SOURCES}
-        pangotext/PangoFontOSG.cxx
-        pangotext/PangoFontMapOSG.cxx
-        pangotext/PangoRendererCanvas.cxx
-        pangotext/pango-utils.cxx
-	PARENT_SCOPE
+        PangoFontOSG.cxx
+        PangoFontMapOSG.cxx
+        PangoRendererCanvas.cxx
+        pango-utils.cxx
 )
+
+simgear_scene_component(canvas-elements-pangotext canvas/elements/pangotext "${SOURCES}" "${HEADERS}")
