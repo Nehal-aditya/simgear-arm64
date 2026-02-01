@@ -37,6 +37,7 @@ namespace canvas
   SG_FWD_DECL(Map)
   SG_FWD_DECL(Path)
   SG_FWD_DECL(Text)
+  SG_FWD_DECL(PangoText)
   SG_FWD_DECL(Window)
 
   SG_FWD_DECL(Event)
