@@ -144,6 +144,7 @@ namespace simgear {
 				std::shared_ptr<PangoRendererCanvas> _renderer;
 				PangoContext* _context;
 				PangoLayout* _layout;
+				bool _dirty = false;
 		};
 	} // namespace canvas
 } // namespace simgear

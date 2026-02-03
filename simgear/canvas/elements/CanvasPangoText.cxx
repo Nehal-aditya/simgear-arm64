@@ -60,11 +60,9 @@ namespace simgear {
 
 			_layout = pango_layout_new(_context);
 			_renderer = std::make_shared<PangoRendererCanvas>(this, _layout);
+			setFontDescription("LiberationSans Normal Normal 14px");
 			setForegroundColor("#000f");
 			setBackgroundColor("#0000");
-			setFontDescription("LiberationSans Normal Normal 14px");
-
-			setupStyle();
 		}
 
 		PangoText::~PangoText() {
@@ -74,6 +72,10 @@ namespace simgear {
 
 		void PangoText::updateImpl(double dt) {
 			Element::updateImpl(dt);
+			if (_dirty > 0) {
+				_renderer->draw_layout(_layout);
+				_dirty--;
+			}
 		}
 
 		void PangoText::staticInit() {
@@ -93,7 +95,8 @@ namespace simgear {
 		void PangoText::setText(const std::string& text) {
 			pango_layout_set_attributes(_layout, nullptr);
 			pango_layout_set_text(_layout, text.c_str(), text.size());
-			_renderer->draw_layout(_layout);
+			//_renderer->draw_layout(_layout);
+			_dirty = true;
 		}
 
 		bool PangoText::setColor(PangoRenderPart part, const std::string& colorString) {
@@ -108,22 +111,26 @@ namespace simgear {
 				_renderer->set_color(part, color);
 				return true;
 			}
+			_dirty = true;
 		}
 
 		void PangoText::setForegroundColor(const std::string& colorString) {
 			setColor(PANGO_RENDER_PART_FOREGROUND, colorString);
-			_renderer->draw_layout(_layout);
+			//_renderer->draw_layout(_layout);
+			_dirty = true;
 		}
 
 		void PangoText::setBackgroundColor(const std::string& colorString) {
 			setColor(PANGO_RENDER_PART_BACKGROUND, colorString);
-			_renderer->draw_layout(_layout);
+			//_renderer->draw_layout(_layout);
+			_dirty = true;
 		}
 
 		void PangoText::setMarkup(const std::string& markup) {
 			pango_layout_set_attributes(_layout, nullptr);
 			pango_layout_set_markup(_layout, markup.c_str(), markup.size());
-			_renderer->draw_layout(_layout);
+			//_renderer->draw_layout(_layout);
+			_dirty = true;
 		}
 
 		void PangoText::setFontDescription(const std::string& descString) {
@@ -136,7 +143,8 @@ namespace simgear {
 				return;
 			}
 			pango_context_set_font_description(_context, desc);
-			_renderer->draw_layout(_layout);
+			//_renderer->draw_layout(_layout);
+			_dirty = true;
 		}
 
 		void PangoText::setAlignment(const std::string& align_string) {
@@ -181,17 +189,20 @@ namespace simgear {
 			_alignment = hAlign + vAlign;
 
 			pango_layout_set_alignment(_layout, pangoAlign);
-			_renderer->draw_layout(_layout);
+			//_renderer->draw_layout(_layout);
+			_dirty = true;
 		}
 
 		void PangoText::setMaxWidth(int maxWidth) {
 			pango_layout_set_width(_layout, maxWidth * PANGO_SCALE);
-			_renderer->draw_layout(_layout);
+			//_renderer->draw_layout(_layout);
+			_dirty = true;
 		}
 
 		void PangoText::setMaxHeight(int maxHeight) {
 			pango_layout_set_height(_layout, maxHeight * PANGO_SCALE);
-			_renderer->draw_layout(_layout);
+			//_renderer->draw_layout(_layout);
+			_dirty = true;
 		}
 
 		int PangoText::heightForWidth(int w) const { return 0; }
