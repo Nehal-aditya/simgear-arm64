@@ -98,11 +98,14 @@ namespace simgear {
 				void setAlignment(const std::string& align_string);
 				void setMaxWidth(int maxWidth);
 				void setMaxHeight(int maxHeight);
+				void setLineSpacing(float spacing);
 
-				Alignment alignment() { return _alignment; };
-				int heightForWidth(int w) const;
+				Alignment alignment() const { return _alignment; };
+				int heightForWidth(int w);
+				int widthForHeight(int h);
 				int width() const;
 				int height() const;
+				float lineSpacing() const;
 
 				/// Number of text lines.
 				size_t lineCount() const;

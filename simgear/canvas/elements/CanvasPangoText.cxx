@@ -17,6 +17,7 @@
 // License along with this library; if not, write to the Free Software
 // Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301, USA
 
+#include <pango/pango-attributes.h>
 #include <pango/pango-context.h>
 #include <pango/pango-font.h>
 #include <pango/pango-language.h>
@@ -72,9 +73,9 @@ namespace simgear {
 
 		void PangoText::updateImpl(double dt) {
 			Element::updateImpl(dt);
-			if (_dirty > 0) {
+			if (_dirty) {
 				_renderer->draw_layout(_layout);
-				_dirty--;
+				_dirty = false;
 			}
 		}
 
@@ -90,6 +91,7 @@ namespace simgear {
 			addStyle("max-width", "numeric", &PangoText::setMaxWidth);
 			addStyle("max-height", "numeric", &PangoText::setMaxHeight);
 			addStyle("alignment", "", &PangoText::setAlignment);
+			addStyle("line-spacing", "numeric", &PangoText::setLineSpacing);
 		}
 
 		void PangoText::setText(const std::string& text) {
@@ -205,7 +207,39 @@ namespace simgear {
 			_dirty = true;
 		}
 
-		int PangoText::heightForWidth(int w) const { return 0; }
+		void PangoText::setLineSpacing(float spacing) {
+			pango_layout_set_line_spacing(_layout, spacing);
+			_dirty = true;
+		}
+
+		int PangoText::heightForWidth(int w)  {
+			int oldWidth = pango_layout_get_width(_layout);
+			int oldHeight = pango_layout_get_height(_layout);
+			pango_layout_set_width(_layout, w);
+			pango_layout_set_height(_layout, -1);
+			_renderer->draw_layout(_layout);
+
+			int retval = height();
+			pango_layout_set_width(_layout, oldWidth);
+			pango_layout_set_height(_layout, oldHeight);
+			_renderer->draw_layout(_layout);
+			return retval;
+		}
+
+		int PangoText::widthForHeight(int h) {
+			int oldWidth = pango_layout_get_width(_layout);
+			int oldHeight = pango_layout_get_height(_layout);
+			pango_layout_set_width(_layout, -1);
+			pango_layout_set_height(_layout, h);
+			_renderer->draw_layout(_layout);
+			
+			int retval = width();
+			pango_layout_set_width(_layout, oldWidth);
+			pango_layout_set_height(_layout, oldHeight);
+			_renderer->draw_layout(_layout);
+			return retval;
+		}
+
 		int PangoText::width() const {
 			PangoRectangle rect;
 			pango_layout_get_pixel_extents(_layout, nullptr, &rect);
@@ -229,6 +263,10 @@ namespace simgear {
 				return g_utf8_strlen(text + line->start_index, line->length);
 			}
 			return -1;
+		}
+
+		float PangoText::lineSpacing() const {
+			return pango_layout_get_line_spacing(_layout);
 		}
 
 		/**
