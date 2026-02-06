@@ -384,6 +384,16 @@ int main(int argc, char* argv[])
     SG_CHECK_EQUAL(pj.extension(), std::string("gz"));
     SG_CHECK_EQUAL(pj.complete_lower_extension(), std::string("tar.gz"));
     
+// windows drive paths
+    SG_VERIFY(!SGPath().isWindowsDrive());
+    SG_VERIFY(!SGPath("/").isWindowsDrive());
+    SG_VERIFY(SGPath("C:/").isWindowsDrive());
+    SG_VERIFY(SGPath("z:").isWindowsDrive());
+
+    SGPath windowsPath("D:/foobar.txt");
+    SG_VERIFY(!windowsPath.isWindowsDrive());
+    SG_VERIFY(windowsPath.dirPath().isWindowsDrive());
+    
 // path fixing
     SGPath rd("where\\to\\begin.txt");
     SG_CHECK_EQUAL(rd.utf8Str(), std::string("where/to/begin.txt"));
