@@ -20,15 +20,15 @@
 #ifndef CANVAS_PANGOTEXT_HXX_
 #define CANVAS_PANGOTEXT_HXX_
 
+#include <osg/PrimitiveSet>
+#include <osg/Uniform>
+#include <osg/ref_ptr>
 #include <string>
 #include <memory>
 
 #include <osg/Array>
 #include <osg/Geometry>
-#include <osg/ref_ptr>
-#include <osg/Vec2>
-#include <osg/Vec3>
-#include <osg/Vec4>
+#include <osgText/Glyph>
 #include <type_traits>
 
 #include "CanvasElement.hxx"
@@ -38,6 +38,46 @@ class PangoRendererCanvas;
 
 namespace simgear {
 	namespace canvas {
+		class PangoText;
+		class PangoTextDrawable: public osg::Geometry {
+			public:
+				friend class PangoRendererCanvas;
+				PangoTextDrawable(PangoText* element);
+				void addGlyph(const osg::Vec2& llvert, const osg::Vec2& trvert, const osg::Vec2& lltex, const osg::Vec2& trtex);
+				void addBackground(osg::ref_ptr<osg::Vec3Array> vertices, const osg::Vec4& bgcolor);
+				void beginGlyphString(osgText::GlyphTexture* texture, const osg::Vec4& fgcolor, const osg::Vec4& bgcolor);
+				void endGlyphString();
+				void clear();
+
+				void redraw();
+				osg::ref_ptr<osg::StateSet> createStateSet();
+				virtual void drawImplementation(osg::RenderInfo& ri) const override;
+			//private:
+				class GlyphString {
+					public:
+						GlyphString(osgText::GlyphTexture* tex, osg::Vec4 fg, osg::Vec4 bg) {
+							texture = tex;
+							fgcolor = fg;
+							bgcolor = bg;
+							indices = new osg::DrawElementsUInt(GL_TRIANGLES);
+						}
+						osgText::GlyphTexture* texture;
+						osg::Vec4 fgcolor;
+						osg::Vec4 bgcolor;
+						osg::ref_ptr<osg::DrawElementsUInt> indices;
+				};
+				typedef std::shared_ptr<GlyphString> GlyphStringPtr;
+
+				PangoText* _element;
+				osg::ref_ptr<osg::Vec3Array> _vertices;
+				osg::ref_ptr<osg::Vec2Array> _texcoords;
+				std::vector<GlyphStringPtr> _glyphStrings;
+				GlyphStringPtr _curGlyphString;
+				osg::ref_ptr<osg::Uniform> _uRenderPart;
+				osg::ref_ptr<osg::DrawElementsUInt> _bgIndices;
+				osg::ref_ptr<osg::Vec4Array> _bgColors;
+		};
+
 		class PangoText: public Element {
 			public:
 				friend PangoRendererCanvas;
@@ -89,6 +129,7 @@ namespace simgear {
 				~PangoText();
 
 				void updateImpl(double dt);
+				void redraw();
 
 				void setText(const std::string& text);
 				void setMarkup(const std::string& markup);
@@ -137,16 +178,14 @@ namespace simgear {
 				// Recalculate offset of the text position for correct positioning with different alignments
 				void updateOffset();
 				virtual osg::StateSet* getOrCreateStateSet();
-
-				osg::ref_ptr<osg::Geode> _glyphs;
-				osg::ref_ptr<osg::Geode> _bg;
-
+				PangoTextDrawable* getTextDrawable() { return _textDrawable; };
 			private:
 				osg::Vec2f _offset;
 				Alignment _alignment;
 				std::shared_ptr<PangoRendererCanvas> _renderer;
 				PangoContext* _context;
 				PangoLayout* _layout;
+				PangoTextDrawable* _textDrawable;
 				bool _dirty = false;
 		};
 	} // namespace canvas

@@ -17,24 +17,29 @@
 // License along with this library; if not, write to the Free Software
 // Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301, USA
 
-#include <pango/pango-attributes.h>
-#include <pango/pango-context.h>
-#include <pango/pango-font.h>
-#include <pango/pango-language.h>
-#include <pango/pango-layout.h>
-#include <pango/pango-types.h>
+#include <osg/BlendFunc>
+#include <osg/BufferObject>
+#include <osg/PrimitiveSet>
+#include <osg/State>
+#include <osg/Uniform>
+#include <osgText/Glyph>
+#include <pango/pango-renderer.h>
 #include <string>
-#include <memory>
 
-#include <osg/Vec2>
+#include <osg/Array>
 #include <osg/StateSet>
 
-#include <pango/pangoft2.h>
+#include <pango/pango-context.h>
+#include <pango/pango-font.h>
+#include <pango/pango-layout.h>
+#include <pango/pango-types.h>
 
 #include <simgear/canvas/Canvas.hxx>
 #include <simgear/canvas/CanvasSystemAdapter.hxx>
 #include <simgear/scene/util/parse_color.hxx>
 #include <simgear/props/props.hxx>
+#include <simgear/scene/util/LoadShader.hxx>
+#include <simgear/scene/util/SGProgram.hxx>
 
 #include "CanvasPangoText.hxx"
 #include "pangotext/PangoRendererCanvas.hxx"
@@ -43,6 +48,155 @@
 
 namespace simgear {
 	namespace canvas {
+		PangoTextDrawable::PangoTextDrawable(PangoText* element) {
+			_element = element;
+
+			_vertices = new osg::Vec3Array(osg::Array::BIND_PER_VERTEX);
+			_texcoords = new osg::Vec2Array(osg::Array::BIND_PER_VERTEX);
+			_bgColors = new osg::Vec4Array(osg::Array::BIND_PER_VERTEX);
+			_bgIndices = new osg::DrawElementsUInt(GL_TRIANGLES);
+
+			setVertexArray(_vertices);
+			setTexCoordArray(0, _texcoords);
+			setUseDisplayList(false);
+			
+			_uRenderPart = new osg::Uniform("uRenderPart", 0);
+			createStateSet();
+		}
+
+		osg::ref_ptr<osg::StateSet> PangoTextDrawable::createStateSet() {
+			osg::ref_ptr<osg::StateSet> stateSet = getOrCreateStateSet();
+			stateSet->setRenderingHint(osg::StateSet::TRANSPARENT_BIN);
+			stateSet->setDataVariance(osg::Object::DYNAMIC);
+			auto blend = new osg::BlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+			stateSet->setAttributeAndModes(blend, osg::StateAttribute::ON);
+			stateSet->setMode(GL_BLEND, osg::StateAttribute::ON);
+			stateSet->setMode(GL_CULL_FACE, osg::StateAttribute::OFF);
+			
+			stateSet->addUniform(new osg::Uniform("glyphTexture", 0));
+			
+			auto program = new SGProgram;
+			auto vs = new osg::Shader(osg::Shader::VERTEX);
+			if (simgear::loadShaderFromDataFile(vs, "Shaders/Canvas/pangotext.vert")) {
+				program->addShader(vs);
+			} else {
+				SG_LOG(SG_GL, SG_ALERT, "canvas::PangoText: Failed to load vertex shader");
+			}
+			auto fs = new osg::Shader(osg::Shader::FRAGMENT);
+			if (simgear::loadShaderFromDataFile(fs, "Shaders/Canvas/pangotext.frag")) {
+				program->addShader(fs);
+			} else {
+				SG_LOG(SG_GL, SG_ALERT, "canvas::PangoText: Failed to load fragment shader");
+			}
+			stateSet->setAttributeAndModes(program);
+
+			return stateSet;
+		}
+
+		void PangoTextDrawable::addGlyph(const osg::Vec2& llvert, const osg::Vec2& trvert, const osg::Vec2& lltex, const osg::Vec2& trtex) {
+			unsigned int startIndex = _vertices->size();
+			_vertices->reserve(startIndex + 4);
+			_texcoords->reserve(startIndex + 4);
+			_curGlyphString->indices->reserve(_curGlyphString->indices->size() + 6);
+			_vertices->push_back({llvert.x(), llvert.y(), 0});
+			_vertices->push_back({llvert.x(), trvert.y(), 0});
+			_vertices->push_back({trvert.x(), trvert.y(), 0});
+			_vertices->push_back({trvert.x(), llvert.y(), 0});
+			_texcoords->push_back({lltex.x(), lltex.y()});
+			_texcoords->push_back({lltex.x(), trtex.y()});
+			_texcoords->push_back({trtex.x(), trtex.y()});
+			_texcoords->push_back({trtex.x(), lltex.y()});
+			_curGlyphString->indices->push_back(startIndex + 0);
+			_curGlyphString->indices->push_back(startIndex + 1);
+			_curGlyphString->indices->push_back(startIndex + 2);
+			_curGlyphString->indices->push_back(startIndex + 0);
+			_curGlyphString->indices->push_back(startIndex + 2);
+			_curGlyphString->indices->push_back(startIndex + 3);
+			_curGlyphString->indices->dirty();
+			for (int i = 0; i < 6; i++) {
+				_bgColors->push_back({0, 0, 0, 0});
+			}
+		}
+
+		void PangoTextDrawable::addBackground(osg::ref_ptr<osg::Vec3Array> vertices, const osg::Vec4& bgcolor) {
+			unsigned int startIndex = _vertices->size();
+			_vertices->reserve(startIndex + 6);
+			_texcoords->reserve(startIndex + 6);
+			_bgIndices->reserve(startIndex + 6);
+			for (int i = 0; i < 6; i++) {
+				_vertices->push_back((*vertices)[i]);
+				_texcoords->push_back({0, 0});
+				_bgIndices->push_back(startIndex + i);
+				_bgColors->push_back(bgcolor);
+			}
+			_vertices->dirty();
+			_bgIndices->dirty();
+			_bgColors->dirty();
+		}
+
+		void PangoTextDrawable::beginGlyphString(osgText::GlyphTexture* texture, const osg::Vec4& fgcolor, const osg::Vec4& bgcolor) {
+			_curGlyphString = std::make_shared<GlyphString>(texture, fgcolor, bgcolor);
+		}
+		
+		void PangoTextDrawable::endGlyphString() {
+			if (!_curGlyphString) {
+				return;
+			}
+			_glyphStrings.push_back(_curGlyphString);
+			dirtyBound();
+			dirtyDisplayList();
+			dirtyGLObjects();
+			_vertices->dirty();
+			_texcoords->dirty();
+			addPrimitiveSet(_curGlyphString->indices);
+			_curGlyphString->indices->dirty();
+			_curGlyphString = nullptr;
+		}
+
+		void PangoTextDrawable::clear() {
+			removePrimitiveSet(0, getNumPrimitiveSets());
+			_glyphStrings.clear();
+			_vertices->clear();
+			_texcoords->clear();
+			dirtyBound();
+			dirtyDisplayList();
+			dirtyGLObjects();
+			_vertices->dirty();
+			_texcoords->dirty();
+		}
+
+		void PangoTextDrawable::redraw() {
+			clear();
+			_element->redraw();
+		}
+
+		void PangoTextDrawable::drawImplementation(osg::RenderInfo& ri) const {
+			osg::State& state = *ri.getState();
+			// Ensure vertex arrays / VBOs are bound
+			drawVertexArraysImplementation(ri);
+
+    			// the shader draws both foreground and background and expects glyph geometry
+			// when this is set to PANGO_RENDER_PART_FOREGROUND
+			_uRenderPart->set(PANGO_RENDER_PART_FOREGROUND);
+
+			// Draw each homogeneous glyph string
+			// They are not equivalent to PangoGlyphString's, while both our glyph string and PangoGlyphString
+			// have the same font, color, etc. for all their glyphs, not all glyphs of the font might fit onto
+			// the same texture, thus there can be multiple osgText::GlyphTextures for one PangoGlyphString.
+			// We create a GlyphString for every GlyphTexture.
+			for (auto g : _glyphStrings) {
+				state.applyTextureAttribute(0, g->texture);
+
+				//state.Color(g->bgcolor.r(), g->bgcolor.g(), g->bgcolor.b(), g->bgcolor.a());
+				//state.Color(0, 0, 1, 1);
+				//g->bgIndices->draw(state, false);
+				
+				state.Color(g->fgcolor.r(), g->fgcolor.g(), g->fgcolor.b(), g->fgcolor.a());
+				g->indices->draw(state, false);
+			}
+			_bgIndices->draw(state, false);
+		}
+
 		const std::string PangoText::TYPE_NAME = "pangotext";
 
 		PangoText::PangoText(
@@ -50,10 +204,10 @@ namespace simgear {
 			const SGPropertyNode_ptr& node,
 			const Style& parent_style,
 			ElementWeakPtr parent
-		): Element(canvas, node, parent_style, parent), _glyphs(new osg::Geode()), _bg(new osg::Geode()) {
+		): Element(canvas, node, parent_style, parent) {
 			staticInit();
-			_scene_group->addChild(_bg);
-			_scene_group->addChild(_glyphs);
+			_textDrawable = new PangoTextDrawable(this);
+			setDrawable(_textDrawable);
 
 			_context = pango_context_new();
 			PangoFontMapOSG* fmap = PangoFontMapOSG::instance();
@@ -73,10 +227,14 @@ namespace simgear {
 
 		void PangoText::updateImpl(double dt) {
 			Element::updateImpl(dt);
-			if (_dirty) {
+			//if (_dirty) {
 				_renderer->draw_layout(_layout);
-				_dirty = false;
-			}
+				//_dirty = false;
+			//}
+		}
+
+		void PangoText::redraw() {
+			_renderer->draw_layout(_layout);
 		}
 
 		void PangoText::staticInit() {

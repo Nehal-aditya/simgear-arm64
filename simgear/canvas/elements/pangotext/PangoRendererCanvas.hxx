@@ -20,6 +20,7 @@
 #ifndef PANGO_RENDERER_CANVAS_HXX
 #define PANGO_RENDERER_CANVAS_HXX
 
+#include "simgear/canvas/elements/pangotext/PangoFontOSG.hxx"
 #include <glib-object.h>
 #include <pango/pango-context.h>
 #include <pango/pango-layout.h>
@@ -89,15 +90,14 @@ class PangoRendererCanvas {
 		void draw_layout(PangoLayout* layout) {
 			pango_renderer_draw_layout(_renderer, layout, 0, 0);
 		}
-		void draw_glyphs(PangoFont* font, PangoGlyphString* glyphstring, int x, int y);
-		void draw_glyph(PangoFont* font, PangoGlyph glyph, int x, int y);
+		void draw_glyphs(PangoFont* pangoFont, PangoGlyphString* glyphstring, int x, int y);
+		void draw_glyph(PangoFontOSG* font, PangoGlyph glyph, int x, int y);
 		void draw_trapezoid(PangoRenderPart part, double y1, double x11, double x21, double y2, double x12, double x22);
 		static PangoRendererCanvas* getRenderer(PangoRenderer* renderer);
 
 		osg::Vec4f get_color(PangoRenderPart renderPart);
 		void set_color(PangoRenderPart renderPart, osg::Vec4f color);
 	private:
-		size_t _glyphs_drawn;
 		std::map<PangoRenderPart, osg::Vec4f> _colorMap;
 		static std::map<PangoRenderer*, PangoRendererCanvas*> _rendererMap;
 		simgear::canvas::PangoText* _el;

@@ -27,14 +27,14 @@ namespace Pango {
 		}
 	}
 
-	Point* to_device(const PangoMatrix* matrix, double x, double y) {
-		Point* result = new Point;
+	Point to_device(const PangoMatrix* matrix, double x, double y) {
+		Point result;
 		if (matrix) {
-			result->x = (x * matrix->xx + y * matrix->xy) / PANGO_SCALE + matrix->x0;
-			result->y = (x * matrix->yx + y * matrix->yy) / PANGO_SCALE + matrix->y0;
+			result.x = (x * matrix->xx + y * matrix->xy) / PANGO_SCALE + matrix->x0;
+			result.y = (x * matrix->yx + y * matrix->yy) / PANGO_SCALE + matrix->y0;
 		} else {
-			result->x = x / PANGO_SCALE;
-			result->y = y / PANGO_SCALE;
+			result.x = x / PANGO_SCALE;
+			result.y = y / PANGO_SCALE;
 		}
 		return result;
 	}

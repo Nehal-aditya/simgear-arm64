@@ -37,7 +37,7 @@ namespace Pango {
 		double x, y;
 	} Point;
 
-	Point* to_device(const PangoMatrix* matrix, double x, double y);
+	Point to_device(const PangoMatrix* matrix, double x, double y);
 
 	// pango_font_description_get_size can return the font size in points or pixels.
 	// This function is a wrapper that converts points to pixels if necessary
