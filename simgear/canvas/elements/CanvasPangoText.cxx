@@ -21,6 +21,7 @@
 #include <osg/BufferObject>
 #include <osg/PrimitiveSet>
 #include <osg/State>
+#include <osg/StateAttribute>
 #include <osg/Uniform>
 #include <osgText/Glyph>
 #include <pango/pango-renderer.h>
@@ -53,14 +54,18 @@ namespace simgear {
 
 			_vertices = new osg::Vec3Array(osg::Array::BIND_PER_VERTEX);
 			_texcoords = new osg::Vec2Array(osg::Array::BIND_PER_VERTEX);
-			_bgColors = new osg::Vec4Array(osg::Array::BIND_PER_VERTEX);
+			_colors = new osg::Vec4Array(osg::Array::BIND_PER_VERTEX);
+			_normals = new osg::Vec3Array(osg::Array::BIND_PER_VERTEX);
 			_bgIndices = new osg::DrawElementsUInt(GL_TRIANGLES);
+			addPrimitiveSet(_bgIndices);
 
 			setVertexArray(_vertices);
 			setTexCoordArray(0, _texcoords);
+			setColorArray(_colors);
+			setNormalArray(_normals);
 			setUseDisplayList(false);
-			
-			_uRenderPart = new osg::Uniform("uRenderPart", 0);
+			setDataVariance(osg::Object::DYNAMIC);
+
 			createStateSet();
 		}
 
@@ -68,8 +73,10 @@ namespace simgear {
 			osg::ref_ptr<osg::StateSet> stateSet = getOrCreateStateSet();
 			stateSet->setRenderingHint(osg::StateSet::TRANSPARENT_BIN);
 			stateSet->setDataVariance(osg::Object::DYNAMIC);
-			auto blend = new osg::BlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
-			stateSet->setAttributeAndModes(blend, osg::StateAttribute::ON);
+			stateSet->setAttributeAndModes(
+				new osg::BlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA),
+				osg::StateAttribute::ON
+			);
 			stateSet->setMode(GL_BLEND, osg::StateAttribute::ON);
 			stateSet->setMode(GL_CULL_FACE, osg::StateAttribute::OFF);
 			
@@ -95,9 +102,6 @@ namespace simgear {
 
 		void PangoTextDrawable::addGlyph(const osg::Vec2& llvert, const osg::Vec2& trvert, const osg::Vec2& lltex, const osg::Vec2& trtex) {
 			unsigned int startIndex = _vertices->size();
-			_vertices->reserve(startIndex + 4);
-			_texcoords->reserve(startIndex + 4);
-			_curGlyphString->indices->reserve(_curGlyphString->indices->size() + 6);
 			_vertices->push_back({llvert.x(), llvert.y(), 0});
 			_vertices->push_back({llvert.x(), trvert.y(), 0});
 			_vertices->push_back({trvert.x(), trvert.y(), 0});
@@ -112,30 +116,30 @@ namespace simgear {
 			_curGlyphString->indices->push_back(startIndex + 0);
 			_curGlyphString->indices->push_back(startIndex + 2);
 			_curGlyphString->indices->push_back(startIndex + 3);
-			_curGlyphString->indices->dirty();
-			for (int i = 0; i < 6; i++) {
-				_bgColors->push_back({0, 0, 0, 0});
+			for (int i = 0; i < 4; i++) {
+				_colors->push_back(_curGlyphString->color);
+				_normals->push_back({PANGO_RENDER_PART_FOREGROUND, PANGO_RENDER_PART_FOREGROUND, PANGO_RENDER_PART_FOREGROUND});
 			}
 		}
 
 		void PangoTextDrawable::addBackground(osg::ref_ptr<osg::Vec3Array> vertices, const osg::Vec4& bgcolor) {
 			unsigned int startIndex = _vertices->size();
-			_vertices->reserve(startIndex + 6);
-			_texcoords->reserve(startIndex + 6);
-			_bgIndices->reserve(startIndex + 6);
 			for (int i = 0; i < 6; i++) {
 				_vertices->push_back((*vertices)[i]);
+				_normals->push_back({PANGO_RENDER_PART_BACKGROUND, PANGO_RENDER_PART_BACKGROUND, PANGO_RENDER_PART_BACKGROUND});
 				_texcoords->push_back({0, 0});
 				_bgIndices->push_back(startIndex + i);
-				_bgColors->push_back(bgcolor);
+				_colors->push_back(bgcolor);
 			}
 			_vertices->dirty();
+			_normals->dirty();
+			_texcoords->dirty();
 			_bgIndices->dirty();
-			_bgColors->dirty();
+			_colors->dirty();
 		}
 
-		void PangoTextDrawable::beginGlyphString(osgText::GlyphTexture* texture, const osg::Vec4& fgcolor, const osg::Vec4& bgcolor) {
-			_curGlyphString = std::make_shared<GlyphString>(texture, fgcolor, bgcolor);
+		void PangoTextDrawable::beginGlyphString(osgText::GlyphTexture* texture, const osg::Vec4& color) {
+			_curGlyphString = std::make_shared<GlyphString>(texture, color);
 		}
 		
 		void PangoTextDrawable::endGlyphString() {
@@ -143,31 +147,29 @@ namespace simgear {
 				return;
 			}
 			_glyphStrings.push_back(_curGlyphString);
-			dirtyBound();
-			dirtyDisplayList();
-			dirtyGLObjects();
+			_normals->dirty();
 			_vertices->dirty();
 			_texcoords->dirty();
-			addPrimitiveSet(_curGlyphString->indices);
+			_bgIndices->dirty();
+			_colors->dirty();
 			_curGlyphString->indices->dirty();
+			addPrimitiveSet(_curGlyphString->indices);
 			_curGlyphString = nullptr;
 		}
 
 		void PangoTextDrawable::clear() {
 			removePrimitiveSet(0, getNumPrimitiveSets());
 			_glyphStrings.clear();
+			_normals->clear();
 			_vertices->clear();
 			_texcoords->clear();
-			dirtyBound();
-			dirtyDisplayList();
-			dirtyGLObjects();
+			_colors->clear();
+			_bgIndices->clear();
+			_normals->dirty();
 			_vertices->dirty();
 			_texcoords->dirty();
-		}
-
-		void PangoTextDrawable::redraw() {
-			clear();
-			_element->redraw();
+			_bgIndices->dirty();
+			_colors->dirty();
 		}
 
 		void PangoTextDrawable::drawImplementation(osg::RenderInfo& ri) const {
@@ -175,26 +177,19 @@ namespace simgear {
 			// Ensure vertex arrays / VBOs are bound
 			drawVertexArraysImplementation(ri);
 
-    			// the shader draws both foreground and background and expects glyph geometry
-			// when this is set to PANGO_RENDER_PART_FOREGROUND
-			_uRenderPart->set(PANGO_RENDER_PART_FOREGROUND);
-
 			// Draw each homogeneous glyph string
 			// They are not equivalent to PangoGlyphString's, while both our glyph string and PangoGlyphString
 			// have the same font, color, etc. for all their glyphs, not all glyphs of the font might fit onto
 			// the same texture, thus there can be multiple osgText::GlyphTextures for one PangoGlyphString.
 			// We create a GlyphString for every GlyphTexture.
+			state.applyTextureAttribute(0, _glyphStrings[0]->texture);
+			_bgIndices->draw(state, false);
+
 			for (auto g : _glyphStrings) {
 				state.applyTextureAttribute(0, g->texture);
-
-				//state.Color(g->bgcolor.r(), g->bgcolor.g(), g->bgcolor.b(), g->bgcolor.a());
-				//state.Color(0, 0, 1, 1);
-				//g->bgIndices->draw(state, false);
-				
-				state.Color(g->fgcolor.r(), g->fgcolor.g(), g->fgcolor.b(), g->fgcolor.a());
 				g->indices->draw(state, false);
 			}
-			_bgIndices->draw(state, false);
+
 		}
 
 		const std::string PangoText::TYPE_NAME = "pangotext";
@@ -227,13 +222,15 @@ namespace simgear {
 
 		void PangoText::updateImpl(double dt) {
 			Element::updateImpl(dt);
-			//if (_dirty) {
-				_renderer->draw_layout(_layout);
-				//_dirty = false;
-			//}
+			if (_dirty) {
+				redraw();
+				_dirty = false;
+			}
 		}
 
 		void PangoText::redraw() {
+			_textDrawable->clear();
+			updateOffset();
 			_renderer->draw_layout(_layout);
 		}
 
@@ -255,7 +252,6 @@ namespace simgear {
 		void PangoText::setText(const std::string& text) {
 			pango_layout_set_attributes(_layout, nullptr);
 			pango_layout_set_text(_layout, text.c_str(), text.size());
-			//_renderer->draw_layout(_layout);
 			_dirty = true;
 		}
 
@@ -267,29 +263,25 @@ namespace simgear {
 					"Canvas::PangoText::setColor(" << Pango::enumToString(part) << "): failed parsing color specification '" << colorString << "'"
 				);
 				return false;
-			} else {
-				_renderer->set_color(part, color);
-				return true;
 			}
+			_renderer->set_color(part, color);
 			_dirty = true;
+			return true;
 		}
 
 		void PangoText::setForegroundColor(const std::string& colorString) {
 			setColor(PANGO_RENDER_PART_FOREGROUND, colorString);
-			//_renderer->draw_layout(_layout);
 			_dirty = true;
 		}
 
 		void PangoText::setBackgroundColor(const std::string& colorString) {
 			setColor(PANGO_RENDER_PART_BACKGROUND, colorString);
-			//_renderer->draw_layout(_layout);
 			_dirty = true;
 		}
 
 		void PangoText::setMarkup(const std::string& markup) {
 			pango_layout_set_attributes(_layout, nullptr);
 			pango_layout_set_markup(_layout, markup.c_str(), markup.size());
-			//_renderer->draw_layout(_layout);
 			_dirty = true;
 		}
 
@@ -303,7 +295,6 @@ namespace simgear {
 				return;
 			}
 			pango_context_set_font_description(_context, desc);
-			//_renderer->draw_layout(_layout);
 			_dirty = true;
 		}
 
@@ -349,19 +340,16 @@ namespace simgear {
 			_alignment = hAlign + vAlign;
 
 			pango_layout_set_alignment(_layout, pangoAlign);
-			//_renderer->draw_layout(_layout);
 			_dirty = true;
 		}
 
 		void PangoText::setMaxWidth(int maxWidth) {
 			pango_layout_set_width(_layout, maxWidth * PANGO_SCALE);
-			//_renderer->draw_layout(_layout);
 			_dirty = true;
 		}
 
 		void PangoText::setMaxHeight(int maxHeight) {
 			pango_layout_set_height(_layout, maxHeight * PANGO_SCALE);
-			//_renderer->draw_layout(_layout);
 			_dirty = true;
 		}
 

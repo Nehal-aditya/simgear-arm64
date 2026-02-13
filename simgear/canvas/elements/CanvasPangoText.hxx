@@ -20,6 +20,7 @@
 #ifndef CANVAS_PANGOTEXT_HXX_
 #define CANVAS_PANGOTEXT_HXX_
 
+#include <osg/BoundingBox>
 #include <osg/PrimitiveSet>
 #include <osg/Uniform>
 #include <osg/ref_ptr>
@@ -45,25 +46,22 @@ namespace simgear {
 				PangoTextDrawable(PangoText* element);
 				void addGlyph(const osg::Vec2& llvert, const osg::Vec2& trvert, const osg::Vec2& lltex, const osg::Vec2& trtex);
 				void addBackground(osg::ref_ptr<osg::Vec3Array> vertices, const osg::Vec4& bgcolor);
-				void beginGlyphString(osgText::GlyphTexture* texture, const osg::Vec4& fgcolor, const osg::Vec4& bgcolor);
+				void beginGlyphString(osgText::GlyphTexture* texture, const osg::Vec4& color);
 				void endGlyphString();
 				void clear();
 
-				void redraw();
 				osg::ref_ptr<osg::StateSet> createStateSet();
 				virtual void drawImplementation(osg::RenderInfo& ri) const override;
 			//private:
 				class GlyphString {
 					public:
-						GlyphString(osgText::GlyphTexture* tex, osg::Vec4 fg, osg::Vec4 bg) {
+						GlyphString(osgText::GlyphTexture* tex, osg::Vec4 col) {
 							texture = tex;
-							fgcolor = fg;
-							bgcolor = bg;
+							color = col;
 							indices = new osg::DrawElementsUInt(GL_TRIANGLES);
 						}
 						osgText::GlyphTexture* texture;
-						osg::Vec4 fgcolor;
-						osg::Vec4 bgcolor;
+						osg::Vec4 color;
 						osg::ref_ptr<osg::DrawElementsUInt> indices;
 				};
 				typedef std::shared_ptr<GlyphString> GlyphStringPtr;
@@ -71,11 +69,11 @@ namespace simgear {
 				PangoText* _element;
 				osg::ref_ptr<osg::Vec3Array> _vertices;
 				osg::ref_ptr<osg::Vec2Array> _texcoords;
+				osg::ref_ptr<osg::Vec3Array> _normals;
+				osg::ref_ptr<osg::Vec4Array> _colors;
+				osg::ref_ptr<osg::DrawElementsUInt> _bgIndices;
 				std::vector<GlyphStringPtr> _glyphStrings;
 				GlyphStringPtr _curGlyphString;
-				osg::ref_ptr<osg::Uniform> _uRenderPart;
-				osg::ref_ptr<osg::DrawElementsUInt> _bgIndices;
-				osg::ref_ptr<osg::Vec4Array> _bgColors;
 		};
 
 		class PangoText: public Element {

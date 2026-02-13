@@ -135,7 +135,6 @@ void PangoRendererCanvas::draw_glyphs(PangoFont* pangoFont, PangoGlyphString* gl
 	pango_layout_line_get_extents(_renderer->priv->line, NULL, &overall_rect);
 
 	auto fgcolor = get_color(PANGO_RENDER_PART_FOREGROUND);
-	auto bgcolor = get_color(PANGO_RENDER_PART_BACKGROUND);
 
 	osgText::GlyphTexture* currentFontTexture = nullptr;
 	
@@ -146,9 +145,6 @@ void PangoRendererCanvas::draw_glyphs(PangoFont* pangoFont, PangoGlyphString* gl
 			x + x_position + gi->geometry.x_offset,
 			y + gi->geometry.y_offset
 		);
-		double x = p.x;
-		double y = p.y;
-		x_position += gi->geometry.width;
 		
 		{
 			unsigned short charcode = font->utfCodeForGlyph(gi->glyph);
@@ -161,7 +157,7 @@ void PangoRendererCanvas::draw_glyphs(PangoFont* pangoFont, PangoGlyphString* gl
 			if (currentFontTexture != glyphInfo->texture) {
 				_el->getTextDrawable()->endGlyphString();
 				currentFontTexture = glyphInfo->texture;
-				_el->getTextDrawable()->beginGlyphString(currentFontTexture, fgcolor, bgcolor);
+				_el->getTextDrawable()->beginGlyphString(currentFontTexture, fgcolor);
 			}
 			
 			PangoRectangle* glyph_extents = new PangoRectangle;
@@ -171,11 +167,11 @@ void PangoRendererCanvas::draw_glyphs(PangoFont* pangoFont, PangoGlyphString* gl
 			float x_offset = glyph_extents->x / (float)PANGO_SCALE;
 			float y_offset = glyph_extents->y / (float)PANGO_SCALE;
 			// Upper left glyph corner
-			float left = x + x_offset;
-			float top = y + y_offset;
+			float left = p.x + x_offset;
+			float top = p.y + y_offset;
 			// Lower right glyph corner
-			float right = x + x_offset + width;
-			float bottom = y + y_offset + height;
+			float right = p.x + x_offset + width;
+			float bottom = p.y + y_offset + height;
 			osg::Vec2 mintc = glyphInfo->minTexCoord;
 			osg::Vec2 maxtc = glyphInfo->maxTexCoord;
 			osg::Vec2 vDiff = maxtc - mintc;
@@ -210,6 +206,7 @@ void PangoRendererCanvas::draw_glyphs(PangoFont* pangoFont, PangoGlyphString* gl
 				gi->geometry.width, overall_rect.height
 			);
 		}
+		x_position += gi->geometry.width;
 	}
 	_el->getTextDrawable()->endGlyphString();
 }
