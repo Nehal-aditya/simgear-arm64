@@ -20,9 +20,7 @@
 #ifndef CANVAS_PANGOTEXT_HXX_
 #define CANVAS_PANGOTEXT_HXX_
 
-#include <osg/BoundingBox>
 #include <osg/PrimitiveSet>
-#include <osg/Uniform>
 #include <osg/ref_ptr>
 #include <string>
 #include <memory>
@@ -33,6 +31,7 @@
 #include <type_traits>
 
 #include "CanvasElement.hxx"
+#include "simgear/math/SGRect.hxx"
 #include <simgear/canvas/elements/pangotext/PangoRendererCanvas.hxx>
 
 class PangoRendererCanvas;
@@ -140,6 +139,8 @@ namespace simgear {
 				void setLineSpacing(float spacing);
 
 				Alignment alignment() const { return _alignment; };
+				std::string text() { return _text; };
+				std::string markup() { return _markup; };
 				int heightForWidth(int w);
 				int widthForHeight(int h);
 				int width() const;
@@ -152,24 +153,24 @@ namespace simgear {
 				/// Number of characters in @a line.
 				size_t lineLength(size_t line) const;
 
-				/**
-				* @brief map a pixel location to a line,char position
-				* Rounding is applied to make this work 'as expected' for
-				* clicking on text, i.e clicks closer to the right edge
-				* return the character to the right.
-				*/
-				osg::Vec2i getNearestCursor(const osg::Vec2& pos) const;
+				const SGRectf& cursorRect() const;
+				void moveCursorToPosition(const osg::Vec2& pos);
+				void moveCursorToByteIndex(int index);
+				void moveCursor(int direction);
+				void insertAtCursor(const std::string& s);
+				void removeAtCursor(int beforeOrAfter);
+				const std::string& cutSelection();
 
 				/**
-				* @brief Map line,char location to the top-left of the
-				* glyph's box.
-				* 
-				* @param line 
-				* @param character 
-				* @return osg::Vec2 : top-left of the glyph box in pixels
+				* @brief map a pixel location to the closest possible cursor location in this text
+				* @param pos Pixel location of e.g. a mouse click, to find the closest cursor location (i.e. character boundary) for
+				* @return where the top end of the cursor line should be.
 				*/
-				osg::Vec2 getCursorPos(size_t line, size_t character) const;
+				SGRectf posToCursorRect(const osg::Vec2& pos) const;
+				SGRectf byteIndexToCursorRect(int i) const;
 
+				int posToByteIndex(const osg::Vec2& pos) const;
+				int byteIndexToCharIndex(const int index) const;
 
 			protected:
 				bool setColor(PangoRenderPart part, const std::string& colorString);
@@ -184,6 +185,11 @@ namespace simgear {
 				PangoContext* _context;
 				PangoLayout* _layout;
 				PangoTextDrawable* _textDrawable;
+				SGRectf _cursorRect;
+				std::string _text;
+				std::string _markup;
+				int _cursorByteIndex = 0;
+				int _cursorTrailing = 0;
 				bool _dirty = false;
 		};
 	} // namespace canvas

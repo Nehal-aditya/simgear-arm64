@@ -17,19 +17,19 @@
 // License along with this library; if not, write to the Free Software
 // Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301, USA
 
+#include <string>
+
 #include <osg/BlendFunc>
-#include <osg/BufferObject>
 #include <osg/PrimitiveSet>
 #include <osg/State>
 #include <osg/StateAttribute>
 #include <osg/Uniform>
 #include <osgText/Glyph>
-#include <pango/pango-renderer.h>
-#include <string>
-
 #include <osg/Array>
 #include <osg/StateSet>
 
+#include <glib.h>
+#include <pango/pango-renderer.h>
 #include <pango/pango-context.h>
 #include <pango/pango-font.h>
 #include <pango/pango-layout.h>
@@ -39,6 +39,7 @@
 #include <simgear/canvas/CanvasSystemAdapter.hxx>
 #include <simgear/scene/util/parse_color.hxx>
 #include <simgear/props/props.hxx>
+#include <simgear/misc/strutils.hxx>
 #include <simgear/scene/util/LoadShader.hxx>
 #include <simgear/scene/util/SGProgram.hxx>
 
@@ -46,6 +47,7 @@
 #include "pangotext/PangoRendererCanvas.hxx"
 #include "pangotext/PangoFontMapOSG.hxx"
 #include "pangotext/pango-utils.hxx"
+#include "simgear/math/SGRect.hxx"
 
 namespace simgear {
 	namespace canvas {
@@ -118,7 +120,7 @@ namespace simgear {
 			_curGlyphString->indices->push_back(startIndex + 3);
 			for (int i = 0; i < 4; i++) {
 				_colors->push_back(_curGlyphString->color);
-				_normals->push_back({PANGO_RENDER_PART_FOREGROUND, PANGO_RENDER_PART_FOREGROUND, PANGO_RENDER_PART_FOREGROUND});
+				_normals->push_back({PANGO_RENDER_PART_FOREGROUND, 0, 0});
 			}
 		}
 
@@ -126,7 +128,7 @@ namespace simgear {
 			unsigned int startIndex = _vertices->size();
 			for (int i = 0; i < 6; i++) {
 				_vertices->push_back((*vertices)[i]);
-				_normals->push_back({PANGO_RENDER_PART_BACKGROUND, PANGO_RENDER_PART_BACKGROUND, PANGO_RENDER_PART_BACKGROUND});
+				_normals->push_back({PANGO_RENDER_PART_BACKGROUND, 0, 0});
 				_texcoords->push_back({0, 0});
 				_bgIndices->push_back(startIndex + i);
 				_colors->push_back(bgcolor);
@@ -173,6 +175,9 @@ namespace simgear {
 		}
 
 		void PangoTextDrawable::drawImplementation(osg::RenderInfo& ri) const {
+			if (_glyphStrings.size() == 0) {
+				return;
+			}
 			osg::State& state = *ri.getState();
 			// Ensure vertex arrays / VBOs are bound
 			drawVertexArraysImplementation(ri);
@@ -185,7 +190,7 @@ namespace simgear {
 			state.applyTextureAttribute(0, _glyphStrings[0]->texture);
 			_bgIndices->draw(state, false);
 
-			for (auto g : _glyphStrings) {
+			for (auto g: _glyphStrings) {
 				state.applyTextureAttribute(0, g->texture);
 				g->indices->draw(state, false);
 			}
@@ -252,6 +257,8 @@ namespace simgear {
 		void PangoText::setText(const std::string& text) {
 			pango_layout_set_attributes(_layout, nullptr);
 			pango_layout_set_text(_layout, text.c_str(), text.size());
+			_markup = text;
+			_text = text;
 			_dirty = true;
 		}
 
@@ -282,6 +289,8 @@ namespace simgear {
 		void PangoText::setMarkup(const std::string& markup) {
 			pango_layout_set_attributes(_layout, nullptr);
 			pango_layout_set_markup(_layout, markup.c_str(), markup.size());
+			_text = pango_layout_get_text(_layout);
+			_markup = markup;
 			_dirty = true;
 		}
 
@@ -405,8 +414,7 @@ namespace simgear {
 		size_t PangoText::lineLength(size_t lineIndex) const {
 			PangoLayoutLine *line = pango_layout_get_line_readonly(_layout, lineIndex);
 			if (line) {
-				const char *text = pango_layout_get_text(_layout);
-				return g_utf8_strlen(text + line->start_index, line->length);
+				return g_utf8_strlen(_text.c_str() + line->start_index, line->length);
 			}
 			return -1;
 		}
@@ -415,23 +423,111 @@ namespace simgear {
 			return pango_layout_get_line_spacing(_layout);
 		}
 
-		/**
-		* @brief map a pixel location to a line,char position
-		* Rounding is applied to make this work 'as expected' for
-		* clicking on text, i.e clicks closer to the right edge
-		* return the character to the right.
-		*/
-		osg::Vec2i PangoText::getNearestCursor(const osg::Vec2& pos) const { return {}; }
+		/*void PangoText::setSelection(int startGlyph, int endGlyph) {
+			_textDrawable->setSelection(startGlyph, endGlyph);
+		}*/
 
+		int PangoText::posToByteIndex(const osg::Vec2& pos) const {
+			int i;
+			int trailing;
+			const char* text = _text.c_str();
+			pango_layout_xy_to_index(_layout, pos.x() * PANGO_SCALE, pos.y() * PANGO_SCALE, &i, &trailing);
+			while (trailing--) {
+				i = g_utf8_next_char(text + i) - text;
+			}
+			return i;
+		}
+
+		const SGRectf& PangoText::cursorRect() const {
+			return _cursorRect;
+		}
+
+		void PangoText::moveCursorToPosition(const osg::Vec2& pos) {
+			_cursorByteIndex = posToByteIndex(pos);
+			moveCursorToByteIndex(_cursorByteIndex);
+		}
+		
+		void PangoText::moveCursorToByteIndex(int index) {
+			index = std::clamp(index, 0, (int)_text.size());
+			_cursorRect = byteIndexToCursorRect(index);
+			_cursorByteIndex = index;
+		}
+
+		void PangoText::moveCursor(int direction) {
+			if (
+				(direction == -1 && _cursorByteIndex <= 0) or
+				(direction == 1 && _cursorByteIndex >= (int)_text.size())
+			) {
+				return;
+			}
+
+			int newIndex = _cursorByteIndex;
+			int newTrailing;
+			const char* text = _text.c_str();
+			while (direction != 0) {
+				if (direction > 0) {
+					pango_layout_move_cursor_visually(_layout, true, newIndex, 0, 1, &newIndex, &newTrailing);
+					direction--;
+				} else {
+					pango_layout_move_cursor_visually(_layout, true, newIndex, 0, -1, &newIndex, &newTrailing);
+					direction++;
+				}
+				while (newTrailing--) {
+					newIndex = g_utf8_next_char(text + newIndex) - text;
+				}
+				_cursorByteIndex = newIndex;
+			}
+			_cursorRect = byteIndexToCursorRect(_cursorByteIndex);
+			_cursorTrailing = newTrailing;
+		}
+		
+		void PangoText::insertAtCursor(const std::string& s) {
+			_text.insert(_cursorByteIndex, s);
+			setText(_text);
+			moveCursorToByteIndex(_cursorByteIndex + s.size());
+		}
+
+		void PangoText::removeAtCursor(int beforeOrAfter) {
+			int before, after, t;
+			if (beforeOrAfter > 0) {
+				before = _cursorByteIndex;
+				pango_layout_move_cursor_visually(_layout, true, before, 0, 1, &after, &t);
+			} else {
+				after = _cursorByteIndex;
+				pango_layout_move_cursor_visually(_layout, true, after, 0, -1, &before, &t);
+			}
+			after += t;
+			if (before < 0 or after > (int)_text.size()) {
+				return;
+			}
+			std::string first = _text.substr(0, before);
+			std::string second = _text.substr(after);
+			setText(first + second);
+			moveCursorToByteIndex(before);
+		}
+		
 		/**
-		* @brief Map line,char location to the top-left of the
-		* glyph's box.
-		* 
-		* @param line 
-		* @param character 
-		* @return osg::Vec2 : top-left of the glyph box in pixels
+		* @brief map a pixel location to the closest possible cursor location in this text
+		* @param pos Pixel location of e.g. a mouse click, to find the closest cursor location (i.e. character boundary) for
+		* @return cursor rectangle. If width is nonzero, the cursor is slanted due to being inside text with an italic font.
 		*/
-		osg::Vec2 PangoText::getCursorPos(size_t line, size_t character) const { return {}; }
+		SGRectf PangoText::posToCursorRect(const osg::Vec2& pos) const {
+			int i = posToByteIndex(pos);
+			return byteIndexToCursorRect(i);
+		}
+
+		SGRectf PangoText::byteIndexToCursorRect(int i) const {
+			PangoRectangle rect;
+			pango_layout_get_caret_pos(_layout, i, &rect, nullptr);
+
+			SGRectf box;
+			box.setX((float)rect.x / PANGO_SCALE);
+			box.setY((float)rect.y / PANGO_SCALE);
+			box.setWidth((float)rect.width / PANGO_SCALE);
+			box.setHeight((float)rect.height / PANGO_SCALE);
+
+			return box;
+		}
 
 		void PangoText::updateOffset() {
 			if (pango_layout_get_line_count(_layout) == 0) {
@@ -463,6 +559,11 @@ namespace simgear {
 			} else if (_alignment & Alignment::Bottom) {
 				_offset.y() = -rect.y - lineHeight;
 			}
+		}
+
+		int PangoText::byteIndexToCharIndex(const int byteIndex) const {
+			const char* text = pango_layout_get_text(_layout);
+			return g_utf8_pointer_to_offset(text, text + byteIndex);
 		}
 
 		osg::StateSet* PangoText::getOrCreateStateSet() {
