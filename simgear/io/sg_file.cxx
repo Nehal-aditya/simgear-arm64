@@ -25,47 +25,50 @@
 # include <unistd.h>
 #endif
 
-#include <simgear/misc/stdint.hxx>
+#include "simgear/misc/strutils.hxx"
 #include <simgear/debug/logstream.hxx>
+#include <simgear/misc/sg_hash.hxx>
+#include <simgear/misc/stdint.hxx>
+#include <simgear/structure/exception.hxx>
 
 #include "sg_file.hxx"
 
 
-SGFile::SGFile(const SGPath &file, int repeat_, int extraoflags_ )
-    : file_name(file), fp(-1), eof_flag(true), repeat(repeat_), iteration(0),
+SGFile::SGFile(const SGPath& file, int repeat_, int extraoflags_)
+    : file_name(file), repeat(repeat_),
       extraoflags(extraoflags_)
 {
     set_type( sgFileType );
 }
 
-SGFile::SGFile( int existingFd ) :
-    fp(existingFd),
-    eof_flag(false),
-    repeat(1),
-    iteration(0)
+SGFile::SGFile(int existingFd) : fp(existingFd),
+                                 eof_flag(false),
+                                 repeat(1),
+                                 closeOnDestroy(false)
 {
-    set_type( sgFileType );
+    set_type(sgFileType);
 }
 
-SGFile::~SGFile() {
+SGFile::~SGFile()
+{
+    if (closeOnDestroy) {
+        close();
+    }
 }
 
-#include <simgear/misc/sg_hash.hxx>
-#include <simgear/structure/exception.hxx>
-#include "simgear/misc/strutils.hxx"
 
 std::string SGFile::computeHash()
 {
     if (!file_name.exists())
         return {};
-        
+
     simgear::sha1nfo info;
     sha1_init(&info);
-    
+
     // unique_ptr with custom deleter for exception safety
     const int bufSize = 1024 * 1024;
-    std::unique_ptr<char, std::function<void(char*)>> buf{static_cast<char*>(malloc(bufSize)), 
-        [](char* p) { free(p); }};
+    std::unique_ptr<char, std::function<void(char*)>> buf{static_cast<char*>(malloc(bufSize)),
+                                                          [](char* p) { free(p); }};
 
     if (!buf) {
         throw sg_exception("Malloc of SHA buffer failed");
@@ -118,7 +121,7 @@ bool SGFile::open( const SGProtocolDir d ) {
     }
 
     if ( fp == -1 ) {
-        SG_LOG(SG_IO, SG_ALERT, "Error opening file: " << file_name << "; erorr:" << simgear::strutils::error_string(errno));
+        SG_LOG(SG_IO, SG_ALERT, "Error opening file: " << file_name << "; error:" << simgear::strutils::error_string(errno));
         return false;
     }
 
@@ -204,11 +207,17 @@ int SGFile::writestring( const char *str ) {
 
 
 // close the port
-bool SGFile::close() {
-    if ( ::close( fp ) == -1 ) {
-	return false;
+bool SGFile::close()
+{
+    if (fp < 0) {
+        return true;
     }
 
+    if ( ::close( fp ) == -1 ) {
+        return false;
+    }
+
+    fp = -1;
     eof_flag = true;
     return true;
 }
