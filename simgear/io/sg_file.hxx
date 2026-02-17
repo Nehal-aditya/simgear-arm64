@@ -23,13 +23,15 @@
 class SGFile : public SGIOChannel {
 
     SGPath file_name;
-    int fp;
-    bool eof_flag;
+    int fp = -1;
+    bool eof_flag = true;
     // Number of repetitions to play. -1 means loop infinitely.
     const int repeat;
-    int iteration;              // number of current repetition,
+    int iteration = 0;              // number of current repetition,
                                 // starting at 0
-    int extraoflags;
+    int extraoflags = 0;
+
+    bool closeOnDestroy = true;
 
 public:
 
@@ -46,7 +48,7 @@ public:
     /**
      * Create an SGFile from an existing, open file-descriptor
      */
-    SGFile( int existingFd );
+    SGFile(int existingFd);
 
     /** Destructor */
     virtual ~SGFile();

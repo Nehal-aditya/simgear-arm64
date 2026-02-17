@@ -27,32 +27,35 @@
 
 #include <simgear/misc/stdint.hxx>
 #include <simgear/debug/logstream.hxx>
+#include <simgear/misc/sg_hash.hxx>
+#include <simgear/structure/exception.hxx>
+#include "simgear/misc/strutils.hxx"
 
 #include "sg_file.hxx"
 
 
 SGFile::SGFile(const SGPath &file, int repeat_, int extraoflags_ )
-    : file_name(file), fp(-1), eof_flag(true), repeat(repeat_), iteration(0),
+    : file_name(file), repeat(repeat_), 
       extraoflags(extraoflags_)
 {
     set_type( sgFileType );
 }
 
-SGFile::SGFile( int existingFd ) :
-    fp(existingFd),
-    eof_flag(false),
-    repeat(1),
-    iteration(0)
+SGFile::SGFile(int existingFd) : fp(existingFd),
+                                 eof_flag(false),
+                                 repeat(1),
+                                 closeOnDestroy(false)
 {
-    set_type( sgFileType );
+    set_type(sgFileType);
 }
 
-SGFile::~SGFile() {
+SGFile::~SGFile() 
+{
+    if (closeOnDestroy) {
+        close();
+    }
 }
 
-#include <simgear/misc/sg_hash.hxx>
-#include <simgear/structure/exception.hxx>
-#include "simgear/misc/strutils.hxx"
 
 std::string SGFile::computeHash()
 {
@@ -204,11 +207,17 @@ int SGFile::writestring( const char *str ) {
 
 
 // close the port
-bool SGFile::close() {
-    if ( ::close( fp ) == -1 ) {
-	return false;
+bool SGFile::close() 
+{
+    if (fp < 0) {
+        return true;
     }
 
+    if ( ::close( fp ) == -1 ) {
+	    return false;
+    }
+
+    fp = -1;
     eof_flag = true;
     return true;
 }
