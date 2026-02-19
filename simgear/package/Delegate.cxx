@@ -15,10 +15,11 @@
 // Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
 //
 
+#include "simgear/sg_inlines.h"
+#include <simgear/package/Catalog.hxx>
 #include <simgear/package/Delegate.hxx>
 #include <simgear/package/Install.hxx>
 #include <simgear/package/Package.hxx>
-#include <simgear/package/Catalog.hxx>
 
 namespace simgear
 {
@@ -30,10 +31,13 @@ namespace simgear
 		{
 		}
 
-		void Delegate::dataForThumbnail(const std::string& aThumbnailUrl,
-			size_t lenth, const uint8_t* bytes)
-		{
-		}
+        void Delegate::dataForThumbnail(const std::string& aPackage,
+                                        size_t length, const uint8_t* bytes)
+        {
+            SG_UNUSED(aPackage);
+            SG_UNUSED(length);
+            SG_UNUSED(bytes);
+        }
 
 	} // of namespace pkg
 } // of namespace simgear
