@@ -103,12 +103,14 @@ void SGPropertyLockControl(
         SGPropertyNode* parent_listeners
         )
 {
-        std::cerr << __FILE__ << ":" << __LINE__ << ":"
+    SG_LOG(SG_GENERAL, SG_DEV_WARN, 
+        "SGPropertyLockControl: active=" << active->getPath() << " verbose=" << verbose->getPath() << " timing=" << timing->getPath() 
+                << " parent_listeners=" << parent_listeners->getPath()
                 << " active: " << active->getPath()
                 << " verbose: " << verbose->getPath()
                 << " timing: " << timing->getPath()
                 << " parent_listeners: " << parent_listeners->getPath()
-                << "\n";
+                << "\n");
 
     s_main_tree_root = active->getRootNode();
     active->setBoolValue(s_property_locking_active);
