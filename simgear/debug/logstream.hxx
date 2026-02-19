@@ -187,6 +187,12 @@ public:
      */
     void setTestingMode(bool testMode);
 
+    /**
+    * @brief prevent logging to stderr, when we are outputing information on
+    * stdout for an early exit (eg version info or JSON report)
+    */
+    static void disableStderrLogging();
+
 private:
     // constructor
     logstream();

@@ -253,6 +253,9 @@ public:
 
 #endif
 
+// this is a global since we want to set it before LogStreamPrivate exists
+static bool global_disableStderrLogging = false;
+
 class logstream::LogStreamPrivate : public SGThread
 {
 private:
@@ -285,6 +288,8 @@ public:
         m_logClass(SG_ALL),
         m_logPriority(SG_ALERT)
     {
+        bool doLogToStderr = !global_disableStderrLogging;
+
 #if defined (SG_WINDOWS)
         /*
          * 2016-09-20(RJH) - Reworked console handling
@@ -308,6 +313,9 @@ public:
 
         m_stderr_isRedirectedAlready = stderr_handle_type == FILE_TYPE_DISK || stderr_handle_type == FILE_TYPE_PIPE || stderr_handle_type == FILE_TYPE_CHAR;
         m_stdout_isRedirectedAlready = stdout_handle_type == FILE_TYPE_DISK || stdout_handle_type == FILE_TYPE_PIPE || stdout_handle_type == FILE_TYPE_CHAR;
+        if (m_stderr_isRedirectedAlready) {
+            doLogToStderr = true;
+        }
 
         /*
          * We don't want to attach to the console if either stream has been redirected - so in this case ensure that both streams
@@ -377,9 +385,11 @@ public:
         std::cerr.clear();
 #endif
 
-        m_callbacks.push_back(new StderrLogCallback(m_logClass, m_logPriority));
-        m_consoleCallbacks.push_back(m_callbacks.back());
-        
+        if (doLogToStderr) {
+            m_callbacks.push_back(new StderrLogCallback(m_logClass, m_logPriority));
+            m_consoleCallbacks.push_back(m_callbacks.back());
+        }
+
 #if defined (SG_WINDOWS)
         const char* winDebugEnv = ::getenv("SG_WINDEBUG");
         const bool b = winDebugEnv ? simgear::strutils::to_bool(std::string{winDebugEnv}) : false;
@@ -924,6 +934,10 @@ logstream::setTestingMode( bool testMode )
     if (testMode) d->removeCallbacks();
 }
 
+void logstream::disableStderrLogging()
+{
+    global_disableStderrLogging = true;
+}
 
 namespace simgear
 {
