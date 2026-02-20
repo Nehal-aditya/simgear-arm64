@@ -871,10 +871,12 @@ sglog()
     return *(global_logstream.get());
 }
 
-void
+simgear::LogCallback*
 logstream::logToFile( const SGPath& aPath, sgDebugClass c, sgDebugPriority p )
 {
-    d->addCallback(new FileLogCallback(aPath, c, p));
+    auto cb = new FileLogCallback(aPath, c, p);
+    d->addCallback(cb);
+    return cb;
 }
 
 void logstream::setStartupLoggingEnabled(bool enabled)

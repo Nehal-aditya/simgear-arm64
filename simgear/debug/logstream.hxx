@@ -70,7 +70,7 @@ public:
             const char* file, int line, const char* function,
             bool freeFilename=false ) const;
 
-    void logToFile( const SGPath& aPath, sgDebugClass c, sgDebugPriority p );
+    simgear::LogCallback* logToFile( const SGPath& aPath, sgDebugClass c, sgDebugPriority p );
 
     void set_log_priority( sgDebugPriority p);
     
