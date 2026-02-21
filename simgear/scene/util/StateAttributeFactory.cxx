@@ -272,6 +272,8 @@ osg::Texture3D* StateAttributeFactory::getCloudNoiseTexture(int s)
 
 void StateAttributeFactory::setCloudVoxelImages(osg::ref_ptr<osg::Image> detailedVoxelImage, osg::ref_ptr<osg::Image> roughVoxelImage, osg::ref_ptr<osg::Image> voxelShadeImage, bool repeat) {
 
+    _detailedVoxelTexture->setTextureSize(detailedVoxelImage->s(),detailedVoxelImage->t(),detailedVoxelImage->r());
+    _detailedVoxelTexture->setInternalFormat(GL_RGBA32F);    
     _detailedVoxelTexture->setImage(detailedVoxelImage);
     if (repeat) {
         _detailedVoxelTexture->setWrap(osg::Texture::WRAP_S, osg::Texture::MIRROR);
@@ -286,9 +288,14 @@ void StateAttributeFactory::setCloudVoxelImages(osg::ref_ptr<osg::Image> detaile
     }
     _detailedVoxelTexture->dirtyTextureObject();
 
+
+    _roughVoxelTexture->setTextureSize(roughVoxelImage->s(),roughVoxelImage->t(),roughVoxelImage->r());
+    _roughVoxelTexture->setInternalFormat(GL_RGBA32F);    
     _roughVoxelTexture->setImage(roughVoxelImage);
     _roughVoxelTexture->dirtyTextureObject();
 
+    _cloudVoxelShadeTexture->setTextureSize(voxelShadeImage->s(),voxelShadeImage->t(),voxelShadeImage->r());
+    _cloudVoxelShadeTexture->setInternalFormat(GL_RGBA32F);    
     _cloudVoxelShadeTexture->setImage(voxelShadeImage);
     _cloudVoxelShadeTexture->dirtyTextureObject();
 }
