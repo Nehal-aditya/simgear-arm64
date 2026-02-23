@@ -209,6 +209,7 @@ namespace simgear {
 				int _cursorTrailing = 0;
 				std::pair<int, int> _selection = {-1, -1};
 				bool _dirty = false;
+				bool _ignoreStyleCallbacks = false;
 		};
 	} // namespace canvas
 } // namespace simgear

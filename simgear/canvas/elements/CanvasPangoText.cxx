@@ -134,11 +134,10 @@ namespace simgear {
 		}
 
 		void PangoTextDrawable::addTrapezoid(PangoRenderPart part, osg::ref_ptr<osg::Vec3Array> vertices, const osg::Vec4& color) {
-			return;
 			unsigned int startIndex = _vertices->size();
 			for (int i = 0; i < 6; i++) {
 				_vertices->push_back((*vertices)[i]);
-				_normals->push_back({PANGO_RENDER_PART_BACKGROUND, 0, 0});
+				_normals->push_back({(float)part, 0, 0});
 				_texcoords->push_back({0, 0});
 				_decoIndices->push_back(startIndex + i);
 				_colors->push_back(color);
@@ -321,6 +320,13 @@ namespace simgear {
 		}
 
 		void PangoText::setText(const std::string& text) {
+			if (_ignoreStyleCallbacks) {
+				return;
+			}
+			_ignoreStyleCallbacks = true;
+			_node->setStringValue("text", text);
+			_node->setStringValue("markup", text);
+			_ignoreStyleCallbacks = false;
 			pango_layout_set_attributes(_layout, nullptr);
 			pango_layout_set_text(_layout, text.c_str(), text.size());
 			_markup = text;
@@ -365,6 +371,12 @@ namespace simgear {
 		}
 
 		void PangoText::setMarkup(const std::string& markup) {
+			if (_ignoreStyleCallbacks) {
+				return;
+			}
+			_ignoreStyleCallbacks = true;
+			_node->setStringValue("text", "");
+			_ignoreStyleCallbacks = false;
 			pango_layout_set_attributes(_layout, nullptr);
 			pango_layout_set_markup(_layout, markup.c_str(), markup.size());
 			_text = pango_layout_get_text(_layout);

@@ -229,6 +229,7 @@ void PangoRendererCanvas::draw_rectangle(PangoRenderPart part, double x, double 
 
 // Draws a trapezoid. Used by Pango to draw strikethrough, underline and overline
 void PangoRendererCanvas::draw_trapezoid(PangoRenderPart part, double y1, double x11, double x21, double y2, double x12, double x22) {
+	// We handle background ourselves, so ignore Pango's background drawing calls
 	if (part == PANGO_RENDER_PART_BACKGROUND) {
 		return;
 	}
