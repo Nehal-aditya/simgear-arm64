@@ -245,7 +245,7 @@ osg::ref_ptr<osg::Image> SGVoxelTextureCloud::generateCloud(osg::ref_ptr<osg::Im
 }
 
 // Place a set of cloudVoxels within a particular voxelField
-void SGVoxelTextureCloud::addCloudToVoxelField(osg::ref_ptr<osg::Image> voxelField, osg::ref_ptr<osg::Image> cloudVoxels, float voxelSize, osg::Vec3f p) const {
+int SGVoxelTextureCloud::addCloudToVoxelField(osg::ref_ptr<osg::Image> voxelField, osg::ref_ptr<osg::Image> cloudVoxels, float voxelSize, osg::Vec3f p) const {
 
     const float SDFMin = 1.0f / (float) voxelField->s();
     const float halfWidthM = 0.5f * voxelSize * (float) voxelField->s();
@@ -285,11 +285,13 @@ void SGVoxelTextureCloud::addCloudToVoxelField(osg::ref_ptr<osg::Image> voxelFie
                 }
             }
         }
-    }    
+    }
+
+    return z + cloudVoxels->r() -1;
 }
 
-void SGVoxelTextureCloud::addCloudToDetailedVoxelField(osg::ref_ptr<osg::Image> voxelField, float voxelSize, osg::Vec3f p) const { addCloudToVoxelField(voxelField, getDetailedCloud(), voxelSize, p); }
-void SGVoxelTextureCloud::addCloudToRoughVoxelField(osg::ref_ptr<osg::Image> voxelField, float voxelSize, osg::Vec3f p) const { addCloudToVoxelField(voxelField, getRoughCloud(), voxelSize, p); }
+int SGVoxelTextureCloud::addCloudToDetailedVoxelField(osg::ref_ptr<osg::Image> voxelField, float voxelSize, osg::Vec3f p) const { return addCloudToVoxelField(voxelField, getDetailedCloud(), voxelSize, p); }
+int SGVoxelTextureCloud::addCloudToRoughVoxelField(osg::ref_ptr<osg::Image> voxelField, float voxelSize, osg::Vec3f p) const { return addCloudToVoxelField(voxelField, getRoughCloud(), voxelSize, p); }
 
 
 SGVoxelLayerCloud::SGVoxelLayerCloud(const SGPropertyNode *cld_def, mt* s, float coverage, float thicknessM) :
@@ -311,10 +313,10 @@ SGVoxelLayerCloud::SGVoxelLayerCloud(const SGPropertyNode *cld_def, mt* s, float
 SGVoxelLayerCloud::~SGVoxelLayerCloud() {
 }
 
-void SGVoxelLayerCloud::addCloudToDetailedVoxelField(osg::ref_ptr<osg::Image> voxelField, float voxelSize, osg::Vec3f p) const { addCloudToVoxelField(voxelField, voxelSize, p); }
-void SGVoxelLayerCloud::addCloudToRoughVoxelField(osg::ref_ptr<osg::Image> voxelField, float voxelSize, osg::Vec3f p) const { addCloudToVoxelField(voxelField, voxelSize, p); }
+int SGVoxelLayerCloud::addCloudToDetailedVoxelField(osg::ref_ptr<osg::Image> voxelField, float voxelSize, osg::Vec3f p) const { return addCloudToVoxelField(voxelField, voxelSize, p); }
+int SGVoxelLayerCloud::addCloudToRoughVoxelField(osg::ref_ptr<osg::Image> voxelField, float voxelSize, osg::Vec3f p) const { return addCloudToVoxelField(voxelField, voxelSize, p); }
 
-void SGVoxelLayerCloud::addCloudToVoxelField(osg::ref_ptr<osg::Image> voxelField, float voxelSize, osg::Vec3f p) const {
+int SGVoxelLayerCloud::addCloudToVoxelField(osg::ref_ptr<osg::Image> voxelField, float voxelSize, osg::Vec3f p) const {
 
     const float SDFMin = 1.0f / (float) voxelField->s();
 
@@ -444,4 +446,5 @@ void SGVoxelLayerCloud::addCloudToVoxelField(osg::ref_ptr<osg::Image> voxelField
         SG_LOG(SG_ENVIRONMENT, SG_DEV_ALERT, "Cloud Fast Marching Method to generate dimension field threw exception: '" << e.what() << "'. Ignoring.  Cloud rendering will be impacted");
     } 
 
+    return cloudTopIdx;
 }
