@@ -208,6 +208,17 @@ namespace nasal
     return hash;
   }
 
+  /**
+   * Convert an std::pair to a two-item Nasal vector containing pair.first and pair.second
+   */
+  template<class T1, class T2>
+  naRef to_nasal_helper(naContext c, const std::pair<T1, T2>& pair)
+  {
+    return to_nasal_helper(c, {
+      static_cast<T1>(pair.first),
+      static_cast<T2>(pair.second),
+    });
+  }
 } // namespace nasal
 
 #endif /* SG_TO_NASAL_HELPER_HXX_ */

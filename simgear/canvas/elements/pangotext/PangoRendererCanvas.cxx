@@ -197,11 +197,9 @@ void PangoRendererCanvas::draw_glyphs(PangoFont* pangoFont, PangoGlyphString* gl
 			maxtc.x() += fHorizTCMargin;
 			maxtc.y() += fVertTCMargin;
 
-			_el->getTextDrawable()->addGlyph({left, bottom}, {right, top}, mintc, maxtc);
-		}
-		if (!_renderer->priv->color_set[PANGO_RENDER_PART_BACKGROUND]) {
-			pango_renderer_draw_rectangle(
-				_renderer, PANGO_RENDER_PART_BACKGROUND,
+			_el->getTextDrawable()->addGlyph(left, bottom, right, top, mintc, maxtc);
+			draw_rectangle(
+				PANGO_RENDER_PART_BACKGROUND,
 				x + x_position, y + overall_rect.y,
 				gi->geometry.width, overall_rect.height
 			);
@@ -211,27 +209,42 @@ void PangoRendererCanvas::draw_glyphs(PangoFont* pangoFont, PangoGlyphString* gl
 	_el->getTextDrawable()->endGlyphString();
 }
 
-// Draws a single glyph (also know as char or letter) with optional background color
-void PangoRendererCanvas::draw_glyph(PangoFontOSG* font, PangoGlyph glyph, int x, int y) {
+void PangoRendererCanvas::draw_rectangle(PangoRenderPart part, double x, double y, double width, double height) {
+	osg::Vec4f color = get_color(part);
+	x /= PANGO_SCALE;
+	y /= PANGO_SCALE;
+	width /= PANGO_SCALE;
+	height /= PANGO_SCALE;
+
+	float xOff = _el->_offset.x();
+	float yOff = _el->_offset.y();
+
+	float left = xOff + x;
+	float bottom = yOff + y;
+	float right = xOff + x + width;
+	float top = yOff + y + height;
+
+	_el->getTextDrawable()->addBackground(left, bottom, right, top, color);
 }
 
-// Draws a trapezoid. Used by Pango to draw background color, strikethrough, underline, etc.
+// Draws a trapezoid. Used by Pango to draw strikethrough, underline and overline
 void PangoRendererCanvas::draw_trapezoid(PangoRenderPart part, double y1, double x11, double x21, double y2, double x12, double x22) {
+	if (part == PANGO_RENDER_PART_BACKGROUND) {
+		return;
+	}
 	osg::Vec4f color = get_color(part);
 
-	if (color.a() > 0) {
-		float xOff = _el->_offset.x();
-		float yOff = _el->_offset.y();
-		
-		osg::ref_ptr<osg::Vec3Array> vertices = new osg::Vec3Array(6);
-		(*vertices)[0].set(x11 + xOff, y1 + yOff, 0);
-		(*vertices)[1].set(x12 + xOff, y2 + yOff, 0);
-		(*vertices)[2].set(x21 + xOff, y1 + yOff, 0);
-		(*vertices)[3].set(x12 + xOff, y2 + yOff, 0);
-		(*vertices)[4].set(x22 + xOff, y2 + yOff, 0);
-		(*vertices)[5].set(x21 + xOff, y1 + yOff, 0);
+	float xOff = _el->_offset.x();
+	float yOff = _el->_offset.y();
+	
+	osg::ref_ptr<osg::Vec3Array> vertices = new osg::Vec3Array(6);
+	(*vertices)[0].set(x11 + xOff, y1 + yOff, 0);
+	(*vertices)[1].set(x12 + xOff, y2 + yOff, 0);
+	(*vertices)[2].set(x21 + xOff, y1 + yOff, 0);
+	(*vertices)[3].set(x12 + xOff, y2 + yOff, 0);
+	(*vertices)[4].set(x22 + xOff, y2 + yOff, 0);
+	(*vertices)[5].set(x21 + xOff, y1 + yOff, 0);
 
-		_el->getTextDrawable()->addBackground(vertices, color);
-	}
+	_el->getTextDrawable()->addTrapezoid(part, vertices, color);
 }
 

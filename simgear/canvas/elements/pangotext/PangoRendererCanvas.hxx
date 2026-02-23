@@ -92,6 +92,7 @@ class PangoRendererCanvas {
 		}
 		void draw_glyphs(PangoFont* pangoFont, PangoGlyphString* glyphstring, int x, int y);
 		void draw_glyph(PangoFontOSG* font, PangoGlyph glyph, int x, int y);
+		void draw_rectangle(PangoRenderPart part, double x, double y, double width, double height);
 		void draw_trapezoid(PangoRenderPart part, double y1, double x11, double x21, double y2, double x12, double x22);
 		static PangoRendererCanvas* getRenderer(PangoRenderer* renderer);
 

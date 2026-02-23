@@ -17,6 +17,7 @@
 // License along with this library; if not, write to the Free Software
 // Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301, USA
 
+#include <algorithm>
 #include <string>
 
 #include <osg/BlendFunc>
@@ -42,6 +43,7 @@
 #include <simgear/misc/strutils.hxx>
 #include <simgear/scene/util/LoadShader.hxx>
 #include <simgear/scene/util/SGProgram.hxx>
+#include <vector>
 
 #include "CanvasPangoText.hxx"
 #include "pangotext/PangoRendererCanvas.hxx"
@@ -58,8 +60,8 @@ namespace simgear {
 			_texcoords = new osg::Vec2Array(osg::Array::BIND_PER_VERTEX);
 			_colors = new osg::Vec4Array(osg::Array::BIND_PER_VERTEX);
 			_normals = new osg::Vec3Array(osg::Array::BIND_PER_VERTEX);
-			_bgIndices = new osg::DrawElementsUInt(GL_TRIANGLES);
-			addPrimitiveSet(_bgIndices);
+			_decoIndices = new osg::DrawElementsUInt(GL_TRIANGLES);
+			addPrimitiveSet(_decoIndices);
 
 			setVertexArray(_vertices);
 			setTexCoordArray(0, _texcoords);
@@ -67,6 +69,8 @@ namespace simgear {
 			setNormalArray(_normals);
 			setUseDisplayList(false);
 			setDataVariance(osg::Object::DYNAMIC);
+
+			_uSelectionColor = new osg::Uniform(osg::Uniform::FLOAT_VEC4, "selectionColor");
 
 			createStateSet();
 		}
@@ -83,6 +87,7 @@ namespace simgear {
 			stateSet->setMode(GL_CULL_FACE, osg::StateAttribute::OFF);
 			
 			stateSet->addUniform(new osg::Uniform("glyphTexture", 0));
+			stateSet->addUniform(_uSelectionColor);
 			
 			auto program = new SGProgram;
 			auto vs = new osg::Shader(osg::Shader::VERTEX);
@@ -102,12 +107,15 @@ namespace simgear {
 			return stateSet;
 		}
 
-		void PangoTextDrawable::addGlyph(const osg::Vec2& llvert, const osg::Vec2& trvert, const osg::Vec2& lltex, const osg::Vec2& trtex) {
+		void PangoTextDrawable::addGlyph(float left, float bottom, float right, float top, const osg::Vec2& lltex, const osg::Vec2& trtex) {
+			if (!_curGlyphString) {
+				return;
+			}
 			unsigned int startIndex = _vertices->size();
-			_vertices->push_back({llvert.x(), llvert.y(), 0});
-			_vertices->push_back({llvert.x(), trvert.y(), 0});
-			_vertices->push_back({trvert.x(), trvert.y(), 0});
-			_vertices->push_back({trvert.x(), llvert.y(), 0});
+			_vertices->push_back({left, bottom, 0});
+			_vertices->push_back({left, top, 0});
+			_vertices->push_back({right, top, 0});
+			_vertices->push_back({right, bottom, 0});
 			_texcoords->push_back({lltex.x(), lltex.y()});
 			_texcoords->push_back({lltex.x(), trtex.y()});
 			_texcoords->push_back({trtex.x(), trtex.y()});
@@ -118,26 +126,48 @@ namespace simgear {
 			_curGlyphString->indices->push_back(startIndex + 0);
 			_curGlyphString->indices->push_back(startIndex + 2);
 			_curGlyphString->indices->push_back(startIndex + 3);
+			_glyphStartVertexIndices.push_back(startIndex);
 			for (int i = 0; i < 4; i++) {
 				_colors->push_back(_curGlyphString->color);
 				_normals->push_back({PANGO_RENDER_PART_FOREGROUND, 0, 0});
 			}
 		}
 
-		void PangoTextDrawable::addBackground(osg::ref_ptr<osg::Vec3Array> vertices, const osg::Vec4& bgcolor) {
+		void PangoTextDrawable::addTrapezoid(PangoRenderPart part, osg::ref_ptr<osg::Vec3Array> vertices, const osg::Vec4& color) {
+			return;
 			unsigned int startIndex = _vertices->size();
 			for (int i = 0; i < 6; i++) {
 				_vertices->push_back((*vertices)[i]);
 				_normals->push_back({PANGO_RENDER_PART_BACKGROUND, 0, 0});
 				_texcoords->push_back({0, 0});
-				_bgIndices->push_back(startIndex + i);
-				_colors->push_back(bgcolor);
+				_decoIndices->push_back(startIndex + i);
+				_colors->push_back(color);
 			}
-			_vertices->dirty();
-			_normals->dirty();
-			_texcoords->dirty();
-			_bgIndices->dirty();
-			_colors->dirty();
+		}
+
+		void PangoTextDrawable::addBackground(float left, float bottom, float right, float top, const osg::Vec4& bgcolor) {
+			if (!_curGlyphString) {
+				return;
+			}
+			unsigned int startIndex = _vertices->size();
+			_vertices->push_back({left, bottom, 0});
+			_vertices->push_back({left, top, 0});
+			_vertices->push_back({right, top, 0});
+			_vertices->push_back({right, bottom, 0});
+			_texcoords->push_back({0, 0});
+			_texcoords->push_back({0, 0});
+			_texcoords->push_back({0, 0});
+			_texcoords->push_back({0, 0});
+			_curGlyphString->bgindices->push_back(startIndex + 0);
+			_curGlyphString->bgindices->push_back(startIndex + 1);
+			_curGlyphString->bgindices->push_back(startIndex + 2);
+			_curGlyphString->bgindices->push_back(startIndex + 0);
+			_curGlyphString->bgindices->push_back(startIndex + 2);
+			_curGlyphString->bgindices->push_back(startIndex + 3);
+			for (int i = 0; i < 4; i++) {
+				_colors->push_back(bgcolor);
+				_normals->push_back({PANGO_RENDER_PART_BACKGROUND, 0, 0});
+			}
 		}
 
 		void PangoTextDrawable::beginGlyphString(osgText::GlyphTexture* texture, const osg::Vec4& color) {
@@ -152,9 +182,11 @@ namespace simgear {
 			_normals->dirty();
 			_vertices->dirty();
 			_texcoords->dirty();
-			_bgIndices->dirty();
+			_decoIndices->dirty();
 			_colors->dirty();
+			_curGlyphString->bgindices->dirty();
 			_curGlyphString->indices->dirty();
+			addPrimitiveSet(_curGlyphString->bgindices);
 			addPrimitiveSet(_curGlyphString->indices);
 			_curGlyphString = nullptr;
 		}
@@ -166,12 +198,42 @@ namespace simgear {
 			_vertices->clear();
 			_texcoords->clear();
 			_colors->clear();
-			_bgIndices->clear();
+			_decoIndices->clear();
+			_glyphStartVertexIndices.clear();
 			_normals->dirty();
 			_vertices->dirty();
 			_texcoords->dirty();
-			_bgIndices->dirty();
+			_decoIndices->dirty();
 			_colors->dirty();
+		}
+
+		void PangoTextDrawable::setSelection(int startGlyph, int endGlyph) {
+			if (startGlyph < 0 && endGlyph < 0) {
+				clearSelection();
+				return;
+			}
+			if (startGlyph > endGlyph) {
+				std::swap(startGlyph, endGlyph);
+			}
+			startGlyph = std::clamp(startGlyph, 0, (int)_glyphStartVertexIndices.size());
+			endGlyph = std::clamp(endGlyph, 0, (int)_glyphStartVertexIndices.size());
+			for (int i = startGlyph; i < endGlyph; i++) {
+				for (int v = 0; v < 8; v++) {
+					(*_normals)[_glyphStartVertexIndices[i] + v].y() = 1;
+				}
+			}
+		}
+
+		void PangoTextDrawable::setSelectionColor(const osg::Vec4& color) {
+			_uSelectionColor->set(color);
+		}
+
+		void PangoTextDrawable::clearSelection() {
+			for (int startIndex: _glyphStartVertexIndices) {
+				for (int v = 0; v < 8; v++) {
+					(*_normals)[startIndex + v].y() = 0;
+				}
+			}
 		}
 
 		void PangoTextDrawable::drawImplementation(osg::RenderInfo& ri) const {
@@ -188,10 +250,11 @@ namespace simgear {
 			// the same texture, thus there can be multiple osgText::GlyphTextures for one PangoGlyphString.
 			// We create a GlyphString for every GlyphTexture.
 			state.applyTextureAttribute(0, _glyphStrings[0]->texture);
-			_bgIndices->draw(state, false);
+			_decoIndices->draw(state, false);
 
 			for (auto g: _glyphStrings) {
 				state.applyTextureAttribute(0, g->texture);
+				g->bgindices->draw(state, false);
 				g->indices->draw(state, false);
 			}
 
@@ -218,6 +281,7 @@ namespace simgear {
 			setFontDescription("LiberationSans Normal Normal 14px");
 			setForegroundColor("#000f");
 			setBackgroundColor("#0000");
+			setSelectionColor("#58ff");
 		}
 
 		PangoText::~PangoText() {
@@ -237,14 +301,16 @@ namespace simgear {
 			_textDrawable->clear();
 			updateOffset();
 			_renderer->draw_layout(_layout);
+			_textDrawable->setSelection(byteIndexToCharIndex(_selection.first), byteIndexToCharIndex(_selection.second));
 		}
 
 		void PangoText::staticInit() {
 			if (isInit<PangoText>()) {
 				return;
 			}
-			addStyle("foreground", "color", &PangoText::setForegroundColor);
-			addStyle("background", "color", &PangoText::setBackgroundColor);
+			addStyle("foreground-color", "color", &PangoText::setForegroundColor);
+			addStyle("background-color", "color", &PangoText::setBackgroundColor);
+			addStyle("selection-color", "color", &PangoText::setSelectionColor);
 			addStyle("markup", "", &PangoText::setMarkup);
 			addStyle("text", "", &PangoText::setText);
 			addStyle("font", "", &PangoText::setFontDescription);
@@ -283,6 +349,18 @@ namespace simgear {
 
 		void PangoText::setBackgroundColor(const std::string& colorString) {
 			setColor(PANGO_RENDER_PART_BACKGROUND, colorString);
+			_dirty = true;
+		}
+
+		void PangoText::setSelectionColor(const std::string& colorString) {
+			osg::Vec4f color;
+			if (!simgear::parseColor(colorString, color)) {
+				SG_LOG(
+					SG_GUI, SG_WARN,
+					"Canvas::PangoText::setSelectionColor(): failed parsing color specification '" << colorString << "'"
+				);
+			}
+			_textDrawable->setSelectionColor(color);
 			_dirty = true;
 		}
 
@@ -423,9 +501,23 @@ namespace simgear {
 			return pango_layout_get_line_spacing(_layout);
 		}
 
-		/*void PangoText::setSelection(int startGlyph, int endGlyph) {
-			_textDrawable->setSelection(startGlyph, endGlyph);
-		}*/
+		std::string PangoText::selectedText() const {
+			if (_selection.first < 0 or _selection.second < 0) {
+				return "";
+			}
+			int start = std::min(_selection.first, _selection.second);
+			int end = std::max(_selection.first, _selection.second);
+			return _text.substr(start, end - start);
+		}
+
+		void PangoText::setSelection(int startByteIndex, int endByteIndex) {
+			_selection = {startByteIndex, endByteIndex};
+			_dirty = true;
+		}
+		void PangoText::clearSelection() {
+			_selection = {-1, -1};
+			_dirty = true;
+		}
 
 		int PangoText::posToByteIndex(const osg::Vec2& pos) const {
 			int i;
@@ -505,6 +597,21 @@ namespace simgear {
 			setText(first + second);
 			moveCursorToByteIndex(before);
 		}
+
+		void PangoText::removeSelection() {
+			if (_selection.first < 0 or _selection.second < 0) {
+				return;
+			}
+			int start = std::min(_selection.first, _selection.second);
+			int end = std::max(_selection.first, _selection.second);
+			start = std::clamp(start, 0, (int)_text.size());
+			end = std::clamp(end, 0, (int)_text.size());
+			std::string first = _text.substr(0, start);
+			std::string second = _text.substr(end);
+			setText(first + second);
+			moveCursorToByteIndex(start);
+			_selection = {-1, -1};
+		}
 		
 		/**
 		* @brief map a pixel location to the closest possible cursor location in this text
@@ -562,8 +669,10 @@ namespace simgear {
 		}
 
 		int PangoText::byteIndexToCharIndex(const int byteIndex) const {
-			const char* text = pango_layout_get_text(_layout);
-			return g_utf8_pointer_to_offset(text, text + byteIndex);
+			if (byteIndex < 0) {
+				return -1;
+			}
+			return g_utf8_pointer_to_offset(_text.c_str(), _text.c_str() + byteIndex);
 		}
 
 		osg::StateSet* PangoText::getOrCreateStateSet() {

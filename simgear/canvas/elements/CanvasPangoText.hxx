@@ -21,7 +21,9 @@
 #define CANVAS_PANGOTEXT_HXX_
 
 #include <osg/PrimitiveSet>
+#include <osg/Uniform>
 #include <osg/ref_ptr>
+#include <pango/pango-renderer.h>
 #include <string>
 #include <memory>
 
@@ -43,11 +45,16 @@ namespace simgear {
 			public:
 				friend class PangoRendererCanvas;
 				PangoTextDrawable(PangoText* element);
-				void addGlyph(const osg::Vec2& llvert, const osg::Vec2& trvert, const osg::Vec2& lltex, const osg::Vec2& trtex);
-				void addBackground(osg::ref_ptr<osg::Vec3Array> vertices, const osg::Vec4& bgcolor);
+				void addGlyph(float left, float bottom, float right, float top, const osg::Vec2& lltex, const osg::Vec2& trtex);
+				void addTrapezoid(PangoRenderPart part, osg::ref_ptr<osg::Vec3Array> vertices, const osg::Vec4& color);
+				void addBackground(float left, float bottom, float right, float top, const osg::Vec4& bgcolor);
 				void beginGlyphString(osgText::GlyphTexture* texture, const osg::Vec4& color);
 				void endGlyphString();
 				void clear();
+
+				void setSelection(int startGlyph, int endGlyph);
+				void setSelectionColor(const osg::Vec4f& color);
+				void clearSelection();
 
 				osg::ref_ptr<osg::StateSet> createStateSet();
 				virtual void drawImplementation(osg::RenderInfo& ri) const override;
@@ -58,10 +65,12 @@ namespace simgear {
 							texture = tex;
 							color = col;
 							indices = new osg::DrawElementsUInt(GL_TRIANGLES);
+							bgindices = new osg::DrawElementsUInt(GL_TRIANGLES);
 						}
 						osgText::GlyphTexture* texture;
 						osg::Vec4 color;
 						osg::ref_ptr<osg::DrawElementsUInt> indices;
+						osg::ref_ptr<osg::DrawElementsUInt> bgindices;
 				};
 				typedef std::shared_ptr<GlyphString> GlyphStringPtr;
 
@@ -70,9 +79,11 @@ namespace simgear {
 				osg::ref_ptr<osg::Vec2Array> _texcoords;
 				osg::ref_ptr<osg::Vec3Array> _normals;
 				osg::ref_ptr<osg::Vec4Array> _colors;
-				osg::ref_ptr<osg::DrawElementsUInt> _bgIndices;
+				osg::ref_ptr<osg::DrawElementsUInt> _decoIndices;
 				std::vector<GlyphStringPtr> _glyphStrings;
 				GlyphStringPtr _curGlyphString;
+				std::vector<int> _glyphStartVertexIndices;
+				osg::ref_ptr<osg::Uniform> _uSelectionColor;
 		};
 
 		class PangoText: public Element {
@@ -132,20 +143,25 @@ namespace simgear {
 				void setMarkup(const std::string& markup);
 				void setForegroundColor(const std::string& colorString);
 				void setBackgroundColor(const std::string& colorString);
+				void setSelectionColor(const std::string& colorString);
 				void setFontDescription(const std::string& name);
 				void setAlignment(const std::string& align_string);
 				void setMaxWidth(int maxWidth);
 				void setMaxHeight(int maxHeight);
 				void setLineSpacing(float spacing);
+				void setSelection(int startByteIndex, int endByteIndex);
+				void clearSelection();
 
 				Alignment alignment() const { return _alignment; };
-				std::string text() { return _text; };
-				std::string markup() { return _markup; };
+				std::string text() const { return _text; };
+				std::string markup() const { return _markup; };
 				int heightForWidth(int w);
 				int widthForHeight(int h);
 				int width() const;
 				int height() const;
 				float lineSpacing() const;
+				const std::pair<int, int>& selection() const { return _selection; };
+				std::string selectedText() const;
 
 				/// Number of text lines.
 				size_t lineCount() const;
@@ -154,12 +170,13 @@ namespace simgear {
 				size_t lineLength(size_t line) const;
 
 				const SGRectf& cursorRect() const;
+				const int cursorByteIndex() const { return _cursorByteIndex; };
 				void moveCursorToPosition(const osg::Vec2& pos);
 				void moveCursorToByteIndex(int index);
 				void moveCursor(int direction);
 				void insertAtCursor(const std::string& s);
 				void removeAtCursor(int beforeOrAfter);
-				const std::string& cutSelection();
+				void removeSelection();
 
 				/**
 				* @brief map a pixel location to the closest possible cursor location in this text
@@ -190,6 +207,7 @@ namespace simgear {
 				std::string _markup;
 				int _cursorByteIndex = 0;
 				int _cursorTrailing = 0;
+				std::pair<int, int> _selection = {-1, -1};
 				bool _dirty = false;
 		};
 	} // namespace canvas
