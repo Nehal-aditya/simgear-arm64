@@ -143,6 +143,7 @@ namespace simgear {
 				void setMarkup(const std::string& markup);
 				void setForegroundColor(const std::string& colorString);
 				void setBackgroundColor(const std::string& colorString);
+				void setLineColor(const std::string& colorString);
 				void setSelectionColor(const std::string& colorString);
 				void setFontDescription(const std::string& name);
 				void setAlignment(const std::string& align_string);

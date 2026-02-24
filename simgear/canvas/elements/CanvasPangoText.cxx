@@ -248,14 +248,12 @@ namespace simgear {
 			// have the same font, color, etc. for all their glyphs, not all glyphs of the font might fit onto
 			// the same texture, thus there can be multiple osgText::GlyphTextures for one PangoGlyphString.
 			// We create a GlyphString for every GlyphTexture.
-			state.applyTextureAttribute(0, _glyphStrings[0]->texture);
-			_decoIndices->draw(state, false);
-
 			for (auto g: _glyphStrings) {
 				state.applyTextureAttribute(0, g->texture);
 				g->bgindices->draw(state, false);
 				g->indices->draw(state, false);
 			}
+			_decoIndices->draw(state, false);
 
 		}
 
@@ -280,6 +278,7 @@ namespace simgear {
 			setFontDescription("LiberationSans Normal Normal 14px");
 			setForegroundColor("#000f");
 			setBackgroundColor("#0000");
+			setLineColor("#000f");
 			setSelectionColor("#58ff");
 		}
 
@@ -309,6 +308,7 @@ namespace simgear {
 			}
 			addStyle("foreground-color", "color", &PangoText::setForegroundColor);
 			addStyle("background-color", "color", &PangoText::setBackgroundColor);
+			addStyle("line-color", "color", &PangoText::setLineColor);
 			addStyle("selection-color", "color", &PangoText::setSelectionColor);
 			addStyle("markup", "", &PangoText::setMarkup);
 			addStyle("text", "", &PangoText::setText);
@@ -350,12 +350,17 @@ namespace simgear {
 
 		void PangoText::setForegroundColor(const std::string& colorString) {
 			setColor(PANGO_RENDER_PART_FOREGROUND, colorString);
-			_dirty = true;
+			setLineColor(colorString);
 		}
 
 		void PangoText::setBackgroundColor(const std::string& colorString) {
 			setColor(PANGO_RENDER_PART_BACKGROUND, colorString);
-			_dirty = true;
+		}
+
+		void PangoText::setLineColor(const std::string& colorString) {
+			setColor(PANGO_RENDER_PART_OVERLINE, colorString);
+			setColor(PANGO_RENDER_PART_STRIKETHROUGH, colorString);
+			setColor(PANGO_RENDER_PART_UNDERLINE, colorString);
 		}
 
 		void PangoText::setSelectionColor(const std::string& colorString) {
