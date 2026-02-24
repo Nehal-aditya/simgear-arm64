@@ -18,83 +18,19 @@
 #include <simgear/canvas/canvas_fwd.hxx>
 #include "PangoFontMapOSG.hxx"
 
-PangoFontMetrics* pango_font_metrics_new();
-
-struct FontOSG {
-	PangoFont parent_instance;
-	PangoFontDescription* desc;
-};
-//! Another internal-use-only struct for interfacing with Pango. Ignore this.
-struct FontOSGClass {
-	PangoFontClass parent_class;
-};
-
-PangoFontDescription* font_osg_describe_absolute(PangoFont* font);
-
 class PangoFontOSG {
 	public:
 		PangoFontOSG(PangoFontMapOSG* fontmap, const PangoFontDescription *desc);
 		~PangoFontOSG();
 		static PangoFontOSG* getFont(PangoFont* font);
 		static PangoFontOSG* getFont(const std::string& desc);
-
-		static PangoFontMetrics* c_get_metrics(PangoFont* font, PangoLanguage* language) {
-			PangoFontOSG* instance = getFont(font);
-			if (!instance) {
-				return nullptr;
-			}
-			return instance->get_metrics(language);
-		}
-		static void c_get_glyph_extents(PangoFont* font, PangoGlyph glyph, PangoRectangle* ink_rect, PangoRectangle* logical_rect) {
-			PangoFontOSG* instance = getFont(font);
-			if (!instance) {
-				return;
-			}
-			instance->get_glyph_extents(glyph, ink_rect, logical_rect);
-		}
-		static PangoFontMap* c_get_font_map(PangoFont* font) {
-			PangoFontOSG* instance = getFont(font);
-			if (!instance) {
-				return nullptr;
-			}
-			return instance->get_font_map();
-		}
-		static void c_get_features(PangoFont* font, hb_feature_t* features, guint len, guint* num_features) {
-			PangoFontOSG* instance = getFont(font);
-			if (!instance) {
-				return;
-			}
-			instance->get_features(features, len, num_features);
-		}
-		static PangoCoverage* c_get_coverage(PangoFont* font, PangoLanguage* language) {
-			PangoFontOSG* instance = getFont(font);
-			if (!instance) {
-				return nullptr;
-			}
-			return instance->get_coverage(language);
-		}
-		static PangoFontDescription* c_describe_absolute(PangoFont* font) {
-			PangoFontOSG* instance = getFont(font);
-			if (!instance) {
-				return nullptr;
-			}
-			return instance->describe_absolute();
-		}
-		static hb_font_t* c_create_hb_font(PangoFont* font) {
-			PangoFontOSG* instance = getFont(font);
-			if (!instance) {
-				return nullptr;
-			}
-			return instance->create_hb_font();
-		}
-
-		PangoFontMetrics* get_metrics(PangoLanguage* language);
-		void get_glyph_extents(PangoGlyph glyph, PangoRectangle* ink_rect, PangoRectangle* logical_rect);
-		PangoFontMap* get_font_map();
-		void get_features(hb_feature_t* features, guint len, guint* num_features);
-		PangoCoverage* get_coverage(PangoLanguage* language);
-		PangoFontDescription* describe_absolute();
-		hb_font_t* create_hb_font();
+		PangoFontMetrics* getMetrics(PangoLanguage* language);
+		void getGlyphExtents(PangoGlyph glyph, PangoRectangle* ink_rect, PangoRectangle* logical_rect);
+		PangoFontMap* getFontMap();
+		void getFeatures(hb_feature_t* features, guint len, guint* num_features);
+		PangoCoverage* getCoverage(PangoLanguage* language);
+		PangoFontDescription* describeAbsolute();
+		hb_font_t* createHbFont();
 
 		unsigned short utfCodeForGlyph(PangoGlyph glyph);
 		int size() { return _size; };
@@ -110,7 +46,7 @@ class PangoFontOSG {
 	private:
 		// Stores the mapping from glyph codes as used by Pango to unicode character codes
 		std::map<PangoGlyph, unsigned short> _glyphUnicodeMap;
-		FontOSG* _pangoFont;
+		PangoFont* _pangoFont = nullptr;
 		PangoFontDescription* _pangoFontDesc;
 		std::string _descStr;
 		std::string _path;

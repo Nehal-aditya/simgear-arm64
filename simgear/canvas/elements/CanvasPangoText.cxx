@@ -287,7 +287,7 @@ namespace simgear {
 		void PangoText::redraw() {
 			_textDrawable->clear();
 			updateOffset();
-			_renderer->draw_layout(_layout);
+			_renderer->drawLayout(_layout);
 			_textDrawable->setSelection(byteIndexToCharIndex(_selection.first), byteIndexToCharIndex(_selection.second));
 		}
 
@@ -332,7 +332,7 @@ namespace simgear {
 				);
 				return false;
 			}
-			_renderer->set_color(part, color);
+			_renderer->setColor(part, color);
 			_dirty = true;
 			return true;
 		}
@@ -456,12 +456,12 @@ namespace simgear {
 			int oldHeight = pango_layout_get_height(_layout);
 			pango_layout_set_width(_layout, w);
 			pango_layout_set_height(_layout, -1);
-			_renderer->draw_layout(_layout);
+			_renderer->drawLayout(_layout);
 
 			int retval = height();
 			pango_layout_set_width(_layout, oldWidth);
 			pango_layout_set_height(_layout, oldHeight);
-			_renderer->draw_layout(_layout);
+			_renderer->drawLayout(_layout);
 			return retval;
 		}
 
@@ -470,12 +470,12 @@ namespace simgear {
 			int oldHeight = pango_layout_get_height(_layout);
 			pango_layout_set_width(_layout, -1);
 			pango_layout_set_height(_layout, h);
-			_renderer->draw_layout(_layout);
+			_renderer->drawLayout(_layout);
 
 			int retval = width();
 			pango_layout_set_width(_layout, oldWidth);
 			pango_layout_set_height(_layout, oldHeight);
-			_renderer->draw_layout(_layout);
+			_renderer->drawLayout(_layout);
 			return retval;
 		}
 

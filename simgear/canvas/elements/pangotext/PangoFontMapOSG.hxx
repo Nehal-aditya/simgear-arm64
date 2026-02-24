@@ -12,21 +12,11 @@
 #include <string>
 #include <map>
 
-#include <pango/pango-context.h>
 #include <pango/pango-font.h>
-#include <pango/pango-fontmap.h>
 
 #include <osgText/Font>
 
 class PangoFontOSG;
-
-struct FontMapOSG {
-	PangoFontMap parent_instance;
-};
-//! Another internal-use-only struct for interfacing with Pango. Ignore this.
-struct FontMapOSGClass {
-	PangoFontMapClass class_instance;
-};
 
 class PangoFontMapOSG {
 	public:
@@ -39,33 +29,12 @@ class PangoFontMapOSG {
 
 		~PangoFontMapOSG();
 
-		static void c_list_families(PangoFontMap* fontmap, PangoFontFamily*** families, int* n_families) {
-			PangoFontMapOSG* fontmapOSG = instance();
-			if (!fontmapOSG) {
-				return;
-			}
-			fontmapOSG->list_families(families, n_families);
-		};
-		static PangoFont* c_load_font(PangoFontMap* fontmap, PangoContext* context, const PangoFontDescription* desc) {
-			PangoFontMapOSG* fontmapOSG = instance();
-			if (!fontmapOSG) {
-				return nullptr;
-			}
-			return fontmapOSG->load_font(context, desc);
-		};
-		static PangoFontset* c_load_fontset(PangoFontMap* fontmap, PangoContext* context, const PangoFontDescription* desc, PangoLanguage* language) {
-			PangoFontMapOSG* fontmapOSG = instance();
-			if (!fontmapOSG) {
-				return nullptr;
-			}
-			return fontmapOSG->load_fontset(context, desc, language);
-		};
+		void rescan();
 
-		PangoFont* load_font(PangoContext* context, const PangoFontDescription* desc);
-		PangoFontset* load_fontset(PangoContext* context, const PangoFontDescription* desc, PangoLanguage* language);
-		void list_families(PangoFontFamily*** families, int* n_families);
+		PangoFont* loadFont(PangoContext* context, const PangoFontDescription* desc);
+		void listFamilies(PangoFontFamily*** families, int* n_families);
 
-		std::string path_for_description(const PangoFontDescription* desc);
+		std::string pathForDescription(const PangoFontDescription* desc);
 
 		PangoFontMap* gobj() {
 			return _fontmap;
@@ -74,7 +43,7 @@ class PangoFontMapOSG {
 	private:
 		PangoFontMap* _fontmap;
 		PangoFontMapOSG();
-		std::map<std::string, PangoFontOSG*> _fontCache;
+		std::map< std::string, std::shared_ptr<PangoFontOSG> > _fontCache;
 };
 
 #endif // PANGO_FONT_MAP_OSG_HXX

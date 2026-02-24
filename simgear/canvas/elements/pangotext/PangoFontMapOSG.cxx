@@ -10,7 +10,6 @@
 
 #include <glib-object.h>
 #include <pango/pango-fontmap.h>
-#include <pango/pango-fontset-simple.h>
 
 #include <simgear/props/props.hxx>
 #include <simgear/props/props_io.hxx>
@@ -18,103 +17,73 @@
 #include "PangoFontMapOSG.hxx"
 #include "PangoFontOSG.hxx"
 
-G_DEFINE_TYPE(FontMapOSG, font_map_osg, PANGO_TYPE_FONT_MAP);
-#define TYPE_FONT_MAP_OSG (font_map_osg_get_type())
-#define FONT_MAP_OSG(obj) (G_TYPE_CHECK_INSTANCE_CAST((obj), TYPE_FONT_MAP_OSG, FontMapOSG))
-#define IS_FONT_MAP_OSG(object) (G_TYPE_CHECK_INSTANCE_TYPE((object), TYPE_FONT_MAP_OSG))
+struct _PangoFontMapOSG {
+	PangoFontMap parent_instance;
+};
+struct _PangoFontMapOSGClass {
+	PangoFontMapClass class_instance;
+};
+
+G_DEFINE_TYPE(_PangoFontMapOSG, pango_font_map_osg, PANGO_TYPE_FONT_MAP);
+#define PANGO_TYPE_FONT_MAP_OSG (pango_font_map_osg_get_type())
+#define PANGO_FONT_MAP_OSG(obj) (G_TYPE_CHECK_INSTANCE_CAST((obj), PANGO_TYPE_FONT_MAP_OSG, _PangoFontMapOSG))
+#define IS_PANGO_FONT_MAP_OSG(object) (G_TYPE_CHECK_INSTANCE_TYPE((object), PANGO_TYPE_FONT_MAP_OSG))
 
 static GObjectClass* _pangoClass = 0;
 
-void font_map_osg_init(FontMapOSG* priv) {
+static void pango_font_map_osg_init(_PangoFontMapOSG* priv) {
 }
 
-void font_map_osg_finalize(GObject* object) {
-	// FontMap* priv = FONT_MAP(object);
+static void pango_font_map_osg_finalize(GObject* object) {
 	G_OBJECT_CLASS(_pangoClass)->finalize(object);
 }
 
-PangoFont* load_font(PangoFontMap* fontmap, PangoContext* context, const PangoFontDescription* desc) {
-	return PangoFontMapOSG::c_load_font(fontmap, context, desc);
-}
-void list_families(PangoFontMap* fontmap, PangoFontFamily*** families, int* n_families) {
-	PangoFontMapOSG::c_list_families(fontmap, families, n_families);
-}
+static void pango_font_map_osg_list_families(PangoFontMap* fontmap, PangoFontFamily*** families, int* n_families) {
+	PangoFontMapOSG* fontmapOSG = PangoFontMapOSG::instance();
+	if (!fontmapOSG) {
+		return;
+	}
+	fontmapOSG->listFamilies(families, n_families);
+};
+static PangoFont* pango_font_map_osg_load_font(PangoFontMap* fontmap, PangoContext* context, const PangoFontDescription* desc) {
+	PangoFontMapOSG* fontmapOSG = PangoFontMapOSG::instance();
+	if (!fontmapOSG) {
+		return nullptr;
+	}
+	return fontmapOSG->loadFont(context, desc);
+};
 
-void font_map_osg_class_init(FontMapOSGClass* klass) {
+static void pango_font_map_osg_class_init(_PangoFontMapOSGClass* klass) {
 	GObjectClass* object_class = G_OBJECT_CLASS(klass);
-	object_class->finalize = font_map_osg_finalize;
+	object_class->finalize = pango_font_map_osg_finalize;
 	PangoFontMapClass* font_map_class = PANGO_FONT_MAP_CLASS(klass);
 	_pangoClass = static_cast<GObjectClass*>(g_type_class_peek_parent(klass));
-	font_map_class->list_families = &PangoFontMapOSG::c_list_families;
-	font_map_class->load_font = &load_font;
-	//font_map_class->load_fontset = &PangoFontMapOSG::c_load_fontset;
+	font_map_class->list_families = &pango_font_map_osg_list_families;
+	font_map_class->load_font = &pango_font_map_osg_load_font;
 	font_map_class->shape_engine_type = "PangoRendererCanvas";
 }
 
 PangoFontMapOSG::PangoFontMapOSG() {
-	_fontmap = PANGO_FONT_MAP(static_cast<FontMapOSG*>(g_object_new(TYPE_FONT_MAP_OSG, 0)));
+	_fontmap = PANGO_FONT_MAP(static_cast<_PangoFontMapOSG*>(g_object_new(PANGO_TYPE_FONT_MAP_OSG, 0)));
+	rescan();
 }
 
 PangoFontMapOSG::~PangoFontMapOSG() {
 }
 
-PangoFont* PangoFontMapOSG::load_font(PangoContext* context, const PangoFontDescription* desc) {
+void PangoFontMapOSG::rescan() {
+}
+
+PangoFont* PangoFontMapOSG::loadFont(PangoContext* context, const PangoFontDescription* desc) {
 	char* str = pango_font_description_to_string(desc);
 	if (!_fontCache.count(str)) {
-		_fontCache[str] = new PangoFontOSG(this, desc);
+		_fontCache[str] = std::make_shared<PangoFontOSG>(this, desc);
 	}
 	PangoFont* ret = _fontCache[str]->gobj();
 	return ret;
 }
 
-PangoFontset* PangoFontMapOSG::load_fontset(PangoContext* context, const PangoFontDescription* desc, PangoLanguage* language) {
-	/*PangoFontsetSimple* fontset = pango_fontset_simple_new(language);
-	PangoFontDescription* tmp_desc = pango_font_description_copy_static(desc);
-
-	const char* family = pango_font_description_get_family(desc);
-	char** families = g_strsplit(family ? family : "", ",", -1);
-
-	for (int i = 0; families[i]; i++) {
-		char **aliases;
-		int n_aliases;
-		PangoFont *font;
-
-		pango_lookup_aliases (family, &aliases, &n_aliases);
-
-		if (n_aliases) {
-			for (j = 0; j < n_aliases; j++) {
-				pango_font_description_set_family_static(desc, aliases[j]);
-				font = pango_font_map_load_font(fontmap, context, desc);
-				if (font) {
-					pango_fontset_simple_append(fonts, font);
-				}
-			}
-		} else {
-			pango_font_description_set_family_static((PangoFontDescription*)desc, family);
-			font = load_font(context, desc);
-			if (font) {
-				pango_fontset_simple_append(fontset, font);
-			}
-		}
-	}
-	g_strfreev (families);
-
-	return PANGO_FONTSET(fontset);*/
-        char *str = pango_font_description_to_string(desc);
-        //const char* lang = pango_language_to_string(language);
-        g_free(str);
-        auto fontset = pango_fontset_simple_new(language);
-        pango_fontset_simple_append(fontset, load_font(context, desc));
-        return PANGO_FONTSET(fontset);
-}
-
-std::string PangoFontMapOSG::path_for_description(const PangoFontDescription* desc) {
-	/*const SGPath fontPath = simgear::ResourceManager::instance()->findPath("Fonts/Noto/NotoSans-Regular.ttf");
-	if (fontPath.isNull()) {
-		SG_LOG(SG_IO, SG_ALERT, "PangoFontMapOSG couldn't find fontmap file '" << fontPath.utf8Str());
-		return "";
-	}
-	return fontPath.utf8Str();*/
+std::string PangoFontMapOSG::pathForDescription(const PangoFontDescription* desc) {
 	std::string family = pango_font_description_get_family(desc);
 	PangoStyle style = pango_font_description_get_style(desc);
 	PangoWeight weight = pango_font_description_get_weight(desc);
@@ -139,7 +108,7 @@ std::string PangoFontMapOSG::path_for_description(const PangoFontDescription* de
 	return path;
 }
 
-void PangoFontMapOSG::list_families(PangoFontFamily*** families, int* n_families) {
+void PangoFontMapOSG::listFamilies(PangoFontFamily*** families, int* n_families) {
 	const SGPath fontmapXMLPath = simgear::ResourceManager::instance()->findPath("Fonts/fontmap.xml");
 	if (fontmapXMLPath.isNull()) {
 		SG_LOG(SG_IO, SG_ALERT, "PangoFontMapOSG couldn't find fontmap file 'Fonts/fontmap.xml'");

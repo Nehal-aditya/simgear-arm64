@@ -19,37 +19,70 @@
 #include "PangoFontOSG.hxx"
 #include "pango-utils.hxx"
 
-G_DEFINE_TYPE(Renderer, renderer, PANGO_TYPE_RENDERER);
-#define TYPE_RENDERER (renderer_get_type())
-#define RENDERER(obj) (G_TYPE_CHECK_INSTANCE_CAST((obj), TYPE_RENDERER, Renderer))
+typedef struct _LineState LineState;
+struct _PangoRendererPrivate {
+	PangoColor color[PANGO_N_RENDER_PARTS];
+	gboolean color_set[PANGO_N_RENDER_PARTS];
+	guint16 alpha[PANGO_N_RENDER_PARTS];
+
+	PangoLayoutLine *line;
+	LineState *line_state;
+	PangoOverline overline;
+};
+
+struct _PangoRendererCanvas {
+	PangoRenderer parent_instance;
+};
+struct _PangoRendererCanvasClass {
+	PangoRendererClass class_instance;
+};
+
+G_DEFINE_TYPE(_PangoRendererCanvas, pango_renderer_canvas, PANGO_TYPE_RENDERER);
+#define PANGO_TYPE_RENDERER_CANVAS (pango_renderer_canvas_get_type())
+#define PANGO_RENDERER_CANVAS(obj) (G_TYPE_CHECK_INSTANCE_CAST((obj), PANGO_TYPE_RENDERER_CANVAS, _PangoRendererCanvas))
 static GObjectClass* _pangoClass = 0;
 
-void renderer_finalize(GObject* object) {
-	// Renderer* priv = RENDERER(object);
+static void pango_renderer_canvas_finalize(GObject* object) {
 	G_OBJECT_CLASS(_pangoClass)->finalize(object);
 }
 
-void renderer_init(Renderer* priv) {
+static void pango_renderer_canvas_init(_PangoRendererCanvas* priv) {
 }
 
-void renderer_class_init(RendererClass* klass) {
+static void pango_renderer_canvas_draw_glyphs(PangoRenderer* renderer, PangoFont* font, PangoGlyphString* glyphstring, int x, int y) {
+	PangoRendererCanvas* rendererCanvas = PangoRendererCanvas::getRenderer(renderer);
+	if (!rendererCanvas) {
+		return;
+	}
+	rendererCanvas->drawGlyphs(font, glyphstring, x, y);
+};
+static void pango_renderer_canvas_begin(PangoRenderer* renderer) {
+	PangoRendererCanvas* rendererCanvas = PangoRendererCanvas::getRenderer(renderer);
+	if (!rendererCanvas) {
+		return;
+	}
+	rendererCanvas->begin();
+}
+static void pango_renderer_canvas_draw_trapezoid(PangoRenderer* renderer, PangoRenderPart part, double y1, double x11, double x21, double y2, double x12, double x22) {
+	PangoRendererCanvas* rendererCanvas = PangoRendererCanvas::getRenderer(renderer);
+	if (!rendererCanvas) {
+		return;
+	}
+	rendererCanvas->drawTrapezoid(part, y1, x11, x21, y2, x12, x22);
+}
+
+
+void pango_renderer_canvas_class_init(_PangoRendererCanvasClass* klass) {
 	GObjectClass* object_class = G_OBJECT_CLASS(klass);
-	object_class->finalize = renderer_finalize;
+	object_class->finalize = pango_renderer_canvas_finalize;
 	PangoRendererClass* renderer_class = PANGO_RENDERER_CLASS(klass);
 	_pangoClass = static_cast<GObjectClass*>(g_type_class_peek_parent(klass));
-	renderer_class->begin = &PangoRendererCanvas::c_begin;
-	renderer_class->draw_glyphs = &PangoRendererCanvas::c_draw_glyphs;
-	renderer_class->draw_trapezoid = &PangoRendererCanvas::c_draw_trapezoid;
+	renderer_class->begin = &pango_renderer_canvas_begin;
+	renderer_class->draw_glyphs = &pango_renderer_canvas_draw_glyphs;
+	renderer_class->draw_trapezoid = &pango_renderer_canvas_draw_trapezoid;
 }
 
 std::map<PangoRenderer*, PangoRendererCanvas*> PangoRendererCanvas::_rendererMap;
-
-
-// Helper to be able to print osg::Vec4i through SG_LOG
-std::ostream& operator<<(std::ostream& os, const osg::Vec4f& v) {
-	os << "[" << v.r() << ", " << v.g() << ", " << v.b() << ", " << v.a() << "]";
-	return os;
-}
 
 PangoRendererCanvas* PangoRendererCanvas::getRenderer(PangoRenderer* renderer) {
 	if (_rendererMap.count(renderer)) {
@@ -62,7 +95,7 @@ PangoRendererCanvas* PangoRendererCanvas::getRenderer(PangoRenderer* renderer) {
 PangoRendererCanvas::PangoRendererCanvas(simgear::canvas::PangoText* el, PangoLayout* layout):
 	_el(el)
 {
-	_renderer = PANGO_RENDERER(static_cast<Renderer*>(g_object_new(TYPE_RENDERER, 0)));
+	_renderer = PANGO_RENDERER(static_cast<_PangoRendererCanvas*>(g_object_new(PANGO_TYPE_RENDERER_CANVAS, 0)));
 	_rendererMap[_renderer] = this;
 }
 PangoRendererCanvas::~PangoRendererCanvas() {
@@ -70,11 +103,11 @@ PangoRendererCanvas::~PangoRendererCanvas() {
 	g_object_unref(_renderer);
 }
 
-void PangoRendererCanvas::set_color(PangoRenderPart renderPart, osg::Vec4f color) {
+void PangoRendererCanvas::setColor(PangoRenderPart renderPart, osg::Vec4f color) {
 	_colorMap[renderPart] = color;
 }
 
-osg::Vec4f PangoRendererCanvas::get_color(PangoRenderPart renderPart) {
+osg::Vec4f PangoRendererCanvas::getColor(PangoRenderPart renderPart) {
 	PangoColor* color = pango_renderer_get_color(_renderer, renderPart);
 	float alpha = pango_renderer_get_alpha(_renderer, renderPart);
 
@@ -99,7 +132,7 @@ void PangoRendererCanvas::begin() {
 }
 
 // Draws a span of glyphs that share the same style (font, color, etc.) and are on the same line
-void PangoRendererCanvas::draw_glyphs(PangoFont* pangoFont, PangoGlyphString* glyphs, int x, int y) {
+void PangoRendererCanvas::drawGlyphs(PangoFont* pangoFont, PangoGlyphString* glyphs, int x, int y) {
 	if (!pangoFont) {
 		SG_LOG(SG_GUI, SG_DEV_WARN, "PangoRendererCanvas::draw_glyphs got null font !");
 		return;
@@ -119,7 +152,7 @@ void PangoRendererCanvas::draw_glyphs(PangoFont* pangoFont, PangoGlyphString* gl
 	PangoRectangle overall_rect;
 	pango_layout_line_get_extents(_renderer->priv->line, NULL, &overall_rect);
 
-	auto fgcolor = get_color(PANGO_RENDER_PART_FOREGROUND);
+	auto fgcolor = getColor(PANGO_RENDER_PART_FOREGROUND);
 
 	osgText::GlyphTexture* currentFontTexture = nullptr;
 
@@ -146,7 +179,7 @@ void PangoRendererCanvas::draw_glyphs(PangoFont* pangoFont, PangoGlyphString* gl
 			}
 
 			PangoRectangle* glyph_extents = new PangoRectangle;
-			font->get_glyph_extents(gi->glyph, glyph_extents, nullptr);
+			font->getGlyphExtents(gi->glyph, glyph_extents, nullptr);
 			float width = glyph_extents->width / (float)PANGO_SCALE;
 			float height = glyph_extents->height / (float)PANGO_SCALE;
 			float x_offset = glyph_extents->x / (float)PANGO_SCALE;
@@ -183,7 +216,7 @@ void PangoRendererCanvas::draw_glyphs(PangoFont* pangoFont, PangoGlyphString* gl
 			maxtc.y() += fVertTCMargin;
 
 			_el->getTextDrawable()->addGlyph(left, bottom, right, top, mintc, maxtc);
-			draw_rectangle(
+			drawRectangle(
 				PANGO_RENDER_PART_BACKGROUND,
 				x + x_position, y + overall_rect.y,
 				gi->geometry.width, overall_rect.height
@@ -194,8 +227,8 @@ void PangoRendererCanvas::draw_glyphs(PangoFont* pangoFont, PangoGlyphString* gl
 	_el->getTextDrawable()->endGlyphString();
 }
 
-void PangoRendererCanvas::draw_rectangle(PangoRenderPart part, double x, double y, double width, double height) {
-	osg::Vec4f color = get_color(part);
+void PangoRendererCanvas::drawRectangle(PangoRenderPart part, double x, double y, double width, double height) {
+	osg::Vec4f color = getColor(part);
 	x /= PANGO_SCALE;
 	y /= PANGO_SCALE;
 	width /= PANGO_SCALE;
@@ -213,13 +246,13 @@ void PangoRendererCanvas::draw_rectangle(PangoRenderPart part, double x, double 
 }
 
 // Draws a trapezoid. Used by Pango to draw strikethrough, underline and overline
-void PangoRendererCanvas::draw_trapezoid(PangoRenderPart part, double y1, double x11, double x21, double y2, double x12, double x22) {
+void PangoRendererCanvas::drawTrapezoid(PangoRenderPart part, double y1, double x11, double x21, double y2, double x12, double x22) {
 	SG_LOG(SG_GUI, SG_ALERT, "PangoRendererCanvas::draw_trapezoid part=" << part << " y1" << y1 << " x11 " << x11 << " y2 " << y2 << " x22 " << x22);
 	// We handle background ourselves, so ignore Pango's background drawing calls
 	if (part == PANGO_RENDER_PART_BACKGROUND) {
 		return;
 	}
-	osg::Vec4f color = get_color(part);
+	osg::Vec4f color = getColor(part);
 
 	float xOff = _el->_offset.x();
 	float yOff = _el->_offset.y();

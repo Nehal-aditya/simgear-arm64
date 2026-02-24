@@ -6,10 +6,31 @@
  * @brief Various utility functions for interfacing with Pango
  */
 
+#include <map>
+
 #include "pango-utils.hxx"
 #include <pango/pango-font.h>
 
 namespace Pango {
+	static const std::map<PangoRenderPart, std::string> EnumMapRendererPart = {
+		{PANGO_RENDER_PART_FOREGROUND, "foreground"},
+		{PANGO_RENDER_PART_BACKGROUND, "background"},
+		{PANGO_RENDER_PART_UNDERLINE, "underline"},
+		{PANGO_RENDER_PART_STRIKETHROUGH, "strikethrough"},
+		{PANGO_RENDER_PART_OVERLINE, "overline"},
+	};
+	static const std::map<PangoWeight, std::string> EnumMapWeight = {
+		{PANGO_WEIGHT_THIN, "Thin"},
+		{PANGO_WEIGHT_LIGHT, "Light"},
+		{PANGO_WEIGHT_NORMAL, "Normal"},
+		{PANGO_WEIGHT_MEDIUM, "Medium"},
+		{PANGO_WEIGHT_BOLD, "Bold"},
+	};
+	static const std::map<PangoStyle, std::string> EnumMapStyle = {
+		{PANGO_STYLE_NORMAL, "Normal"},
+		{PANGO_STYLE_ITALIC, "Italic"},
+	};
+
 	std::string enumToString(PangoRenderPart part) {
 		auto it = EnumMapRendererPart.find(part);
 		if (it != EnumMapRendererPart.end()) {
