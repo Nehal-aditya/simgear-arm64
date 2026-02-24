@@ -85,10 +85,10 @@ namespace simgear {
 			);
 			stateSet->setMode(GL_BLEND, osg::StateAttribute::ON);
 			stateSet->setMode(GL_CULL_FACE, osg::StateAttribute::OFF);
-			
+
 			stateSet->addUniform(new osg::Uniform("glyphTexture", 0));
 			stateSet->addUniform(_uSelectionColor);
-			
+
 			auto program = new SGProgram;
 			auto vs = new osg::Shader(osg::Shader::VERTEX);
 			if (simgear::loadShaderFromDataFile(vs, "Shaders/Canvas/pangotext.vert")) {
@@ -172,7 +172,7 @@ namespace simgear {
 		void PangoTextDrawable::beginGlyphString(osgText::GlyphTexture* texture, const osg::Vec4& color) {
 			_curGlyphString = std::make_shared<GlyphString>(texture, color);
 		}
-		
+
 		void PangoTextDrawable::endGlyphString() {
 			if (!_curGlyphString) {
 				return;
@@ -482,7 +482,7 @@ namespace simgear {
 			pango_layout_set_width(_layout, -1);
 			pango_layout_set_height(_layout, h);
 			_renderer->draw_layout(_layout);
-			
+
 			int retval = width();
 			pango_layout_set_width(_layout, oldWidth);
 			pango_layout_set_height(_layout, oldHeight);
@@ -555,7 +555,7 @@ namespace simgear {
 			_cursorByteIndex = posToByteIndex(pos);
 			moveCursorToByteIndex(_cursorByteIndex);
 		}
-		
+
 		void PangoText::moveCursorToByteIndex(int index) {
 			index = std::clamp(index, 0, (int)_text.size());
 			_cursorRect = byteIndexToCursorRect(index);
@@ -589,7 +589,7 @@ namespace simgear {
 			_cursorRect = byteIndexToCursorRect(_cursorByteIndex);
 			_cursorTrailing = newTrailing;
 		}
-		
+
 		void PangoText::insertAtCursor(const std::string& s) {
 			_text.insert(_cursorByteIndex, s);
 			setText(_text);
@@ -629,7 +629,7 @@ namespace simgear {
 			moveCursorToByteIndex(start);
 			_selection = {-1, -1};
 		}
-		
+
 		/**
 		* @brief map a pixel location to the closest possible cursor location in this text
 		* @param pos Pixel location of e.g. a mouse click, to find the closest cursor location (i.e. character boundary) for
@@ -661,7 +661,7 @@ namespace simgear {
 			}
 			PangoRectangle rect;
 			pango_layout_get_pixel_extents(_layout, nullptr, &rect);
-			
+
 			int lineHeight;
 			pango_layout_line_get_height(pango_layout_get_line_readonly(_layout, 0), &lineHeight);
 			lineHeight /= PANGO_SCALE;
@@ -702,4 +702,3 @@ namespace simgear {
 		}
 	} // namespace canvas
 } // namespace simgear
-

@@ -173,5 +173,3 @@ void PangoFontMapOSG::list_families(PangoFontFamily*** families, int* n_families
 	}
 	*n_families = familyNames.size();
 }
-
-

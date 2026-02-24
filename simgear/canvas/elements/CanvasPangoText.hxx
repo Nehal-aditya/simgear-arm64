@@ -102,7 +102,7 @@ namespace simgear {
 				};
 
 				friend Alignment operator+(Alignment left, Alignment right) {
-					return 
+					return
 						static_cast<Alignment>(
 							static_cast<std::underlying_type<Alignment>::type>(left) |
 							static_cast<std::underlying_type<Alignment>::type>(right)
@@ -110,7 +110,7 @@ namespace simgear {
 				}
 
 				friend Alignment operator-(Alignment left, Alignment right) {
-					return 
+					return
 						static_cast<Alignment>(
 							static_cast<std::underlying_type<Alignment>::type>(left) &
 							~(static_cast<std::underlying_type<Alignment>::type>(right))
@@ -118,7 +118,7 @@ namespace simgear {
 				}
 
 				friend bool operator&(Alignment left, Alignment right) {
-					return 
+					return
 						static_cast<Alignment>(
 							static_cast<std::underlying_type<Alignment>::type>(left) &
 							static_cast<std::underlying_type<Alignment>::type>(right)

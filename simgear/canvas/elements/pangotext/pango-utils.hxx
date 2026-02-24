@@ -32,7 +32,7 @@ namespace Pango {
 	std::string enumToString(PangoRenderPart part);
 	std::string enumToString(PangoWeight weight);
 	std::string enumToString(PangoStyle style);
-	
+
 	typedef struct Point {
 		double x, y;
 	} Point;

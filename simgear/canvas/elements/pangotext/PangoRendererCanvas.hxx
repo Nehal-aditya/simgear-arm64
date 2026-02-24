@@ -104,5 +104,5 @@ class PangoRendererCanvas {
 		simgear::canvas::PangoText* _el;
 		PangoRenderer* _renderer;
 };
-		
+
 #endif

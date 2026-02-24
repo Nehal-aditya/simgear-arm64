@@ -110,7 +110,7 @@ class PangoFontOSG {
 
 		unsigned short utfCodeForGlyph(PangoGlyph glyph);
 		int size() { return _size; };
-		
+
 		// If loading the font through both OSG and HarfBuzz was successful, the font is valid.
 		bool valid() {
 			return _osgFont && _hbFont;

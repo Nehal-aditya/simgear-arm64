@@ -137,7 +137,7 @@ void PangoRendererCanvas::draw_glyphs(PangoFont* pangoFont, PangoGlyphString* gl
 	auto fgcolor = get_color(PANGO_RENDER_PART_FOREGROUND);
 
 	osgText::GlyphTexture* currentFontTexture = nullptr;
-	
+
 	for (int i = 0; i < glyphs->num_glyphs; i++) {
 		PangoGlyphInfo *gi = &glyphs->glyphs[i];
 		Pango::Point p = Pango::to_device(
@@ -145,7 +145,7 @@ void PangoRendererCanvas::draw_glyphs(PangoFont* pangoFont, PangoGlyphString* gl
 			x + x_position + gi->geometry.x_offset,
 			y + gi->geometry.y_offset
 		);
-		
+
 		{
 			unsigned short charcode = font->utfCodeForGlyph(gi->glyph);
 			auto osgGlyph = font->_osgFont->getGlyph({fontSize, fontSize}, charcode);
@@ -159,7 +159,7 @@ void PangoRendererCanvas::draw_glyphs(PangoFont* pangoFont, PangoGlyphString* gl
 				currentFontTexture = glyphInfo->texture;
 				_el->getTextDrawable()->beginGlyphString(currentFontTexture, fgcolor);
 			}
-			
+
 			PangoRectangle* glyph_extents = new PangoRectangle;
 			font->get_glyph_extents(gi->glyph, glyph_extents, nullptr);
 			float width = glyph_extents->width / (float)PANGO_SCALE;
@@ -238,7 +238,7 @@ void PangoRendererCanvas::draw_trapezoid(PangoRenderPart part, double y1, double
 
 	float xOff = _el->_offset.x();
 	float yOff = _el->_offset.y();
-	
+
 	osg::ref_ptr<osg::Vec3Array> vertices = new osg::Vec3Array(6);
 	(*vertices)[0].set(x11 + xOff, y1 + yOff, 0);
 	(*vertices)[1].set(x12 + xOff, y2 + yOff, 0);
@@ -249,4 +249,3 @@ void PangoRendererCanvas::draw_trapezoid(PangoRenderPart part, double y1, double
 
 	_el->getTextDrawable()->addTrapezoid(part, vertices, color);
 }
-

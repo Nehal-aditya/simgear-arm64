@@ -297,4 +297,3 @@ PangoFont* PangoFontOSG::gobj() {
 	g_object_ref(_pangoFont);
 	return PANGO_FONT(_pangoFont);
 }
-

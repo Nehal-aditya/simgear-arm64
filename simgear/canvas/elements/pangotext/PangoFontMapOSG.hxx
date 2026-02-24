@@ -78,7 +78,7 @@ class PangoFontMapOSG {
 		void list_families(PangoFontFamily*** families, int* n_families);
 
 		std::string path_for_description(const PangoFontDescription* desc);
-		
+
 		PangoFontMap* gobj() {
 			return _fontmap;
 		}
