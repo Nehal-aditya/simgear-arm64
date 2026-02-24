@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// SPDX-FileCopyrightText: 2026 <thefgfseagle@gmail.com>
+// SPDX-FileCopyrightText: 2026 Frédéric Türpe <thefgfseagle@gmail.com>
 
 /**
  * @file
@@ -8,16 +8,12 @@
 
 #include <glib-object.h>
 #include <osg/Array>
-#include <pango/pango-font.h>
 #include <pango/pango-layout.h>
-#include <pango/pango-context.h>
 #include <pango/pango-renderer.h>
 
 #include <osgText/Glyph>
 
 #include <simgear/debug/logstream.hxx>
-#include <simgear/scene/util/LoadShader.hxx>
-#include <simgear/scene/util/SGProgram.hxx>
 
 #include "PangoRendererCanvas.hxx"
 #include "PangoFontOSG.hxx"

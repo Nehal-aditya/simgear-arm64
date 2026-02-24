@@ -111,7 +111,7 @@ namespace canvas
       (
         SG_GENERAL,
         SG_WARN,
-        "Group::getOrCreateChild: type missmatch! "
+        "Group::getOrCreateChild: type mismatch! "
         "('" << type << "' != '" << child->getProps()->getNameString() << "', "
         "id = '" << id << "')"
       );

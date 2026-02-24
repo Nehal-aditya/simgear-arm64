@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// SPDX-FileCopyrightText: 2026 <thefgfseagle@gmail.com>
+// SPDX-FileCopyrightText: 2026 Frédéric Türpe <thefgfseagle@gmail.com>
 
 /**
  * @file
@@ -12,7 +12,6 @@
 #include <map>
 
 #include <pango/pango-font.h>
-#include <pango/pango-fontmap.h>
 
 #include <osgText/Font>
 

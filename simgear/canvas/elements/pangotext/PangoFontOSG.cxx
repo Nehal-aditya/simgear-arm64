@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// SPDX-FileCopyrightText: 2026 <thefgfseagle@gmail.com>
+// SPDX-FileCopyrightText: 2026 Frédéric Türpe <thefgfseagle@gmail.com>
 
 /**
  * @file
@@ -219,7 +219,7 @@ void PangoFontOSG::get_glyph_extents(PangoGlyph pangoGlyph, PangoRectangle* ink_
 		if (glyph) {
 			if (ink_rect) {
 				// We need to use OSG's glyph width here because the sizes we get from HarfBuzz are a little bit smaller than
-				// the actual size of the OSG glyph, which leads to characters like i and l being almost invisble with small fonts.
+				// the actual size of the OSG glyph, which leads to characters like i and l being almost invisible with small fonts.
 
 				// HB version:
 				/*
@@ -234,7 +234,7 @@ void PangoFontOSG::get_glyph_extents(PangoGlyph pangoGlyph, PangoRectangle* ink_
 
 			if (logical_rect) {
 				// We need to use OSG's glyph width here because the sizes we get from HarfBuzz are a little bit smaller than
-				// the actual size of the OSG glyph, which leads to characters like i and l being almost invisble with small fonts.
+				// the actual size of the OSG glyph, which leads to characters like i and l being almost invisible with small fonts.
 
 				// HB version:
 				/* hb_position_t x, y;

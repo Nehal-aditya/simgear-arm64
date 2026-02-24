@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// SPDX-FileCopyrightText: 2026 <thefgfseagle@gmail.com>
+// SPDX-FileCopyrightText: 2026 Frédéric Türpe <thefgfseagle@gmail.com>
 
 /**
  * @file
@@ -11,14 +11,12 @@
 #include <glib-object.h>
 #include <pango/pango-fontmap.h>
 #include <pango/pango-fontset-simple.h>
-#include <pango/pangoft2.h>
 
 #include <simgear/props/props.hxx>
 #include <simgear/props/props_io.hxx>
 #include <simgear/misc/ResourceManager.hxx>
 #include "PangoFontMapOSG.hxx"
 #include "PangoFontOSG.hxx"
-#include "simgear/canvas/elements/pango-utils.hxx"
 
 G_DEFINE_TYPE(FontMapOSG, font_map_osg, PANGO_TYPE_FONT_MAP);
 #define TYPE_FONT_MAP_OSG (font_map_osg_get_type())

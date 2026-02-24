@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// SPDX-FileCopyrightText: 2026 <thefgfseagle@gmail.com>
+// SPDX-FileCopyrightText: 2026 Frédéric Türpe <thefgfseagle@gmail.com>
 
 /**
  * @file
@@ -9,13 +9,12 @@
 #ifndef PANGO_RENDERER_CANVAS_HXX
 #define PANGO_RENDERER_CANVAS_HXX
 
-#include "simgear/canvas/elements/pangotext/PangoFontOSG.hxx"
 #include <glib-object.h>
-#include <pango/pango-context.h>
 #include <pango/pango-layout.h>
 #include <pango/pango-renderer.h>
 
 #include <simgear/canvas/elements/CanvasPangoText.hxx>
+#include <simgear/canvas/elements/pangotext/PangoFontOSG.hxx>
 
 struct Renderer {
 	PangoRenderer parent_instance;
