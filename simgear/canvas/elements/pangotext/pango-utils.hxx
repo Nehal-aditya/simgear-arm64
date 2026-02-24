@@ -1,4 +1,12 @@
-#ifndef SIMGEAR_CANVAS_PANGO_UTILS_HXX
+// SPDX-License-Identifier: GPL-2.0-or-later
+// SPDX-FileCopyrightText: 2026 <thefgfseagle@gmail.com>
+
+/**
+ * @file
+ * @brief Various utility functions for interfacing with Pango
+ */
+
+ #ifndef SIMGEAR_CANVAS_PANGO_UTILS_HXX
 #define SIMGEAR_CANVAS_PANGO_UTILS_HXX
 
 #include <pango/pango-font.h>

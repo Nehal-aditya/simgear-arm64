@@ -1,3 +1,11 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// SPDX-FileCopyrightText: 2026 <thefgfseagle@gmail.com>
+
+/**
+ * @file
+ * @brief Various utility functions for interfacing with Pango
+ */
+
 #include "pango-utils.hxx"
 #include <pango/pango-font.h>
 
