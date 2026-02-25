@@ -243,7 +243,7 @@ macos-build:
   before_script:
     - export HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK=1
     - export HOMEBREW_NO_INSTALL_CLEANUP=1
-    - brew install ninja cmake boost c-ares ccache pango
+    - brew install ninja cmake boost c-ares ccache pango pkgconf
     - !reference [.ccache-pre_non-windows, before_script]
   script:
     - >
