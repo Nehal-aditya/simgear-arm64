@@ -18,7 +18,7 @@
 #include <simgear/canvas/CanvasSystemAdapter.hxx>
 #include <simgear/misc/ResourceManager.hxx>
 #include "PangoFontMapOSG.hxx"
-#include "simgear/canvas/elements/pango-utils.hxx"
+#include "pango-utils.hxx"
 #include "PangoFontOSG.hxx"
 
 PangoFontMetrics* pango_font_metrics_new() {
@@ -189,7 +189,7 @@ PangoFontOSG::~PangoFontOSG() {
 }
 
 PangoFontMap* PangoFontOSG::getFontMap() {
-	return PANGO_FONT_MAP(PangoFontMapOSG::instance()->gobj());
+	return PangoFontMapOSG::instance()->gobj();
 }
 
 PangoFontDescription* PangoFontOSG::describeAbsolute() {
