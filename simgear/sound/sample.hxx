@@ -258,7 +258,7 @@ public:
       * Empty constructor, can be used to read data to the systems
       * memory and not to the driver.
       */
-    SGSoundSample() = default;
+    SGSoundSample(const std::string& refname);
     virtual ~SGSoundSample () = default;
 
     /**
@@ -286,7 +286,8 @@ public:
      * @param freq Frequency of the provided data (bytes per second)
      * @param format SimGear format id of the data
      */
-    SGSoundSample( std::unique_ptr<unsigned char, decltype(free)*> data,
+    SGSoundSample( const std::string& refname,
+            std::unique_ptr<unsigned char, decltype(free)*> data,
                    int len, int freq,
                    int format = SG_SAMPLE_MONO8 );
 

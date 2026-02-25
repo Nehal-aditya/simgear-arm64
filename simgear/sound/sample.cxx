@@ -31,6 +31,8 @@
 #include <stdio.h>
 
 #include <simgear/debug/logstream.hxx>
+#include <simgear/debug/ErrorReportingCallback.hxx>
+
 #include <simgear/structure/exception.hxx>
 #include <simgear/misc/sg_path.hxx>
 #include <simgear/misc/ResourceManager.hxx>
@@ -80,24 +82,42 @@ std::string SGSoundSampleInfo::random_string()
 //
 
 // Constructor
+
+SGSoundSample::SGSoundSample( const std::string& refname)
+{
+    _refname = refname;
+}
+
 SGSoundSample::SGSoundSample(const SGPath& file) :
     _is_file(true)
 {
     _refname = file.utf8Str();
+    if (!file.exists()) {
+        simgear::reportFailure(simgear::LoadFailure::NotFound, simgear::ErrorCode::AudioFX, "SGSoundSample not found", file);
+    }
 }
 
 // Delegating constructor that goes through the ResourceManager
-SGSoundSample::SGSoundSample(const string& file, const SGPath& dir) :
-    SGSoundSample(
-        simgear::ResourceManager::instance()->findPath(file, dir))
-{ }
+SGSoundSample::SGSoundSample(const string& file, const SGPath& dir)
+{ 
+    const auto resolvedPath = simgear::ResourceManager::instance()->findPath(file, dir);
+    if (!resolvedPath.exists()) {
+        simgear::reportFailure(simgear::LoadFailure::NotFound, simgear::ErrorCode::AudioFX, 
+            "SGSoundSample not found for resource '" + file + "'", dir);
+    } else {
+        _refname = resolvedPath.utf8Str();
+        _is_file = true;    
+    }
+}
 
 // constructor
-SGSoundSample::SGSoundSample( std::unique_ptr<unsigned char, decltype(free)*> data,
+SGSoundSample::SGSoundSample( const std::string& refname,
+    std::unique_ptr<unsigned char, decltype(free)*> data,
                               int len, int freq, int format )
 {
     SG_LOG( SG_SOUND, SG_DEBUG, "In memory sounds sample" );
 
+    _refname = refname;
     _data = std::move(data);
 
     set_frequency(freq);
