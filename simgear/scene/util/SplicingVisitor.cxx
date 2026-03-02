@@ -47,11 +47,11 @@ osg::Group* SplicingVisitor::pushResultNode( osg::Group* node,
         result = copyIfNeeded(*node, children);
     } else {
         result = newNode;
-        for (NodeList::const_iterator itr = children.begin(), end = children.end();
-             itr != end;
-             ++itr)
-            result->addChild(itr->get());
+        for (auto child : children) {
+            result->addChild(child);
     }
+    }
+    
     _childStack.back().push_back(result);
     recordNewNode(node, result.get());
     return result.get();

@@ -3,9 +3,7 @@
 //
 // This file is in the Public Domain, and comes with no warranty.
 
-#ifdef HAVE_CONFIG_H
-#  include <simgear_config.h>
-#endif
+#include <simgear_config.h>
 
 #include <string.h>             // for strcmp()
 #include <math.h>
@@ -471,6 +469,15 @@ SGAnimation::SGAnimation(simgear::SGTransientModelData &modelData) :
   _name = modelData.getConfigNode()->getStringValue("name", "");
   _enableHOT = modelData.getConfigNode()->getBoolValue("enable-hot", true);
 
+  auto type = getType();
+  if (type.empty()) {
+    type = "group";
+  }
+
+  if (_name.empty()) {
+    _name = type + ":" + _configNode->getLocation().str();
+  }
+
   std::vector<SGPropertyNode_ptr> objectNames =
     modelData.getConfigNode()->getChildren("object-name");
   for (unsigned i = 0; i < objectNames.size(); ++i)
@@ -595,6 +602,8 @@ SGAnimation::apply(osg::Node* node)
     if (group) {
       osg::ref_ptr<osg::Group> animationGroup;
       installInGroup(std::string(), *group, animationGroup);
+    } else {
+      SG_LOG(SG_GENERAL, SG_WARN, "Animation '" << _name << "' does not specify any object-name and is not a group node, skipping");
     }
   } else
     node->accept(*this);
@@ -680,6 +689,11 @@ SGAnimation::installInGroup(const std::string& name, osg::Group& group,
       _installedAnimations.push_back(child);
     }
   }
+}
+
+std::string SGAnimation::getName() const
+{
+  return _name;
 }
 
 //------------------------------------------------------------------------------
@@ -994,6 +1008,7 @@ osg::Group*
 SGGroupAnimation::createAnimationGroup(osg::Group& parent)
 {
   osg::Group* group = new osg::Group;
+  group->setName(getName());
   parent.addChild(group);
   return group;
 }
@@ -1062,7 +1077,7 @@ osg::Group*
 SGTranslateAnimation::createAnimationGroup(osg::Group& parent)
 {
   SGTranslateTransform* transform = new SGTranslateTransform;
-  transform->setName("translate animation");
+  transform->setName(getName());
   if (_animationValue && !_animationValue->isConst()) {
     UpdateCallback* uc = new UpdateCallback(_condition, _animationValue);
     transform->setUpdateCallback(uc);
@@ -1812,6 +1827,7 @@ osg::Group*
 SGBillboardAnimation::createAnimationGroup(osg::Group& parent)
 {
   Transform* transform = new Transform(getConfig());
+  transform->setName(getName());
   parent.addChild(transform);
   return transform;
 }
@@ -1913,11 +1929,11 @@ osg::Group*
 SGRangeAnimation::createAnimationGroup(osg::Group& parent)
 {
   osg::Group* group = new osg::Group;
-  group->setName("range animation group");
+  group->setName(getName());
   SGSceneUserData::getOrCreateSceneUserData(group)->setLocation(getConfig()->getLocation());
 
   osg::LOD* lod = new osg::LOD;
-  lod->setName("range animation node");
+  lod->setName("lod:" + getName());
   parent.addChild(lod);
 
   lod->addChild(group, _initialValue[0], _initialValue[1]);
@@ -1952,9 +1968,10 @@ SGSelectAnimation::createAnimationGroup(osg::Group& parent)
   if (!condition)
     return new osg::Group;
   simgear::ConditionNode* cn = new simgear::ConditionNode;
-  cn->setName("select animation node");
+  cn->setName("condition:" + getName());
   cn->setCondition(condition.ptr());
   osg::Group* grp = new osg::Group;
+  grp->setName(getName());
   cn->addChild(grp);
   parent.addChild(cn);
   return grp;

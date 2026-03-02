@@ -57,6 +57,7 @@ using namespace std;
 using namespace simgear;
 using namespace osg;
 
+
 static std::tuple<int, osg::Node *>
 sgLoad3DModel_internal(const SGPath& path,
                        const osgDB::Options* options,
@@ -294,11 +295,17 @@ struct DumpOsgNode {
     friend std::ostream& operator << (std::ostream& out, const DumpOsgNode& dump)
     {
         if (!dump._node)    return out;
-        out << dump._indent << dump._node->getName() << "\n";
+        auto nm = dump._node->getName();
+        if (nm.empty()) {
+            nm = dump._node->className();
+        }
+
+        const auto bs = dump._node->getBound();
+        out << dump._indent << nm << " " << std::hex << dump._node->getNodeMask() << " r=" << std::dec << bs.radius() << "\n";
         osg::Group* group = dynamic_cast<osg::Group*>(dump._node);
         if (group) {
             for (unsigned i=0; i<group->getNumChildren(); ++i) {
-                out << DumpOsgNode(group->getChild(i), dump._indent + "    ");
+                out << DumpOsgNode(group->getChild(i), dump._indent + "--");
             }
         }
         return out;
@@ -779,7 +786,7 @@ sgLoad3DModel_internal(const SGPath& path,
             align->addChild(submodel.get());
             submodel_final = align;
         }
-        submodel_final->setName(sub_props->getStringValue("name", ""));
+        submodel_final->setName(sub_props->getStringValue("name", sub_props->getLocation().str().c_str()));
 
         SGPropertyNode *cond = sub_props->getNode("condition", false);
         if (cond) {
@@ -787,7 +794,7 @@ sgLoad3DModel_internal(const SGPath& path,
             sw->setUpdateCallback(new SGSwitchUpdateCallback(sgReadCondition(prop_root, cond)));
             group->addChild(sw.get());
             sw->addChild(submodel_final.get());
-            sw->setName("submodel condition switch");
+            sw->setName("submodel condition switch:" + cond->getLocation().str());
         } else {
             group->addChild(submodel_final.get());
         }
@@ -862,8 +869,9 @@ sgLoad3DModel_internal(const SGPath& path,
     simgear::SGTransientModelData modelData(group.get(), prop_root, options.get(), path.utf8Str());
 
     for (unsigned i = 0; i < animation_nodes.size(); ++i) {
-        if (previewMode && animation_nodes[i]->hasChild("nopreview")) {
-            PropertyList names(animation_nodes[i]->getChildren("object-name"));
+        const auto animNode = animation_nodes[i];
+        if (previewMode && animNode->hasChild("nopreview")) {
+            PropertyList names(animNode->getChildren("object-name"));
             for (unsigned int n=0; n<names.size(); ++n) {
                 removeNamedNode(group, names[n]->getStringValue());
             } // of object-names in the animation
@@ -874,7 +882,7 @@ sgLoad3DModel_internal(const SGPath& path,
             /*
              * Setup the model data for the node currently being animated.
              */
-            modelData.LoadAnimationValuesForElement(animation_nodes[i], i);
+            modelData.LoadAnimationValuesForElement(animNode, i);
 
             /// OSGFIXME: duh, why not only model?????
             SGAnimation::animate(modelData);
@@ -884,13 +892,14 @@ sgLoad3DModel_internal(const SGPath& path,
             // loading an empty osg::Node for the entire model.
             // Chosing instead to trap them there, since a single failed animation
             // isn't necessarily a reason to abandon the model load.
+
         } catch (sg_exception& e) {
             simgear::reportFailure(simgear::LoadFailure::Misconfigured, simgear::ErrorCode::XMLModelLoad,
-                                   "Couldn't load animation " + animation_nodes[i]->getNameString() + ":" + e.getFormattedMessage(),
+                                   "Couldn't load animation " + animNode->getNameString() + ":" + e.getFormattedMessage(),
                                    modelpath);
         } catch (std::exception& e) { // needed because props throws std::runtime_error sometimes
             simgear::reportFailure(simgear::LoadFailure::Misconfigured, simgear::ErrorCode::XMLModelLoad,
-                                   "Couldn't load animation " + animation_nodes[i]->getNameString() + ":" + e.what(),
+                                   "Couldn't load animation " + animNode->getNameString() + ":" + e.what(),
                                    modelpath);
         }
     }
@@ -899,6 +908,10 @@ sgLoad3DModel_internal(const SGPath& path,
 
     // restore the vertex order in case a submodel changed it.
     options->setVertexOrderXYZ(currentVertexOrderXYZ);
+
+    if (props->hasChild("debug-console")) {
+        SG_LOG(SG_GENERAL, SG_INFO, "Model " << path << " properties:\n" << DumpOsgNode(group.get()));
+    }
 
     if (!needTransform && group->getNumChildren() < 2) {
         model = group->getChild(0);
@@ -916,6 +929,7 @@ sgLoad3DModel_internal(const SGPath& path,
     }
 
     SG_LOG(SG_GENERAL, SG_DEBUG, "Model " << path << " animation count: " << animationcount);
+
 
     return std::make_tuple(animationcount, group.release());
 }

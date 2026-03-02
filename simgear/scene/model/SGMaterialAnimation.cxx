@@ -483,7 +483,7 @@ osg::Group*
 SGMaterialAnimation::createAnimationGroup(osg::Group& parent)
 {
   osg::Group* group = new osg::Group;
-  group->setName("material animation group");
+  group->setName(getName());
   SGSceneUserData::getOrCreateSceneUserData(group)->setLocation(getConfig()->getLocation());
 
   SGPropertyNode* inputRoot = getModelRoot();
@@ -621,10 +621,17 @@ SGMaterialAnimation::createAnimationGroup(osg::Group& parent)
   }
   if (getCondition()) {
     ConditionNode* cn = new ConditionNode;
+    cn->setName("material-condition:" + getConfig()->getLocation().str());
     cn->setCondition(getCondition());
+  // model group gets the unmodified children, *without* the material stateSet applied
     osg::Group* modelGroup = new osg::Group;
+    modelGroup->setName("mat-modelgroup:" + getConfig()->getLocation().str());
     group->addChild(modelGroup);
+
+  // if condition is true, ConditionNode shows its first child (with the material active)
     cn->addChild(group);
+
+  // if condition is false, ConditionNode shows its second child (without the material active)
     cn->addChild(modelGroup);
     parent.addChild(cn);
     return modelGroup;
