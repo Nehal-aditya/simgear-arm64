@@ -126,7 +126,7 @@ void PangoFontMapOSG::scanPathForFontFiles(const simgear::Dir& dir) {
 void PangoFontMapOSG::rescan() {
 	auto basePaths = simgear::ResourceManager::instance()->basePaths();
 	for (SGPath p: basePaths) {
-		scanPathForFontFiles(p);
+		scanPathForFontFiles(p / "Fonts");
 	}
 }
 
