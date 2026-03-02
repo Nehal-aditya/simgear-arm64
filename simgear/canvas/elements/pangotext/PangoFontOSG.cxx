@@ -140,29 +140,22 @@ PangoFontOSG::PangoFontOSG(PangoFontMapOSG* fontmap, const PangoFontDescription 
 	_size = Pango::getFontSize(desc);
 
 	_path = fontmap->pathForDescription(desc);
-	if (_path.empty()) {
+	if (_path.isNull()) {
 		SG_LOG(SG_GUI, SG_ALERT, "PangoFontOSG: unknown font '" << _descStr << "'");
+		_path = simgear::ResourceManager::instance()->findPath("Fonts/LiberationFonts/LiberationSans-Regular.ttf");
 		return;
 	}
 
-	SGPath absPath = simgear::ResourceManager::instance()->findPath("Fonts/" + _path);
-	if (absPath.isNull()) {
-		SG_LOG(SG_GUI, SG_ALERT, "PangoFontOSG: failed to find font file 'Fonts/" << _path << "' !");
-		_absPath = simgear::ResourceManager::instance()->findPath("Fonts/LiberationFonts/LiberationSans-Regular.ttf").utf8Str();
-	} else {
-		_absPath = absPath.utf8Str();
-	}
-
-	_osgFont = simgear::canvas::Canvas::getSystemAdapter()->getFont(_path);
+	_osgFont = osgText::readFontFile(_path.utf8Str());;
 	if (!_osgFont) {
 		SG_LOG(SG_GUI, SG_ALERT, "PangoFontOSG: OSG failed to load font from " << _path);
 	} else {
 		_osgFont->setTextureSizeHint(2048, 2048);
 	}
 
-	hb_blob_t* blob = hb_blob_create_from_file(_absPath.c_str());
+	hb_blob_t* blob = hb_blob_create_from_file(_path.c_str());
 	if (blob == hb_blob_get_empty()) {
-		SG_LOG(SG_GUI, SG_ALERT, "PangoFontOSG: hb_blob_create_from_file() failed to load font file '" << _absPath << "' !");
+		SG_LOG(SG_GUI, SG_ALERT, "PangoFontOSG: hb_blob_create_from_file() failed to load font file '" << _path << "' !");
 	}
 	hb_face_t* face = hb_face_create(blob, 0);
 	hb_blob_destroy(blob);

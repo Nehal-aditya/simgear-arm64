@@ -42,15 +42,14 @@ class PangoFontOSG {
 
 		PangoFont* gobj();
 		simgear::canvas::FontPtr _osgFont;
-		hb_font_t* _hbFont;
 	private:
+		hb_font_t* _hbFont;
 		// Stores the mapping from glyph codes as used by Pango to unicode character codes
 		std::map<PangoGlyph, unsigned short> _glyphUnicodeMap;
 		PangoFont* _pangoFont = nullptr;
 		PangoFontDescription* _pangoFontDesc;
 		std::string _descStr;
-		std::string _path;
-		std::string _absPath;
+		SGPath _path;
 		static std::map<std::string, PangoFontOSG*> _fontMap;
 		int _size;
 		PangoCoverage* _coverage;

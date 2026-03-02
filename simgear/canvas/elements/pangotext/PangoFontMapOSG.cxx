@@ -6,11 +6,16 @@
  * @brief Subclass of Pango::FontMap to load fonts from FGData, aircraft and addons through OSG
  */
 
+#include <hb-ot.h>
+#include <hb.h>
+#include <pango/pango-font.h>
 #include <set>
 
 #include <glib-object.h>
 #include <pango/pango-fontmap.h>
 
+#include <simgear/debug/debug_types.h>
+#include <simgear/misc/sg_dir.hxx>
 #include <simgear/props/props.hxx>
 #include <simgear/props/props_io.hxx>
 #include <simgear/misc/ResourceManager.hxx>
@@ -71,7 +76,58 @@ PangoFontMapOSG::PangoFontMapOSG() {
 PangoFontMapOSG::~PangoFontMapOSG() {
 }
 
+void PangoFontMapOSG::addFont(const SGPath& fontFile) {
+	if (!fontFile.isFile()) {
+		return;
+	}
+
+	hb_blob_t* blob = hb_blob_create_from_file(fontFile.c_str());
+	if (blob == hb_blob_get_empty()) {
+		SG_LOG(SG_GUI, SG_ALERT, "PangoFontMapOSG: hb_blob_create_from_file() failed to load font file '" << fontFile << "' !");
+		return;
+	}
+
+	hb_face_t* face = hb_face_create(blob, 0);
+	hb_font_t* font = hb_font_create(face);
+	
+	char rawname[128];
+	unsigned int rawnameLen = 128;
+	hb_ot_name_get_utf8(face, HB_OT_NAME_ID_FONT_FAMILY, HB_LANGUAGE_INVALID, &rawnameLen, rawname);
+	std::string name = std::string(rawname, rawnameLen);
+	float italic = hb_style_get_value(font, HB_STYLE_TAG_ITALIC);
+	float weight = hb_style_get_value(font, HB_STYLE_TAG_WEIGHT);
+
+	FontData data;
+	data.path = fontFile;
+	data.family = name;
+	data.style = italic == 0 ? PANGO_STYLE_NORMAL : PANGO_STYLE_ITALIC;
+	data.weight = weight == 1 ? PANGO_WEIGHT_BOLD : (PangoWeight)weight;
+	_fontRegistry.push_back(data);
+
+	SG_LOG(SG_GUI, SG_ALERT, data.path << " family " << data.family << " italic " << data.style << " weight " << data.weight);
+
+	hb_face_destroy(face);
+	hb_blob_destroy(blob);
+	hb_font_destroy(font);
+}
+
+void PangoFontMapOSG::scanPathForFontFiles(const simgear::Dir& dir) {
+	for (SGPath c: dir.children()) {
+		if (c.isDir()) {
+			scanPathForFontFiles(c);
+		} else {
+			if (c.lower_extension() == "ttf") {
+				addFont(c);
+			}
+		}
+	}
+}
+
 void PangoFontMapOSG::rescan() {
+	auto basePaths = simgear::ResourceManager::instance()->basePaths();
+	for (SGPath p: basePaths) {
+		scanPathForFontFiles(p);
+	}
 }
 
 PangoFont* PangoFontMapOSG::loadFont(PangoContext* context, const PangoFontDescription* desc) {
@@ -83,32 +139,19 @@ PangoFont* PangoFontMapOSG::loadFont(PangoContext* context, const PangoFontDescr
 	return ret;
 }
 
-std::string PangoFontMapOSG::pathForDescription(const PangoFontDescription* desc) {
+const SGPath& PangoFontMapOSG::pathForDescription(const PangoFontDescription* desc) const {
 	std::string family = pango_font_description_get_family(desc);
 	PangoStyle style = pango_font_description_get_style(desc);
 	PangoWeight weight = pango_font_description_get_weight(desc);
-	std::string path;
-	if (family.find("Liberation") != std::string::npos) {
-		path = "LiberationFonts/" + family + "-";
-	} else if (family.find("B612") != std::string::npos) {
-		path = "B612/" + family + "-";
-	} else {
-		// unsupported family
-		return "";
+	for (const FontData& data: _fontRegistry) {
+		if (data.family == family && data.style == style && data.weight == weight) {
+			return data.path;
+		}
 	}
-	if (weight == PANGO_WEIGHT_BOLD) {
-		path += "Bold";
-	}
-	if (style == PANGO_STYLE_ITALIC or style == PANGO_STYLE_OBLIQUE) {
-		path += "Italic";
-	} else if (weight == PANGO_WEIGHT_NORMAL and style == PANGO_STYLE_NORMAL) {
-		path += "Regular";
-	}
-	path += ".ttf";
-	return path;
+	return SGPath::nullPath();
 }
 
-void PangoFontMapOSG::listFamilies(PangoFontFamily*** families, int* n_families) {
+void PangoFontMapOSG::listFamilies(PangoFontFamily*** families, int* n_families) const {
 	const SGPath fontmapXMLPath = simgear::ResourceManager::instance()->findPath("Fonts/fontmap.xml");
 	if (fontmapXMLPath.isNull()) {
 		SG_LOG(SG_IO, SG_ALERT, "PangoFontMapOSG couldn't find fontmap file 'Fonts/fontmap.xml'");
