@@ -11,6 +11,7 @@
 
 #include <iosfwd>
 #include <vector>
+#include <set>
 
 #include <simgear/misc/sg_dir.hxx>
 #include <simgear/misc/sg_path.hxx>
@@ -49,6 +50,7 @@ public:
      * add a simple fixed resource location, to resolve against
      */
     void addBasePath(const SGPath& aPath, Priority aPriority = PRIORITY_DEFAULT);
+    std::set<SGPath> basePaths();
 
     /**
      *

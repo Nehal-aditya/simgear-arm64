@@ -150,6 +150,19 @@ void ResourceManager::addBasePath(const SGPath& aPath, Priority aPriority)
     addProvider(new BasePathProvider(aPath, aPriority));
 }
 
+std::set<SGPath> ResourceManager::basePaths() {
+    std::set<SGPath> paths;
+    SGPath dummy;
+    ProviderVec::iterator it = _providers.begin();
+    for (; it != _providers.end(); ++it) {
+        SGPath p = (*it)->resolve("", dummy);
+        if (!p.str().empty()) {
+            paths.insert(p);
+        }
+    }
+    return paths;
+}
+
 void ResourceManager::addProvider(ResourceProvider* aProvider)
 {
     assert(aProvider);
