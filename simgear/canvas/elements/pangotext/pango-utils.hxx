@@ -16,8 +16,7 @@
 
 #define PANGO_N_RENDER_PARTS 5
 
-
-namespace Pango {
+namespace simgear::canvas::pango {
 	std::string enumToString(PangoRenderPart part);
 	std::string enumToString(PangoWeight weight);
 	std::string enumToString(PangoStyle style);

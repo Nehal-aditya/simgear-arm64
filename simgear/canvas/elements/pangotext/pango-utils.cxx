@@ -11,7 +11,7 @@
 #include "pango-utils.hxx"
 #include <pango/pango-font.h>
 
-namespace Pango {
+namespace simgear::canvas::pango {
 	static const std::map<PangoRenderPart, std::string> EnumMapRendererPart = {
 		{PANGO_RENDER_PART_FOREGROUND, "foreground"},
 		{PANGO_RENDER_PART_BACKGROUND, "background"},

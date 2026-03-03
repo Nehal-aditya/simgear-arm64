@@ -259,11 +259,11 @@ namespace simgear {
 			setDrawable(_textDrawable);
 
 			_context = pango_context_new();
-			PangoFontMapOSG* fmap = PangoFontMapOSG::instance();
+			pango::PangoFontMapOSG* fmap = pango::PangoFontMapOSG::instance();
 			pango_context_set_font_map(_context, fmap->gobj());
 
 			_layout = pango_layout_new(_context);
-			_renderer = std::make_shared<PangoRendererCanvas>(this, _layout);
+			_renderer = std::make_shared<pango::PangoRendererCanvas>(this, _layout);
 			setFontDescription("LiberationSans Normal Normal 14px");
 			setForegroundColor("#000f");
 			setBackgroundColor("#0000");
@@ -328,7 +328,7 @@ namespace simgear {
 			if (!simgear::parseColor(colorString, color)) {
 				SG_LOG(
 					SG_GUI, SG_WARN,
-					"Canvas::PangoText::setColor(" << Pango::enumToString(part) << "): failed parsing color specification '" << colorString << "'"
+					"Canvas::PangoText::setColor(" << pango::enumToString(part) << "): failed parsing color specification '" << colorString << "'"
 				);
 				return false;
 			}

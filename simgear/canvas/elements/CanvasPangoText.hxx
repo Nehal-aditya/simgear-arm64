@@ -25,8 +25,6 @@
 #include "simgear/math/SGRect.hxx"
 #include <simgear/canvas/elements/pangotext/PangoRendererCanvas.hxx>
 
-class PangoRendererCanvas;
-
 namespace simgear {
 	namespace canvas {
 		class PangoText;
@@ -77,7 +75,7 @@ namespace simgear {
 
 		class PangoText: public Element {
 			public:
-				friend PangoRendererCanvas;
+				friend pango::PangoRendererCanvas;
 
 				enum class Alignment: int {
 					Left = 0x01,
@@ -188,7 +186,7 @@ namespace simgear {
 			private:
 				osg::Vec2f _offset;
 				Alignment _alignment;
-				std::shared_ptr<PangoRendererCanvas> _renderer;
+				std::shared_ptr<pango::PangoRendererCanvas> _renderer;
 				PangoContext* _context;
 				PangoLayout* _layout;
 				PangoTextDrawable* _textDrawable;
