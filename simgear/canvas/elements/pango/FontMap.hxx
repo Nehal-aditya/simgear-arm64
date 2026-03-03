@@ -20,9 +20,9 @@
 namespace simgear {
 	namespace canvas {
 		namespace pango {
-			class PangoFontOSG;
+			class Font;
 
-			class PangoFontMapOSG {
+			class FontMap {
 				public:
 					class FontData {
 						public:
@@ -32,14 +32,14 @@ namespace simgear {
 							SGPath path;
 					};
 
-					static PangoFontMapOSG* instance() {
-						static PangoFontMapOSG* _instance = new PangoFontMapOSG();
+					static FontMap* instance() {
+						static FontMap* _instance = new FontMap();
 						return _instance;
 					};
-					PangoFontMapOSG(PangoFontMapOSG const&) = delete;
-					void operator=(PangoFontMapOSG const&) = delete;
+					FontMap(FontMap const&) = delete;
+					void operator=(FontMap const&) = delete;
 
-					~PangoFontMapOSG();
+					~FontMap();
 
 					void addFont(const SGPath& fontFile);
 					void scanPathForFontFiles(const simgear::Dir& dir);
@@ -56,8 +56,8 @@ namespace simgear {
 				
 				private:
 					PangoFontMap* _fontmap;
-					PangoFontMapOSG();
-					std::map< std::string, std::shared_ptr<PangoFontOSG> > _fontCache;
+					FontMap();
+					std::map< std::string, std::shared_ptr<Font> > _fontCache;
 					std::vector<FontData> _fontRegistry;
 			};
 		}

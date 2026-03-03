@@ -16,8 +16,8 @@
 #include <simgear/debug/logstream.hxx>
 
 #include <simgear/canvas/elements/CanvasPangoText.hxx>
-#include "PangoRendererCanvas.hxx"
-#include "PangoFontOSG.hxx"
+#include "Renderer.hxx"
+#include "Font.hxx"
 #include "pango-utils.hxx"
 
 namespace scpango = simgear::canvas::pango;
@@ -33,41 +33,41 @@ struct _PangoRendererPrivate {
 	PangoOverline overline;
 };
 
-struct _PangoRendererCanvas {
+struct _Renderer {
 	PangoRenderer parent_instance;
 };
-struct _PangoRendererCanvasClass {
+struct _RendererClass {
 	PangoRendererClass class_instance;
 };
 
-G_DEFINE_TYPE(_PangoRendererCanvas, pango_renderer_canvas, PANGO_TYPE_RENDERER);
+G_DEFINE_TYPE(_Renderer, pango_renderer_canvas, PANGO_TYPE_RENDERER);
 #define PANGO_TYPE_RENDERER_CANVAS (pango_renderer_canvas_get_type())
-#define PANGO_RENDERER_CANVAS(obj) (G_TYPE_CHECK_INSTANCE_CAST((obj), PANGO_TYPE_RENDERER_CANVAS, _PangoRendererCanvas))
+#define PANGO_RENDERER_CANVAS(obj) (G_TYPE_CHECK_INSTANCE_CAST((obj), PANGO_TYPE_RENDERER_CANVAS, _Renderer))
 static GObjectClass* _pangoClass = 0;
 
 static void pango_renderer_canvas_finalize(GObject* object) {
 	G_OBJECT_CLASS(_pangoClass)->finalize(object);
 }
 
-static void pango_renderer_canvas_init(_PangoRendererCanvas* priv) {
+static void pango_renderer_canvas_init(_Renderer* priv) {
 }
 
 static void pango_renderer_canvas_draw_glyphs(PangoRenderer* renderer, PangoFont* font, PangoGlyphString* glyphstring, int x, int y) {
-	scpango::PangoRendererCanvas* rendererCanvas = scpango::PangoRendererCanvas::getRenderer(renderer);
+	scpango::Renderer* rendererCanvas = scpango::Renderer::getRenderer(renderer);
 	if (!rendererCanvas) {
 		return;
 	}
 	rendererCanvas->drawGlyphs(font, glyphstring, x, y);
 };
 static void pango_renderer_canvas_begin(PangoRenderer* renderer) {
-	scpango::PangoRendererCanvas* rendererCanvas = scpango::PangoRendererCanvas::getRenderer(renderer);
+	scpango::Renderer* rendererCanvas = scpango::Renderer::getRenderer(renderer);
 	if (!rendererCanvas) {
 		return;
 	}
 	rendererCanvas->begin();
 }
 static void pango_renderer_canvas_draw_trapezoid(PangoRenderer* renderer, PangoRenderPart part, double y1, double x11, double x21, double y2, double x12, double x22) {
-	scpango::PangoRendererCanvas* rendererCanvas = scpango::PangoRendererCanvas::getRenderer(renderer);
+	scpango::Renderer* rendererCanvas = scpango::Renderer::getRenderer(renderer);
 	if (!rendererCanvas) {
 		return;
 	}
@@ -75,7 +75,7 @@ static void pango_renderer_canvas_draw_trapezoid(PangoRenderer* renderer, PangoR
 }
 
 
-void pango_renderer_canvas_class_init(_PangoRendererCanvasClass* klass) {
+void pango_renderer_canvas_class_init(_RendererClass* klass) {
 	GObjectClass* object_class = G_OBJECT_CLASS(klass);
 	object_class->finalize = pango_renderer_canvas_finalize;
 	PangoRendererClass* renderer_class = PANGO_RENDERER_CLASS(klass);
@@ -87,9 +87,9 @@ void pango_renderer_canvas_class_init(_PangoRendererCanvasClass* klass) {
 
 namespace simgear::canvas::pango {
 
-	std::map<PangoRenderer*, PangoRendererCanvas*> PangoRendererCanvas::_rendererMap;
+	std::map<PangoRenderer*, Renderer*> Renderer::_rendererMap;
 
-	PangoRendererCanvas* PangoRendererCanvas::getRenderer(PangoRenderer* renderer) {
+	Renderer* Renderer::getRenderer(PangoRenderer* renderer) {
 		if (_rendererMap.count(renderer)) {
 			return _rendererMap[renderer];
 		} else {
@@ -97,22 +97,22 @@ namespace simgear::canvas::pango {
 		}
 	}
 
-	PangoRendererCanvas::PangoRendererCanvas(simgear::canvas::PangoText* el, PangoLayout* layout):
+	Renderer::Renderer(simgear::canvas::PangoText* el, PangoLayout* layout):
 		_el(el)
 	{
-		_renderer = PANGO_RENDERER(static_cast<_PangoRendererCanvas*>(g_object_new(PANGO_TYPE_RENDERER_CANVAS, 0)));
+		_renderer = PANGO_RENDERER(static_cast<_Renderer*>(g_object_new(PANGO_TYPE_RENDERER_CANVAS, 0)));
 		_rendererMap[_renderer] = this;
 	}
-	PangoRendererCanvas::~PangoRendererCanvas() {
+	Renderer::~Renderer() {
 		_rendererMap.erase(_renderer);
 		g_object_unref(_renderer);
 	}
 
-	void PangoRendererCanvas::setColor(PangoRenderPart renderPart, osg::Vec4f color) {
+	void Renderer::setColor(PangoRenderPart renderPart, osg::Vec4f color) {
 		_colorMap[renderPart] = color;
 	}
 
-	osg::Vec4f PangoRendererCanvas::getColor(PangoRenderPart renderPart) {
+	osg::Vec4f Renderer::getColor(PangoRenderPart renderPart) {
 		PangoColor* color = pango_renderer_get_color(_renderer, renderPart);
 		float alpha = pango_renderer_get_alpha(_renderer, renderPart);
 
@@ -130,26 +130,26 @@ namespace simgear::canvas::pango {
 		}
 	}
 
-	void PangoRendererCanvas::begin() {
+	void Renderer::begin() {
 		// Text is being redrawn, get rid of all the old stuff.
 		_el->updateOffset();
 		_el->getTextDrawable()->clear();
 	}
 
 	// Draws a span of glyphs that share the same style (font, color, etc.) and are on the same line
-	void PangoRendererCanvas::drawGlyphs(PangoFont* pangoFont, PangoGlyphString* glyphs, int x, int y) {
+	void Renderer::drawGlyphs(PangoFont* pangoFont, PangoGlyphString* glyphs, int x, int y) {
 		if (!pangoFont) {
-			SG_LOG(SG_GUI, SG_DEV_WARN, "PangoRendererCanvas::draw_glyphs got null font !");
+			SG_LOG(SG_GUI, SG_DEV_WARN, "Renderer::draw_glyphs got null font !");
 			return;
 		}
-		PangoFontOSG* font = PangoFontOSG::getFont(pangoFont);
+		Font* font = Font::getFont(pangoFont);
 		if (!font) {
 			// in theory this should never happen
-			SG_LOG(SG_GUI, SG_ALERT, "PangoRendererCanvas::draw_glyphs: failed to map Pango font to OSG font object");
+			SG_LOG(SG_GUI, SG_ALERT, "Renderer::draw_glyphs: failed to map Pango font to OSG font object");
 		}
 		if (!font->valid()) {
 			// Something went wrong during loading of the font file, can't draw anything
-			SG_LOG(SG_GUI, SG_ALERT, "PangoRendererCanvas::draw_glyphs: invalid font");
+			SG_LOG(SG_GUI, SG_ALERT, "Renderer::draw_glyphs: invalid font");
 			return;
 		}
 		int x_position = 0;
@@ -232,7 +232,7 @@ namespace simgear::canvas::pango {
 		_el->getTextDrawable()->endGlyphString();
 	}
 
-	void PangoRendererCanvas::drawRectangle(PangoRenderPart part, double x, double y, double width, double height) {
+	void Renderer::drawRectangle(PangoRenderPart part, double x, double y, double width, double height) {
 		osg::Vec4f color = getColor(part);
 		x /= PANGO_SCALE;
 		y /= PANGO_SCALE;
@@ -251,8 +251,7 @@ namespace simgear::canvas::pango {
 	}
 
 	// Draws a trapezoid. Used by Pango to draw strikethrough, underline and overline
-	void PangoRendererCanvas::drawTrapezoid(PangoRenderPart part, double y1, double x11, double x21, double y2, double x12, double x22) {
-		SG_LOG(SG_GUI, SG_ALERT, "PangoRendererCanvas::draw_trapezoid part=" << part << " y1" << y1 << " x11 " << x11 << " y2 " << y2 << " x22 " << x22);
+	void Renderer::drawTrapezoid(PangoRenderPart part, double y1, double x11, double x21, double y2, double x12, double x22) {
 		// We handle background ourselves, so ignore Pango's background drawing calls
 		if (part == PANGO_RENDER_PART_BACKGROUND) {
 			return;

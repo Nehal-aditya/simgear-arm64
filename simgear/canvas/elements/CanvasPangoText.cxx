@@ -29,16 +29,14 @@
 #include <simgear/canvas/CanvasSystemAdapter.hxx>
 #include <simgear/scene/util/parse_color.hxx>
 #include <simgear/props/props.hxx>
-#include <simgear/misc/strutils.hxx>
 #include <simgear/scene/util/LoadShader.hxx>
 #include <simgear/scene/util/SGProgram.hxx>
 #include <vector>
 
 #include "CanvasPangoText.hxx"
-#include "pangotext/PangoRendererCanvas.hxx"
-#include "pangotext/PangoFontMapOSG.hxx"
-#include "pangotext/pango-utils.hxx"
-#include "simgear/math/SGRect.hxx"
+#include "pango/Renderer.hxx"
+#include "pango/FontMap.hxx"
+#include "pango/pango-utils.hxx"
 
 namespace simgear {
 	namespace canvas {
@@ -259,11 +257,11 @@ namespace simgear {
 			setDrawable(_textDrawable);
 
 			_context = pango_context_new();
-			pango::PangoFontMapOSG* fmap = pango::PangoFontMapOSG::instance();
+			pango::FontMap* fmap = pango::FontMap::instance();
 			pango_context_set_font_map(_context, fmap->gobj());
 
 			_layout = pango_layout_new(_context);
-			_renderer = std::make_shared<pango::PangoRendererCanvas>(this, _layout);
+			_renderer = std::make_shared<pango::Renderer>(this, _layout);
 			setFontDescription("LiberationSans Normal Normal 14px");
 			setForegroundColor("#000f");
 			setBackgroundColor("#0000");

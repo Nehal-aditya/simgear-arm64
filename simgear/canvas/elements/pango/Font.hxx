@@ -16,17 +16,17 @@
 #include <osgText/Font>
 
 #include <simgear/canvas/canvas_fwd.hxx>
-#include "PangoFontMapOSG.hxx"
+#include "FontMap.hxx"
 
 namespace simgear {
 	namespace canvas {
 		namespace pango {
-			class PangoFontOSG {
+			class Font {
 				public:
-					PangoFontOSG(PangoFontMapOSG* fontmap, const PangoFontDescription *desc);
-					~PangoFontOSG();
-					static PangoFontOSG* getFont(PangoFont* font);
-					static PangoFontOSG* getFont(const std::string& desc);
+					Font(FontMap* fontmap, const PangoFontDescription *desc);
+					~Font();
+					static Font* getFont(PangoFont* font);
+					static Font* getFont(const std::string& desc);
 					PangoFontMetrics* getMetrics(PangoLanguage* language);
 					void getGlyphExtents(PangoGlyph glyph, PangoRectangle* ink_rect, PangoRectangle* logical_rect);
 					PangoFontMap* getFontMap();
@@ -53,7 +53,7 @@ namespace simgear {
 					PangoFontDescription* _pangoFontDesc;
 					std::string _descStr;
 					SGPath _path;
-					static std::map<std::string, PangoFontOSG*> _fontMap;
+					static std::map<std::string, Font*> _fontMap;
 					int _size;
 					PangoCoverage* _coverage;
 			};

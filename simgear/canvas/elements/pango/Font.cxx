@@ -17,9 +17,9 @@
 #include <simgear/canvas/Canvas.hxx>
 #include <simgear/canvas/CanvasSystemAdapter.hxx>
 #include <simgear/misc/ResourceManager.hxx>
-#include "PangoFontMapOSG.hxx"
+#include "FontMap.hxx"
 #include "pango-utils.hxx"
-#include "PangoFontOSG.hxx"
+#include "Font.hxx"
 
 namespace scpango = simgear::canvas::pango;
 
@@ -30,73 +30,73 @@ PangoFontMetrics* pango_font_metrics_new() {
 	return metrics;
 }
 
-struct _PangoFontOSG {
+struct _Font {
 	PangoFont parent_instance;
 	PangoFontDescription* desc;
 };
 //! Another internal-use-only struct for interfacing with Pango. Ignore this.
-struct _PangoFontOSGClass {
+struct _FontClass {
 	PangoFontClass parent_class;
 };
 
 
-G_DEFINE_TYPE(_PangoFontOSG, pango_font_osg, PANGO_TYPE_FONT);
+G_DEFINE_TYPE(_Font, pango_font_osg, PANGO_TYPE_FONT);
 #define PANGO_TYPE_FONT_OSG (pango_font_osg_get_type())
-#define PANGO_FONT_OSG(obj) (G_TYPE_CHECK_INSTANCE_CAST((obj), PANGO_TYPE_FONT_OSG, _PangoFontOSG))
+#define PANGO_FONT_OSG(obj) (G_TYPE_CHECK_INSTANCE_CAST((obj), PANGO_TYPE_FONT_OSG, _Font))
 
-static void pango_font_osg_init(_PangoFontOSG* font) {
+static void pango_font_osg_init(_Font* font) {
 }
 
 static void pango_font_osg_finalize(GObject* object) {
-	_PangoFontOSG *font = PANGO_FONT_OSG(object);
+	_Font *font = PANGO_FONT_OSG(object);
 	pango_font_description_free(font->desc);
 	PANGO_FONT_CLASS(pango_font_osg_parent_class)->parent_class.finalize(object);
 }
 
 static PangoFontMetrics* pango_font_osg_get_metrics(PangoFont* font, PangoLanguage* language) {
-	scpango::PangoFontOSG* instance = scpango::PangoFontOSG::getFont(font);
+	scpango::Font* instance = scpango::Font::getFont(font);
 	if (!instance) {
 		return nullptr;
 	}
 	return instance->getMetrics(language);
 }
 static void pango_font_osg_get_glyph_extents(PangoFont* font, PangoGlyph glyph, PangoRectangle* ink_rect, PangoRectangle* logical_rect) {
-	scpango::PangoFontOSG* instance = scpango::PangoFontOSG::getFont(font);
+	scpango::Font* instance = scpango::Font::getFont(font);
 	if (!instance) {
 		return;
 	}
 	instance->getGlyphExtents(glyph, ink_rect, logical_rect);
 }
 static PangoFontMap* pango_font_osg_get_font_map(PangoFont* font) {
-	scpango::PangoFontOSG* instance = scpango::PangoFontOSG::getFont(font);
+	scpango::Font* instance = scpango::Font::getFont(font);
 	if (!instance) {
 		return nullptr;
 	}
 	return instance->getFontMap();
 }
 static void pango_font_osg_get_features(PangoFont* font, hb_feature_t* features, guint len, guint* num_features) {
-	scpango::PangoFontOSG* instance = scpango::PangoFontOSG::getFont(font);
+	scpango::Font* instance = scpango::Font::getFont(font);
 	if (!instance) {
 		return;
 	}
 	instance->getFeatures(features, len, num_features);
 }
 static PangoCoverage* pango_font_osg_get_coverage(PangoFont* font, PangoLanguage* language) {
-	scpango::PangoFontOSG* instance = scpango::PangoFontOSG::getFont(font);
+	scpango::Font* instance = scpango::Font::getFont(font);
 	if (!instance) {
 		return nullptr;
 	}
 	return instance->getCoverage(language);
 }
 static PangoFontDescription* pango_font_osg_describe_absolute(PangoFont* font) {
-	scpango::PangoFontOSG* instance = scpango::PangoFontOSG::getFont(font);
+	scpango::Font* instance = scpango::Font::getFont(font);
 	if (!instance) {
 		return nullptr;
 	}
 	return instance->describeAbsolute();
 }
 static hb_font_t* pango_font_osg_create_hb_font(PangoFont* font) {
-	scpango::PangoFontOSG* instance = scpango::PangoFontOSG::getFont(font);
+	scpango::Font* instance = scpango::Font::getFont(font);
 	if (!instance) {
 		return nullptr;
 	}
@@ -104,7 +104,7 @@ static hb_font_t* pango_font_osg_create_hb_font(PangoFont* font) {
 }
 
 
-void pango_font_osg_class_init(_PangoFontOSGClass* klass) {
+void pango_font_osg_class_init(_FontClass* klass) {
 	GObjectClass* object_class = G_OBJECT_CLASS(klass);
 	object_class->finalize = pango_font_osg_finalize;
 	PangoFontClass *font_class = PANGO_FONT_CLASS (klass);
@@ -119,15 +119,15 @@ void pango_font_osg_class_init(_PangoFontOSGClass* klass) {
 }
 
 namespace simgear::canvas::pango {
-	std::map<std::string, PangoFontOSG*> PangoFontOSG::_fontMap;
+	std::map<std::string, Font*> Font::_fontMap;
 
-	PangoFontOSG* PangoFontOSG::getFont(PangoFont* font) {
-		_PangoFontOSG* fontOsg = PANGO_FONT_OSG(font);
+	Font* Font::getFont(PangoFont* font) {
+		_Font* fontOsg = PANGO_FONT_OSG(font);
 		std::string desc = std::string(pango_font_description_to_string(fontOsg->desc));
 		return getFont(desc);
 	}
 
-	PangoFontOSG* PangoFontOSG::getFont(const std::string& desc) {
+	Font* Font::getFont(const std::string& desc) {
 		if (_fontMap.find(desc) != _fontMap.end()) {
 			return _fontMap[desc];
 		} else {
@@ -135,7 +135,7 @@ namespace simgear::canvas::pango {
 		}
 	}
 
-	PangoFontOSG::PangoFontOSG(PangoFontMapOSG* fontmap, const PangoFontDescription *desc) {
+	Font::Font(FontMap* fontmap, const PangoFontDescription *desc) {
 		_coverage = pango_coverage_new();
 		_pangoFontDesc = pango_font_description_copy(desc);
 		_descStr = std::string(pango_font_description_to_string(desc));
@@ -144,21 +144,21 @@ namespace simgear::canvas::pango {
 
 		_path = fontmap->pathForDescription(desc);
 		if (_path.isNull()) {
-			SG_LOG(SG_GUI, SG_ALERT, "PangoFontOSG: unknown font '" << _descStr << "'");
+			SG_LOG(SG_GUI, SG_ALERT, "Font: unknown font '" << _descStr << "'");
 			_path = simgear::ResourceManager::instance()->findPath("Fonts/LiberationFonts/LiberationSans-Regular.ttf");
 			return;
 		}
 
 		_osgFont = osgText::readFontFile(_path.utf8Str());;
 		if (!_osgFont) {
-			SG_LOG(SG_GUI, SG_ALERT, "PangoFontOSG: OSG failed to load font from " << _path);
+			SG_LOG(SG_GUI, SG_ALERT, "Font: OSG failed to load font from " << _path);
 		} else {
 			_osgFont->setTextureSizeHint(2048, 2048);
 		}
 
 		hb_blob_t* blob = hb_blob_create_from_file(_path.c_str());
 		if (blob == hb_blob_get_empty()) {
-			SG_LOG(SG_GUI, SG_ALERT, "PangoFontOSG: hb_blob_create_from_file() failed to load font file '" << _path << "' !");
+			SG_LOG(SG_GUI, SG_ALERT, "Font: hb_blob_create_from_file() failed to load font file '" << _path << "' !");
 		}
 		hb_face_t* face = hb_face_create(blob, 0);
 		hb_blob_destroy(blob);
@@ -178,25 +178,25 @@ namespace simgear::canvas::pango {
 		}
 	}
 
-	PangoFontOSG::~PangoFontOSG() {
+	Font::~Font() {
 		g_object_unref(_pangoFont);
 		_fontMap.erase(_descStr);
 		hb_font_destroy(_hbFont);
 	}
 
-	PangoFontMap* PangoFontOSG::getFontMap() {
-		return PangoFontMapOSG::instance()->gobj();
+	PangoFontMap* Font::getFontMap() {
+		return FontMap::instance()->gobj();
 	}
 
-	PangoFontDescription* PangoFontOSG::describeAbsolute() {
+	PangoFontDescription* Font::describeAbsolute() {
 		return pango_font_description_copy(_pangoFontDesc);
 	}
 
-	PangoCoverage* PangoFontOSG::getCoverage(PangoLanguage* language) {
+	PangoCoverage* Font::getCoverage(PangoLanguage* language) {
 		return pango_coverage_copy(_coverage);
 	}
 
-	PangoFontMetrics* PangoFontOSG::getMetrics(PangoLanguage* language) {
+	PangoFontMetrics* Font::getMetrics(PangoLanguage* language) {
 		if (!valid()) {
 			return nullptr;
 		}
@@ -235,7 +235,7 @@ namespace simgear::canvas::pango {
 		return metrics;
 	}
 
-	void PangoFontOSG::getGlyphExtents(PangoGlyph pangoGlyph, PangoRectangle* ink_rect, PangoRectangle* logical_rect) {
+	void Font::getGlyphExtents(PangoGlyph pangoGlyph, PangoRectangle* ink_rect, PangoRectangle* logical_rect) {
 		if (!valid()) {
 			return;
 		}
@@ -260,7 +260,7 @@ namespace simgear::canvas::pango {
 			if (!hb_font_get_glyph_extents(_hbFont, pangoGlyph, &extents)) {
 				SG_LOG(
 					SG_GENERAL, SG_DEBUG,
-					"PangoFontOSG::get_glyph_extents: hb_font_get_glyph_extents() failed for char " << utfCodeForGlyph(pangoGlyph)
+					"Font::get_glyph_extents: hb_font_get_glyph_extents() failed for char " << utfCodeForGlyph(pangoGlyph)
 				);
 				return;
 			}
@@ -303,7 +303,7 @@ namespace simgear::canvas::pango {
 		}
 	}
 
-	void PangoFontOSG::getFeatures(hb_feature_t* features, guint len, guint* num_features) {
+	void Font::getFeatures(hb_feature_t* features, guint len, guint* num_features) {
 		if (!valid()) {
 			*num_features = 0;
 			return;
@@ -312,7 +312,7 @@ namespace simgear::canvas::pango {
 		*num_features = 0;
 	}
 
-	hb_font_t* PangoFontOSG::createHbFont() {
+	hb_font_t* Font::createHbFont() {
 		if (!valid()) {
 			return nullptr;
 		}
@@ -320,7 +320,7 @@ namespace simgear::canvas::pango {
 		return hb_font_create_sub_font(_hbFont);
 	}
 
-	unsigned short PangoFontOSG::utfCodeForGlyph(PangoGlyph glyph) {
+	unsigned short Font::utfCodeForGlyph(PangoGlyph glyph) {
 		auto it =_glyphUnicodeMap.find(glyph);
 		if (it !=_glyphUnicodeMap.end()) {
 			return it->second;
@@ -329,11 +329,11 @@ namespace simgear::canvas::pango {
 		}
 	}
 
-	PangoFont* PangoFontOSG::gobj() {
+	PangoFont* Font::gobj() {
 		if (_pangoFont) {
 			g_object_unref(_pangoFont);
 		}
-		_PangoFontOSG* pangoFont = PANGO_FONT_OSG(g_object_new(PANGO_TYPE_FONT_OSG, NULL));
+		_Font* pangoFont = PANGO_FONT_OSG(g_object_new(PANGO_TYPE_FONT_OSG, NULL));
 		pangoFont->desc = pango_font_description_copy(_pangoFontDesc);
 		_pangoFont = PANGO_FONT(pangoFont);
 		g_object_ref(_pangoFont);

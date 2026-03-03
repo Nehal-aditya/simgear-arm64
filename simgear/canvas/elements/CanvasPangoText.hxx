@@ -23,14 +23,14 @@
 
 #include "CanvasElement.hxx"
 #include "simgear/math/SGRect.hxx"
-#include <simgear/canvas/elements/pangotext/PangoRendererCanvas.hxx>
+#include <simgear/canvas/elements/pangotext/Renderer.hxx>
 
 namespace simgear {
 	namespace canvas {
 		class PangoText;
 		class PangoTextDrawable: public osg::Geometry {
 			public:
-				friend class PangoRendererCanvas;
+				friend class Renderer;
 				PangoTextDrawable(PangoText* element);
 				void addGlyph(float left, float bottom, float right, float top, const osg::Vec2& lltex, const osg::Vec2& trtex);
 				void addTrapezoid(PangoRenderPart part, osg::ref_ptr<osg::Vec3Array> vertices, const osg::Vec4& color);
@@ -75,7 +75,7 @@ namespace simgear {
 
 		class PangoText: public Element {
 			public:
-				friend pango::PangoRendererCanvas;
+				friend pango::Renderer;
 
 				enum class Alignment: int {
 					Left = 0x01,
@@ -186,7 +186,7 @@ namespace simgear {
 			private:
 				osg::Vec2f _offset;
 				Alignment _alignment;
-				std::shared_ptr<pango::PangoRendererCanvas> _renderer;
+				std::shared_ptr<pango::Renderer> _renderer;
 				PangoContext* _context;
 				PangoLayout* _layout;
 				PangoTextDrawable* _textDrawable;

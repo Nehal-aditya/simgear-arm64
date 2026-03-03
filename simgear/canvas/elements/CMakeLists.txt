@@ -22,7 +22,7 @@ set(SOURCES
   CanvasText.cxx
   CanvasPangoText.cxx
 )
-add_subdirectory(pangotext)
+add_subdirectory(pango)
 
 simgear_scene_component(canvas-elements canvas/elements "${SOURCES}" "${HEADERS}")
 
