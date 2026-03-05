@@ -31,13 +31,13 @@ public:
         virtual int addCloudToRoughVoxelField(osg::ref_ptr<osg::Image> voxelField, float voxelSize, osg::Vec3f p) const = 0;
 
         // Factory
-        static SGVoxelCloud* buildCloud(const SGPropertyNode *cld_def, mt* s, const simgear::SGReaderWriterOptions *options);
+        static SGVoxelCloud* buildCloud(const string name, const SGPropertyNode *cld_def, mt* s, const simgear::SGReaderWriterOptions *options);
 };
 
 class SGVoxelTextureCloud : public SGVoxelCloud {
         
 public:
-        SGVoxelTextureCloud(const SGPropertyNode *cld_def, mt* s, const simgear::SGReaderWriterOptions *options);
+        SGVoxelTextureCloud(const string name, const SGPropertyNode *cld_def, mt* s, const simgear::SGReaderWriterOptions *options);
         ~SGVoxelTextureCloud(); 
 
         int addCloudToDetailedVoxelField(osg::ref_ptr<osg::Image> voxelField, float voxelSize, osg::Vec3f p) const override;
@@ -50,6 +50,7 @@ public:
         };
         
 private:
+        const string _name;
         string _voxelTextureFile;
 
         // RNG seed for this cloud
@@ -77,7 +78,7 @@ private:
 class SGVoxelLayerCloud : public SGVoxelCloud {
         
 public:
-        SGVoxelLayerCloud(const SGPropertyNode *cld_def, mt* s, float coverage, float thicknessM);
+        SGVoxelLayerCloud(const string name, const SGPropertyNode *cld_def, mt* s, float coverage, float thicknessM);
         ~SGVoxelLayerCloud(); 
 
         int addCloudToDetailedVoxelField(osg::ref_ptr<osg::Image> voxelField, float voxelSize, osg::Vec3f p) const override;
@@ -85,6 +86,7 @@ public:
         int addCloudToVoxelField(osg::ref_ptr<osg::Image> voxelField, float voxelSize, osg::Vec3f p) const;
 
 private:
+        const string _name;
         mt* _seed;
         float _coverage;    // Percentage coverage
         float _thicknessM;   // Thickness of layer in M

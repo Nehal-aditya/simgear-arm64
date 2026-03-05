@@ -26,25 +26,26 @@ using namespace std;
 
 namespace fmm = thinks::fast_marching_method;
 
-SGVoxelCloud* SGVoxelCloud::buildCloud(const SGPropertyNode *cld_def, mt* s, const simgear::SGReaderWriterOptions *options) {
+SGVoxelCloud* SGVoxelCloud::buildCloud(const string name, const SGPropertyNode *cld_def, mt* s, const simgear::SGReaderWriterOptions *options) {
 
     simgear::PropertyList detailedTextures = cld_def->getChildren("voxel-texture");
 
     if (detailedTextures.size() > 0) {
         // If any textures are defined, then we'll assume it's a texture-based cloud
-        return new SGVoxelTextureCloud(cld_def, s, options);
+        return new SGVoxelTextureCloud(name, cld_def, s, options);
     }
 
     if (cld_def->getFloatValue("coverage", 0.0) > 0.0) {
         // Some coverage value indicates that this is Layer definition
-        return new SGVoxelLayerCloud(cld_def, s, cld_def->getFloatValue("coverage-norm", 0.5), cld_def->getFloatValue("thickness-m", 400.0));
+        return new SGVoxelLayerCloud(name, cld_def, s, cld_def->getFloatValue("coverage-norm", 0.5), cld_def->getFloatValue("thickness-m", 400.0));
     }
 
     // Fall back to texture based cloud - default property values will ensures something is generated.
-    return new SGVoxelTextureCloud(cld_def, s, options);
+    return new SGVoxelTextureCloud(name, cld_def, s, options);
 }
 
-SGVoxelTextureCloud::SGVoxelTextureCloud(const SGPropertyNode *cld_def, mt* s, const simgear::SGReaderWriterOptions *options) :
+SGVoxelTextureCloud::SGVoxelTextureCloud(const string name, const SGPropertyNode *cld_def, mt* s, const simgear::SGReaderWriterOptions *options) :
+    _name(name),
     _seed(s),
     _options(options)
 {
@@ -56,11 +57,11 @@ SGVoxelTextureCloud::SGVoxelTextureCloud(const SGPropertyNode *cld_def, mt* s, c
     const unsigned int cloudListSize = (unsigned int) detailedTextures.size();
     if (cloudListSize == 0) {
         _voxelTextureFile = "Textures/Sky/cu.medium.voxels.png";
-        SG_LOG(SG_ENVIRONMENT, SG_ALERT, "Unable to find voxel-texture for cloud definition " << cld_def->getPath());        
+        SG_LOG(SG_ENVIRONMENT, SG_ALERT, "Unable to find voxel-texture for cloud definition " << _name << " " << cld_def->getPath());        
     } else {
         const unsigned int idx = mt_rand32(_seed) % cloudListSize;
         _voxelTextureFile = detailedTextures[idx]->getStringValue();
-        SG_LOG(SG_ENVIRONMENT, SG_DEBUG, "Selected " << _voxelTextureFile << " for cloud definition " << cld_def->getPath());            
+        SG_LOG(SG_ENVIRONMENT, SG_DEBUG, "Selected " << _voxelTextureFile << " for cloud definition " << _name << " " << cld_def->getPath());
     }
 }
 
@@ -95,8 +96,13 @@ const osg::ref_ptr<osg::Image> SGVoxelTextureCloud::getDetailedCloud() const {
 
     {
         const std::lock_guard<std::shared_mutex> lock(SGVoxelTextureCloud::_voxelImageCacheMutex); // Exclusive lock on the mutex for this scope
-        SGVoxelTextureCloud::_detailedVoxelImageCache[_voxelTextureFile] = img;
         SG_LOG(SG_ENVIRONMENT, SG_DEBUG, "Adding cloud voxel image file to cache " << _voxelTextureFile << " " << SGVoxelTextureCloud::_detailedVoxelImageCache.size());
+        auto [it, inserted] = SGVoxelTextureCloud::_detailedVoxelImageCache.try_emplace(_voxelTextureFile, img);
+
+        if (!inserted) {
+            // Another thread beat us to it — use their result and discard ours
+            return it->second;
+        }        
     }
 
     return img;
@@ -113,7 +119,7 @@ const osg::ref_ptr<osg::Image> SGVoxelTextureCloud::getRoughCloud() const {
         if (SGVoxelTextureCloud::_roughVoxelImageCache.contains(_voxelTextureFile)) return SGVoxelTextureCloud::_roughVoxelImageCache.at(_voxelTextureFile);
 
         // Otherwise check if we already have the detailed one.
-        if (SGVoxelTextureCloud::_detailedVoxelImageCache.contains(_voxelTextureFile)) return detailedImage = SGVoxelTextureCloud::_detailedVoxelImageCache.at(_voxelTextureFile);
+        if (SGVoxelTextureCloud::_detailedVoxelImageCache.contains(_voxelTextureFile)) detailedImage = SGVoxelTextureCloud::_detailedVoxelImageCache.at(_voxelTextureFile);
     }
 
     if (detailedImage == nullptr) {
@@ -140,7 +146,12 @@ const osg::ref_ptr<osg::Image> SGVoxelTextureCloud::getRoughCloud() const {
     {
         // Put into the cache for the future
         const std::lock_guard<std::shared_mutex> lock(SGVoxelTextureCloud::_voxelImageCacheMutex); // Exclusive lock on the mutex for this scope
-        SGVoxelTextureCloud::_roughVoxelImageCache[_voxelTextureFile] = roughImage;
+        auto [it, inserted] = SGVoxelTextureCloud::_roughVoxelImageCache.try_emplace(_voxelTextureFile, roughImage);
+
+        if (!inserted) {
+            // Another thread beat us to it — use their result and discard ours
+            return it->second;
+        }        
     }
 
     return roughImage;
@@ -215,8 +226,9 @@ osg::ref_ptr<osg::Image> SGVoxelTextureCloud::generateCloud(osg::ref_ptr<osg::Im
             for (auto j = 0; j < voxelImage->t(); ++j) {
                 for (auto i = 0; i < voxelImage->s(); ++i) {
 
-                    // ffm values are < 0.0f as we are inside the boundary
-                    // and may have a distance < -1.0f.  So use the absolute value and normalize.
+                    // ffm values are < 0.0f as we are inside the boundary, and are the number of voxels to the edge of the cloud.
+                    // We want a gradient where 0.0 is at the edge and 1.0 is in the centre, with approximately 3 voxels of distance from
+                    // the edge to what we will consider the center.
                     float s = 0.3f * sdf[idx++];
                     float distance = std::min(abs(s), 1.0f);
 
@@ -235,7 +247,7 @@ osg::ref_ptr<osg::Image> SGVoxelTextureCloud::generateCloud(osg::ref_ptr<osg::Im
         }  
     }  
     catch (const std::exception& e) {
-        // The fmm may through exceptions if it is unable to generate an SDF.  Given that 
+        // The fmm may throw exceptions if it is unable to generate an SDF.  Given that 
         // our data has a random element, this is insufficient reason to terminate FlightGear,
         // so we will simply log this.
         SG_LOG(SG_ENVIRONMENT, SG_DEV_ALERT, "Cloud Fast Marching Method to generate dimension field  for voxel texture " << voxelImage->getName() << " and threw exception: '" << e.what() << "'. Ignoring.  Cloud rendering will be impacted");
@@ -294,7 +306,8 @@ int SGVoxelTextureCloud::addCloudToDetailedVoxelField(osg::ref_ptr<osg::Image> v
 int SGVoxelTextureCloud::addCloudToRoughVoxelField(osg::ref_ptr<osg::Image> voxelField, float voxelSize, osg::Vec3f p) const { return addCloudToVoxelField(voxelField, getRoughCloud(), voxelSize, p); }
 
 
-SGVoxelLayerCloud::SGVoxelLayerCloud(const SGPropertyNode *cld_def, mt* s, float coverage, float thicknessM) :
+SGVoxelLayerCloud::SGVoxelLayerCloud(string name, const SGPropertyNode *cld_def, mt* s, float coverage, float thicknessM) :
+    _name(name),
     _seed(s),
     _coverage(coverage),
     _thicknessM(thicknessM)
@@ -329,9 +342,8 @@ int SGVoxelLayerCloud::addCloudToVoxelField(osg::ref_ptr<osg::Image> voxelField,
 
     // Ensure we are generating some clouds
     cloudTopIdx = std::max(cloudTopIdx, cloudBaseIdx + 1);
-    cloudTopIdx = std::min(cloudTopIdx, voxelField->r());
 
-    float cloudCenterM = float(cloudTopIdx + cloudBaseIdx) * 0.5 * voxelSize;
+    float cloudCenterM = float(cloudTopIdx + cloudBaseIdx) * 0.5f * voxelSize;
 
     SG_LOG(SG_ENVIRONMENT, SG_ALERT, "Layer base in meters " << cloudBaseM << "m, center " << cloudCenterM << "m top " << cloudTopM);
     SG_LOG(SG_ENVIRONMENT, SG_ALERT, "Layer base in voxels " << cloudBaseIdx << ", center " << (cloudCenterM / voxelSize) << " top " << cloudTopIdx);
@@ -340,7 +352,7 @@ int SGVoxelLayerCloud::addCloudToVoxelField(osg::ref_ptr<osg::Image> voxelField,
     osgUtil::PerlinNoise perlinNoise = osgUtil::PerlinNoise();
     perlinNoise.SetNoiseFrequency(_perlinNoiseFrequency);
 
-    SG_LOG(SG_ENVIRONMENT, SG_ALERT, "Generating Cloud layer of depth " << (cloudTopIdx - cloudBaseIdx) << " with Perlin noise parameters freq: " << _perlinNoiseFrequency << " alpha:" << _perlinAlpha << " beta:" << _perlinBeta << " n:" << _perlinN);
+    SG_LOG(SG_ENVIRONMENT, SG_ALERT, "Generating Cloud layer for " << _name << " of depth " << (cloudTopIdx - cloudBaseIdx) << " with Perlin noise parameters freq: " << _perlinNoiseFrequency << " alpha:" << _perlinAlpha << " beta:" << _perlinBeta << " n:" << _perlinN);
 
     // For the Dimension generation via FMM below
     vector<std::array<int, 3>> cloudBoundaryIndices;
@@ -421,9 +433,9 @@ int SGVoxelLayerCloud::addCloudToVoxelField(osg::ref_ptr<osg::Image> voxelField,
         for (auto k = 0; k < voxelField->r() + 2; ++k) {
             for (auto j = 0; j < voxelField->t() + 2; ++j) {
                 for (auto i = 0; i < voxelField->s() + 2; ++i) {
-                    // ffm values are < 0.0f as we are inside the boundary
-                    // and may have a distance < -1.0f.  So use the absolute value and normalize.
-                    float s = 0.3f * sdf[idx++];
+                    // ffm values are < 0.0f as we are inside the boundary, and are the number of voxels to the edge of the cloud.
+                    // We want a gradient where 0.0 is at the edge and 1.0 is in the centre.
+                    float s = 0.5f * sdf[idx++];
                     float distance = std::min(abs(s), 1.0f);
 
                     // Ignore the extra boundary we generated earlier
@@ -440,7 +452,7 @@ int SGVoxelLayerCloud::addCloudToVoxelField(osg::ref_ptr<osg::Image> voxelField,
         }
     }  
     catch (const std::exception& e) {
-        // The fmm may through exceptions if it is unable to generate an SDF.  Given that 
+        // The fmm may throw exceptions if it is unable to generate an SDF.  Given that 
         // our data has a random element, this is insufficient reason to terminate FlightGear,
         // so we will simply log this.
         SG_LOG(SG_ENVIRONMENT, SG_DEV_ALERT, "Cloud Fast Marching Method to generate dimension field threw exception: '" << e.what() << "'. Ignoring.  Cloud rendering will be impacted");
