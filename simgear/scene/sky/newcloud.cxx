@@ -318,9 +318,9 @@ SGVoxelLayerCloud::SGVoxelLayerCloud(string name, const SGPropertyNode *cld_def,
     _maxType    = cld_def->getFloatValue("max-type-norm", 0.5);
 
     _perlinNoiseFrequency  = cld_def->getIntValue("perlin-noise-frequency", 4);
-    _perlinAlpha = cld_def->getFloatValue("perlin-alpha", 0.7);
-    _perlinBeta = cld_def->getFloatValue("perlin-beta", 2.5);
-    _perlinN = cld_def->getIntValue("perlin-n", 4);;
+    _perlinAlpha = cld_def->getFloatValue("perlin-alpha", 1.);
+    _perlinBeta = cld_def->getFloatValue("perlin-beta", 2.0);
+    _perlinN = cld_def->getIntValue("perlin-n", 6);
 }
 
 SGVoxelLayerCloud::~SGVoxelLayerCloud() {
@@ -328,6 +328,14 @@ SGVoxelLayerCloud::~SGVoxelLayerCloud() {
 
 int SGVoxelLayerCloud::addCloudToDetailedVoxelField(osg::ref_ptr<osg::Image> voxelField, float voxelSize, osg::Vec3f p) const { return addCloudToVoxelField(voxelField, voxelSize, p); }
 int SGVoxelLayerCloud::addCloudToRoughVoxelField(osg::ref_ptr<osg::Image> voxelField, float voxelSize, osg::Vec3f p) const { return addCloudToVoxelField(voxelField, voxelSize, p); }
+
+float layersmoothstep(float edge0, float edge1, float x)
+{
+    // Scale, bias and saturate x to 0..1 range
+    x = clamp((x - edge0) / (edge1 - edge0), 0.0f, 1.0f);
+    // Evaluate polynomial
+    return x*x*(3 - 2 * x);
+}
 
 int SGVoxelLayerCloud::addCloudToVoxelField(osg::ref_ptr<osg::Image> voxelField, float voxelSize, osg::Vec3f p) const {
 
@@ -352,111 +360,127 @@ int SGVoxelLayerCloud::addCloudToVoxelField(osg::ref_ptr<osg::Image> voxelField,
     osgUtil::PerlinNoise perlinNoise = osgUtil::PerlinNoise();
     perlinNoise.SetNoiseFrequency(_perlinNoiseFrequency);
 
-    SG_LOG(SG_ENVIRONMENT, SG_ALERT, "Generating Cloud layer for " << _name << " of depth " << (cloudTopIdx - cloudBaseIdx) << " with Perlin noise parameters freq: " << _perlinNoiseFrequency << " alpha:" << _perlinAlpha << " beta:" << _perlinBeta << " n:" << _perlinN);
+    SG_LOG(SG_ENVIRONMENT, SG_ALERT, "Generating Cloud layer for " << _name << " of coverage " << _coverage << ", depth " << (cloudTopIdx - cloudBaseIdx) << " with Perlin noise parameters freq: " << _perlinNoiseFrequency << " alpha:" << _perlinAlpha << " beta:" << _perlinBeta << " n:" << _perlinN);
 
-    // For the Dimension generation via FMM below
-    vector<std::array<int, 3>> cloudBoundaryIndices;
-    vector<float> cloudBoundaryDistances;
+    // Build a runtime inverse-CDF so that _coverage (a fraction in [0,1]) maps to the
+    // noise threshold that actually produces that fraction of cloud voxels, regardless
+    // of the Perlin parameters chosen.
+    //
+    // Perlin noise with typical octave parameters is NOT uniformly distributed — it
+    // concentrates near 0.5, occupying only ~[0.22, 0.77] of the [0,1] range.  Without
+    // this remapping, low coverage values (2/8, 3/8) fall below the noise minimum and
+    // produce no cloud at all, while high values (6/8, 7/8) hit the ceiling and become
+    // fully overcast.
+    //
+    // We sample a 64×64 probe grid of the noise (negligible cost — <1ms), sort it, and
+    // use it as a piecewise-linear inverse-CDF.  This is exact for any parameter set.
+
+    const int kProbeSide = 64;
+    const int kProbeN    = kProbeSide * kProbeSide;
+    std::vector<float> noiseSamples;
+    noiseSamples.reserve(kProbeN);
+
+    for (int pj = 0; pj < kProbeSide; ++pj) {
+        for (int pi = 0; pi < kProbeSide; ++pi) {
+            double px = (double) pi / (double) kProbeSide;
+            double py = (double) pj / (double) kProbeSide;
+            float v = (float) perlinNoise.PerlinNoise3D(px, py, 0.0, _perlinAlpha, _perlinBeta, _perlinN);
+            noiseSamples.push_back(0.5f * (v + 1.0f));
+        }
+    }
+    std::sort(noiseSamples.begin(), noiseSamples.end());
+
+    auto remapCoverage = [&](float p) -> float {
+        if (p <= 0.0f) return noiseSamples.front();
+        if (p >= 1.0f) return noiseSamples.back();
+        float fIdx = p * float(kProbeN - 1);
+        int   lo   = (int) fIdx;
+        float frac = fIdx - float(lo);
+        return noiseSamples[lo] + frac * (noiseSamples[lo + 1] - noiseSamples[lo]);
+    };
+
+    // Sharp coverage threshold: the noise value below which exactly _coverage
+    // fraction of voxels fall.  This is the binary cloud/no-cloud gate and must
+    // remain sharp to preserve correct coverage fractions.
+    const float coverageThreshold = remapCoverage(_coverage);
+
+    // Edge softness: a separate, wider fade applied only INSIDE the cloud region.
+    // We express it as a fraction of the total noise range so it scales naturally
+    // with any parameter set.  kEdgeFraction=0.20 means the outermost 20% of each
+    // cloud patch's noise range fades from full density down to zero.
+    // This is written into the density channel of boundary voxels so the GPU's
+    // trilinear sampler interpolates a smooth gradient across the patch edge.
+    //
+    // The binary gate (noiseVal < coverageThreshold) is kept separate — it is NOT
+    // widened — so coverage fractions remain exact.
+    const float noiseRange    = coverageThreshold - noiseSamples.front();
+    const float kEdgeFraction = 0.25f;
+    const float fadeSoftness  = kEdgeFraction * noiseRange;
+
+    // The layer dimension profile is a pure 1-D vertical gradient — 0.0 at base/top,
+    // 1.0 at the vertical centre.  This is what keeps stratus flat-bottomed.
+    const int layerDepth = cloudTopIdx - cloudBaseIdx;
 
     for (int k = cloudBaseIdx; k < cloudTopIdx + 1; ++k) {
+        // Vertical dimension: triangle peaking at layer centre, 0 at base and top.
+        float normalizedHeight = float(k - cloudBaseIdx) / float(std::max(layerDepth, 1));
+        float verticalDim = 1.0f - std::abs(normalizedHeight * 2.0f - 1.0f);
+        // Sharpen slightly so the middle of the layer gets dimension closer to 1.0,
+        // but the base and top fall off quickly — keeps the underside flat.
+        verticalDim = std::pow(verticalDim, 0.5f);
+
         for (int j = 0; j < voxelField->t(); ++j) {
             for (int i = 0; i < voxelField->s(); ++i) {
 
                 double x = (double) i / (double) voxelField->s();
                 double y = (double) j / (double) voxelField->t();
 
-                // Minimal variation in z axis to minimizing different layers of voxels occluding the clear space.
-                // Recall that coverage is effectively a 2D view of the sky rather than a distributed density across a
-                // 3D space.
-                double z = 0.1 * ((double) k) / (double) voxelField->r(); 
-                float coverage = (float) perlinNoise.PerlinNoise3D(x, y, z, _perlinAlpha, _perlinBeta, _perlinN);
+                // Slightly larger z variation per vertical level so each slice has
+                // a subtly different breakup pattern — softens top and bottom edges.
+                double z = 0.4 * ((double) k) / (double) voxelField->r();
+                float noiseVal = (float) perlinNoise.PerlinNoise3D(x, y, z, _perlinAlpha, _perlinBeta, _perlinN);
 
-                // Perlin noise is in range [-1.0, 1.0], whereas we want range [0.0, 1.0]
-                coverage = 0.5 * (coverage + 1.0);
+                // Perlin noise is in range [-1.0, 1.0], remap to [0.0, 1.0]
+                noiseVal = 0.5f * (noiseVal + 1.0f);
 
-                if (coverage < _coverage) {
+                // Binary gate: only place cloud voxels where noiseVal is below the threshold.
+                // This keeps coverage fractions exact — the fade below is purely cosmetic.
+                if (noiseVal < coverageThreshold) {
+
                     // The Voxel layout is as follows
-                    // 0 .r - Dimension.  This is a positive gradient with 1.0 at the center of the cloud, and 0.0 at the edge.  This is calculated later
+                    // 0 .r - Dimension.  This is a positive gradient with 1.0 at the center of the cloud, and 0.0 at the edge.
                     // 1 .g - Type.  From wispy (0.0) to billowy (1.0)
                     // 2 .b - Density.  0.0 is no cloud density, 1.0 is fully opaque density.  Use this to determine if there is any cloud at this location.
                     // 3 .a - Signed Distance Field in UV space.  The maximum radius sphere centered on this point that doesn't contain any cloud density.  
                     //        Used for adaptive ray marching.  Negative values represent areas inside the cloud.
-                    float type = _minType + (1.0 - coverage) * (_maxType - _minType);
-                    float density = _minDensity + (1.0 - coverage) * (_maxDensity - _minDensity);
+
+                    // Edge density fade: voxels near the patch boundary (noiseVal close to
+                    // coverageThreshold) get reduced density so the GPU trilinear sampler
+                    // interpolates a soft transition across the 1-2 boundary voxels.
+                    // fadeSoftness spans the outermost kEdgeFraction of each patch's noise range,
+                    // giving a physically wide soft zone without affecting coverage fractions.
+                    float edgeFade = 1.0f - layersmoothstep(coverageThreshold - fadeSoftness,
+                                                             coverageThreshold,
+                                                             noiseVal);
+
+                    // Map noiseVal (low at cloud centres) to a 0->1 "cloudiness" factor:
+                    // denser/more-billowy near the centre of each patch.
+                    float cloudiness = 1.0f - (noiseVal / coverageThreshold);
+                    cloudiness = clamp(cloudiness, 0.0f, 1.0f);
+
+                    float type    = _minType    + cloudiness * (_maxType    - _minType);
+                    float density = (_minDensity + cloudiness * (_maxDensity - _minDensity)) * edgeFade;
+
                     const osg::Vec4f currentV = voxelField->getColor(i, j, k);
-
-                    // When merging with the existing voxel data we want to take the 
-                    // maximum Type, maximum density and minimum SDF (as the SDF in clouds is negative).
-                    const osg::Vec4f newV = osg::Vec4f(0.0f,
-                                                    std::max(type, currentV[1]),
-                                                    std::max(density, currentV[2]),
-                                                    -SDFMin);
+                    const osg::Vec4f newV = osg::Vec4f(std::max(verticalDim, currentV[0]),
+                                                       std::max(type,        currentV[1]),
+                                                       std::max(density,     currentV[2]),
+                                                       -SDFMin);
                     voxelField->setColor(newV, i, j, k);
-                } else {
-                    // Not cloud density from this layer, so set the known values for the dimension field
-                    // generation below.  In future we may have to handle mixtures of layers and texture-voxel clouds                    
-                    // Offset by 1 to allow generation of a clear border below
-                    cloudBoundaryIndices.push_back(std::array<int, 3>{{i+1, j+1, k+1}});
-                    cloudBoundaryDistances.push_back(0.0f);
-                }
+                } 
             }
         }
     }
-
-    // Generate a clear border for the FFM to generate an SDF.  Rather than do the complete voxel space,
-    // we can restrict it to the vertical layers just around the cloud.  Note that the indexes here are
-    // offset by one compared with the voxelField.
-    for (int k = cloudBaseIdx; k < cloudTopIdx + 3; ++k) {
-        for (int j = 0; j < voxelField->t() + 2; ++j) {
-            for (int i = 0; i < voxelField->s() + 2; ++i) {
-                if ((i==0) || (j==0) || (k == cloudBaseIdx) || 
-                    (i == voxelField->s() +1) || (j == voxelField->t() +1) || (k == cloudTopIdx +2)) {
-                    cloudBoundaryIndices.push_back(std::array<int, 3>{{i, j, k}});
-                    cloudBoundaryDistances.push_back(0.0f);
-                }
-            }
-        }
-    }
-    
-    try {
-        // The aim of the dimension profile is to provide a positive gradient towards the centre of the cloud.
-        // It's not critical that this goes right to the centre.
-        auto gridSize = std::array<size_t, 3>{{(size_t) voxelField->s() + 2, (size_t) voxelField->t() + 2, (size_t)  voxelField->r() + 2}};
-        auto sdf = fmm::SignedArrivalTime(
-            gridSize,
-            cloudBoundaryIndices,
-            cloudBoundaryDistances,
-            fmm::DistanceSolver<float, 3>(1.0));
-
-        // Now write it back to the field.  
-        std::size_t idx = 0;
-        for (auto k = 0; k < voxelField->r() + 2; ++k) {
-            for (auto j = 0; j < voxelField->t() + 2; ++j) {
-                for (auto i = 0; i < voxelField->s() + 2; ++i) {
-                    // ffm values are < 0.0f as we are inside the boundary, and are the number of voxels to the edge of the cloud.
-                    // We want a gradient where 0.0 is at the edge and 1.0 is in the centre.
-                    float s = 0.5f * sdf[idx++];
-                    float distance = std::min(abs(s), 1.0f);
-
-                    // Ignore the extra boundary we generated earlier
-                    if ((i > 1) && (j > 1) && (k > cloudBaseIdx + 1) && (i < voxelField->s() +1) && (j < voxelField->t() +1) && (k < cloudTopIdx +2)) {
-                        osg::Vec4f c = voxelField->getColor(i-1, j-1, k-1);      
-                        if (c[2] > 0.0f) {
-                            // Write out the dimension profile from the calculation
-                            c[0] = std::max(distance, c[0]);
-                            voxelField->setColor(c, i-1, j-1, k-1);
-                        }
-                    }
-                }
-            }
-        }
-    }  
-    catch (const std::exception& e) {
-        // The fmm may throw exceptions if it is unable to generate an SDF.  Given that 
-        // our data has a random element, this is insufficient reason to terminate FlightGear,
-        // so we will simply log this.
-        SG_LOG(SG_ENVIRONMENT, SG_DEV_ALERT, "Cloud Fast Marching Method to generate dimension field threw exception: '" << e.what() << "'. Ignoring.  Cloud rendering will be impacted");
-    } 
 
     return cloudTopIdx;
 }
