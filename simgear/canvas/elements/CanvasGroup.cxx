@@ -13,7 +13,6 @@
 #include "CanvasMap.hxx"
 #include "CanvasPath.hxx"
 #include "CanvasText.hxx"
-#include "CanvasPangoText.hxx"
 
 #include <simgear/canvas/CanvasEventVisitor.hxx>
 #include <simgear/canvas/events/CanvasKeyBinding.hxx>
@@ -55,7 +54,6 @@ namespace canvas
     add<Map  >(_child_factories);
     add<Path >(_child_factories);
     add<Text >(_child_factories);
-    add<PangoText>(_child_factories);
   }
 
   //----------------------------------------------------------------------------

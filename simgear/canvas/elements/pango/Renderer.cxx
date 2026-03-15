@@ -15,7 +15,7 @@
 
 #include <simgear/debug/logstream.hxx>
 
-#include <simgear/canvas/elements/CanvasPangoText.hxx>
+#include <simgear/canvas/elements/CanvasText.hxx>
 #include "Renderer.hxx"
 #include "Font.hxx"
 #include "pango-utils.hxx"
@@ -97,7 +97,7 @@ namespace simgear::canvas::pango {
 		}
 	}
 
-	Renderer::Renderer(simgear::canvas::PangoText* el, PangoLayout* layout):
+	Renderer::Renderer(simgear::canvas::Text* el, PangoLayout* layout):
 		_el(el)
 	{
 		_renderer = PANGO_RENDERER(static_cast<_Renderer*>(g_object_new(PANGO_TYPE_RENDERER_CANVAS, 0)));
@@ -117,7 +117,7 @@ namespace simgear::canvas::pango {
 		float alpha = pango_renderer_get_alpha(_renderer, renderPart);
 
 		// If no color is specified in the currently rendered layout's markup, pango_renderer_get_color returns null
-		// We then use the global color set through PangoText::setForegroundColor / setBackgroundColor
+		// We then use the global color set through Text::setForegroundColor / setBackgroundColor
 		if (color) {
 			return {
 				(float)color->red / 65535,

@@ -108,8 +108,6 @@ namespace simgear::canvas::pango {
 		data.weight = weight == 1 ? PANGO_WEIGHT_BOLD : (PangoWeight)weight;
 		_fontRegistry.push_back(data);
 
-		SG_LOG(SG_GUI, SG_ALERT, data.path << " family " << data.family << " italic " << data.style << " weight " << data.weight);
-
 		hb_face_destroy(face);
 		hb_blob_destroy(blob);
 		hb_font_destroy(font);
@@ -156,23 +154,9 @@ namespace simgear::canvas::pango {
 	}
 
 	void FontMap::listFamilies(PangoFontFamily*** families, int* n_families) const {
-		const SGPath fontmapXMLPath = simgear::ResourceManager::instance()->findPath("Fonts/fontmap.xml");
-		if (fontmapXMLPath.isNull()) {
-			SG_LOG(SG_IO, SG_ALERT, "FontMap couldn't find fontmap file 'Fonts/fontmap.xml'");
-			return;
-		}
-
-		SGPropertyNode* fontmapXML = new SGPropertyNode();
-		readProperties(fontmapXMLPath, fontmapXML);
-		if (!fontmapXML) {
-			SG_LOG(SG_IO, SG_ALERT, "Failed loading fontmap from '" << fontmapXMLPath.utf8Str() << "'");
-			return;
-		}
-
-		simgear::PropertyList fonts = fontmapXML->getChildren("font");
 		std::set<std::string> familyNames;
-		for (simgear::PropertyList::iterator it = fonts.begin(); it != fonts.end(); it++) {
-			familyNames.insert((*it)->getStringValue("family", ""));
+		for (const FontData& font: _fontRegistry) {
+			familyNames.insert(font.family);
 		}
 		*n_families = familyNames.size();
 	}

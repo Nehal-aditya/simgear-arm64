@@ -146,7 +146,6 @@ namespace simgear::canvas::pango {
 		if (_path.isNull()) {
 			SG_LOG(SG_GUI, SG_ALERT, "Font: unknown font '" << _descStr << "'");
 			_path = simgear::ResourceManager::instance()->findPath("Fonts/LiberationFonts/LiberationSans-Regular.ttf");
-			return;
 		}
 
 		_osgFont = osgText::readFontFile(_path.utf8Str());;
@@ -316,8 +315,9 @@ namespace simgear::canvas::pango {
 		if (!valid()) {
 			return nullptr;
 		}
-		//hb_font_reference(_hbFont);
-		return hb_font_create_sub_font(_hbFont);
+		hb_font_reference(_hbFont);
+		return _hbFont;
+		//return hb_font_create_sub_font(_hbFont);
 	}
 
 	unsigned short Font::utfCodeForGlyph(PangoGlyph glyph) {
