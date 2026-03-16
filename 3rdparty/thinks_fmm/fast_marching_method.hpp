@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2017 Tommy Hinks
 // Copyright 2017 Tommy Hinks
 //
 // Permission is hereby granted, free of charge, to any person obtaining a
@@ -1473,7 +1475,7 @@ T SolveEikonal(std::array<std::int32_t, N> const& index,
   }
   assert(frozen_neighbor_distances_count > std::size_t{0} && "Precondition");
 
-  // Define and intiailise q out of if/else for error reporting convenience
+  // Define and intialise q out of if/else for error reporting convenience
   std::array<T, 3> q = std::array<T, 3>{{T{0}, T{0}, T{0}}};
 
   auto arrival_time = std::numeric_limits<T>::quiet_NaN();
@@ -1562,7 +1564,7 @@ T HighAccuracySolveEikonal(std::array<std::int32_t, N> const& index,
     assert(!Frozen(neighbor_min_distance));
     assert(!Frozen(neighbor_min_distance2));
 
-    // Check neighbors in both directions for this dimenion.
+    // Check neighbors in both directions for this dimension.
     for (auto const neighbor_offset : neighbor_offsets) {
       auto neighbor_index = index;
       neighbor_index[i] += neighbor_offset;
@@ -1606,7 +1608,7 @@ T HighAccuracySolveEikonal(std::array<std::int32_t, N> const& index,
   }
   assert(frozen_neighbor_distances_count > std::size_t{0} && "Precondition");
 
-  // Define and intiailise q out of if/else for error reporting convenience
+  // Define and intialise q out of if/else for error reporting convenience
   std::array<T, 3> q = std::array<T, 3>{{T{0}, T{0}, T{0}}};
 
   auto arrival_time = std::numeric_limits<T>::quiet_NaN();

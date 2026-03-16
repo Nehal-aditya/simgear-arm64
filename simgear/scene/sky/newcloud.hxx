@@ -1,6 +1,6 @@
 // Voxel cloud class
+// SPDX-License-Identifier: LGPL-2.1-or-later
 // SPDX-FileCopyrightText: 2025 Stuart Buchanan (stuart13@gmail.com)
-// SPDX-License-Identifier: GPL-2.0-or-later
 
 #ifndef _NEWCLOUD_HXX
 #define _NEWCLOUD_HXX

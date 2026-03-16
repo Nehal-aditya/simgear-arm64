@@ -1,6 +1,6 @@
 // Voxel cloud class
+// SPDX-License-Identifier: LGPL-2.1-or-later
 // SPDX-FileCopyrightText: 2025 Stuart Buchanan (stuart13@gmail.com)
-// SPDX-License-Identifier: GPL-2.0-or-later
 
 #ifdef HAVE_CONFIG_H
 #  include <simgear_config.h>
@@ -57,7 +57,7 @@ SGVoxelTextureCloud::SGVoxelTextureCloud(const string name, const SGPropertyNode
     const unsigned int cloudListSize = (unsigned int) detailedTextures.size();
     if (cloudListSize == 0) {
         _voxelTextureFile = "Textures/Sky/cu.medium.voxels.png";
-        SG_LOG(SG_ENVIRONMENT, SG_DEV_ALERT, "Unable to find voxel-texture for cloud definition " << _name << " " << cld_def->getPath());        
+        SG_LOG(SG_ENVIRONMENT, SG_DEV_ALERT, "Unable to find voxel-texture for cloud definition " << _name << " " << cld_def->getPath());
     } else {
         const unsigned int idx = mt_rand32(_seed) % cloudListSize;
         _voxelTextureFile = detailedTextures[idx]->getStringValue();
@@ -80,11 +80,11 @@ void SGVoxelTextureCloud::copySubImage(const osg::Image* srcImage, int src_s, in
 
 const ImageRef SGVoxelTextureCloud::getDetailedCloud() const {
     {
-        const std::shared_lock<std::shared_mutex> lock_shared(_voxelImageCacheMutex); // Share lock the mutex for this scope    
+        const std::shared_lock<std::shared_mutex> lock_shared(_voxelImageCacheMutex); // Share lock the mutex for this scope
         if (_detailedVoxelImageCache.contains(_voxelTextureFile)) return _detailedVoxelImageCache[_voxelTextureFile];
     }
 
-    ImageRef voxelImage2D = osgDB::readRefImageFile(_voxelTextureFile, _options);    
+    ImageRef voxelImage2D = osgDB::readRefImageFile(_voxelTextureFile, _options);
 
     if (voxelImage2D == nullptr) {
         SG_LOG(SG_ALL, SG_DEV_ALERT, "Unable to load cloud voxel image file " << _voxelTextureFile);
@@ -101,7 +101,7 @@ const ImageRef SGVoxelTextureCloud::getDetailedCloud() const {
         if (!inserted) {
             // Another thread beat us to it — use their result and discard ours
             return it->second;
-        }        
+        }
     }
 
     return img;
@@ -112,7 +112,7 @@ const ImageRef SGVoxelTextureCloud::getRoughCloud() const {
     ImageRef detailedImage = nullptr;
 
     {
-        const std::shared_lock<std::shared_mutex> lock_shared(_voxelImageCacheMutex); // Share lock the mutex for this scope    
+        const std::shared_lock<std::shared_mutex> lock_shared(_voxelImageCacheMutex); // Share lock the mutex for this scope
 
         // Return the cached rough voxel image if available.
         if (_roughVoxelImageCache.contains(_voxelTextureFile)) return _roughVoxelImageCache.at(_voxelTextureFile);
@@ -123,7 +123,7 @@ const ImageRef SGVoxelTextureCloud::getRoughCloud() const {
 
     if (detailedImage == nullptr) {
         // No detailed image either, so read it
-        ImageRef voxelImage2D = osgDB::readRefImageFile(_voxelTextureFile, _options);        
+        ImageRef voxelImage2D = osgDB::readRefImageFile(_voxelTextureFile, _options);
 
         if (voxelImage2D == nullptr) {
             SG_LOG(SG_ALL, SG_DEV_ALERT, "Unable to load cloud voxel image file " << _voxelTextureFile);
@@ -150,14 +150,14 @@ const ImageRef SGVoxelTextureCloud::getRoughCloud() const {
         if (!inserted) {
             // Another thread beat us to it — use their result and discard ours
             return it->second;
-        }        
+        }
     }
 
     return roughImage;
 }
 
 
-ImageRef SGVoxelTextureCloud::generateCloud(ImageRef voxelImage2D) const {    
+ImageRef SGVoxelTextureCloud::generateCloud(ImageRef voxelImage2D) const {
     ImageRef voxelImage = new osg::Image;
     int size = voxelImage2D->t();
     int depth = voxelImage2D->s() / voxelImage2D->t();
@@ -217,7 +217,7 @@ ImageRef SGVoxelTextureCloud::generateCloud(ImageRef voxelImage2D) const {
         // 0 .r - Dimension.  This is a positive gradient with 1.0 at the center of the cloud, and 0.0 at the edge
         // 1 .g - Type.  From wispy (0.0) to billowy (1.0)
         // 2 .b - Density.  0.0 is no cloud density, 1.0 is fully opaque density.  Use this to determine if there is any cloud at this location.
-        // 3 .a - Signed Distance Field in UV space.  The maximum radius sphere centered on this point that doesn't contain any cloud density.  
+        // 3 .a - Signed Distance Field in UV space.  The maximum radius sphere centered on this point that doesn't contain any cloud density.
         //        Used for adaptive ray marching.  Negative values represent areas inside the cloud.
 
         std::size_t idx = 0;
@@ -232,7 +232,7 @@ ImageRef SGVoxelTextureCloud::generateCloud(ImageRef voxelImage2D) const {
                     float distance = std::min(abs(s), 1.0f);
 
                     //std::cout << std::setw(6) << std::fixed << std::setprecision(4) << s << " ";
-                    osg::Vec4f c = voxelImage->getColor(i,j,k);      
+                    osg::Vec4f c = voxelImage->getColor(i,j,k);
                     if (c[2] > 0.0f) {
                         // Write out the dimension profile from the calculation
                         c[0] = distance;
@@ -243,14 +243,14 @@ ImageRef SGVoxelTextureCloud::generateCloud(ImageRef voxelImage2D) const {
                 //std::cout << "\n";
             }
             //std::cout << "\n\n";
-        }  
-    }  
+        }
+    }
     catch (const std::exception& e) {
-        // The fmm may throw exceptions if it is unable to generate an SDF.  Given that 
+        // The fmm may throw exceptions if it is unable to generate an SDF.  Given that
         // our data has a random element, this is insufficient reason to terminate FlightGear,
         // so we will simply log this.
         SG_LOG(SG_ENVIRONMENT, SG_DEV_ALERT, "Cloud Fast Marching Method to generate dimension field  for voxel texture " << voxelImage->getName() << " and threw exception: '" << e.what() << "'. Ignoring.  Cloud rendering will be impacted");
-    } 
+    }
 
     return voxelImage;
 }
@@ -266,7 +266,7 @@ int SGVoxelTextureCloud::addCloudToVoxelField(ImageRef voxelField, ImageRef clou
     const int y = (int) ((p.y() + halfWidthM) / voxelSize)- cloudVoxels->t() / 2;
     const int z = (int) (p.z() / voxelSize);
 
-    SG_LOG(SG_ENVIRONMENT, SG_DEBUG, "Cloud " << cloudVoxels->getName() << " : " << cloudVoxels->s() << "x" << cloudVoxels->t() << "x" << cloudVoxels->r() << " - " << "," << z);    
+    SG_LOG(SG_ENVIRONMENT, SG_DEBUG, "Cloud " << cloudVoxels->getName() << " : " << cloudVoxels->s() << "x" << cloudVoxels->t() << "x" << cloudVoxels->r() << " - " << "," << z);
 
     for (int k = 0; k < cloudVoxels->r(); ++k) {
         for (int j = 0; j < cloudVoxels->t(); ++j) {
@@ -286,7 +286,7 @@ int SGVoxelTextureCloud::addCloudToVoxelField(ImageRef voxelField, ImageRef clou
                 const osg::Vec4f cloudV = cloudVoxels->getColor(ii, jj, k);
                 if (cloudV[2] > 0.0f) {
                     const osg::Vec4f currentV = voxelField->getColor(px, py, pz);
-                    // When merging with the existing voxel data we want to take the 
+                    // When merging with the existing voxel data we want to take the
                     // maximum Dimension, maximum Type, maximum density.
                     // We set the standard in-cloud SDF minimum as it is standard across all cloud interiors.
                     const osg::Vec4f newV = osg::Vec4f(std::max(cloudV[0], currentV[0]),
@@ -347,7 +347,7 @@ int SGVoxelLayerCloud::addCloudToVoxelField(ImageRef voxelField, float voxelSize
 
     // For cloud layers less than a voxel in thickness we simply reduce the density
     float densityFactor = std::min(_thicknessM / voxelSize, 1.0f);
-    
+
     int cloudBaseIdx   = (int) std::floor(cloudBaseM / voxelSize);
     int cloudTopIdx    = (int) std::ceil(cloudTopM / voxelSize);
 
@@ -359,7 +359,7 @@ int SGVoxelLayerCloud::addCloudToVoxelField(ImageRef voxelField, float voxelSize
     SG_LOG(SG_ENVIRONMENT, SG_INFO, "Layer base in meters " << cloudBaseM << "m, center " << cloudCenterM << "m top " << cloudTopM);
     SG_LOG(SG_ENVIRONMENT, SG_INFO, "Layer base in voxels " << cloudBaseIdx << ", center " << (cloudCenterM / voxelSize) << " top " << cloudTopIdx << " density factor: " << densityFactor);
 
-    // Generate some perlin noise 
+    // Generate some perlin noise
     osgUtil::PerlinNoise perlinNoise = osgUtil::PerlinNoise();
     perlinNoise.SetNoiseFrequency(_perlinNoiseFrequency);
 
@@ -454,7 +454,7 @@ int SGVoxelLayerCloud::addCloudToVoxelField(ImageRef voxelField, float voxelSize
                     // 0 .r - Dimension.  This is a positive gradient with 1.0 at the center of the cloud, and 0.0 at the edge.
                     // 1 .g - Type.  From wispy (0.0) to billowy (1.0)
                     // 2 .b - Density.  0.0 is no cloud density, 1.0 is fully opaque density.  Use this to determine if there is any cloud at this location.
-                    // 3 .a - Signed Distance Field in UV space.  The maximum radius sphere centered on this point that doesn't contain any cloud density.  
+                    // 3 .a - Signed Distance Field in UV space.  The maximum radius sphere centered on this point that doesn't contain any cloud density.
                     //        Used for adaptive ray marching.  Negative values represent areas inside the cloud.
 
                     // Edge density fade: voxels near the patch boundary (noiseVal close to
@@ -485,7 +485,7 @@ int SGVoxelLayerCloud::addCloudToVoxelField(ImageRef voxelField, float voxelSize
                                                        std::max(density,     currentV[2]),
                                                        -SDFMin);
                     voxelField->setColor(newV, i, j, k);
-                } 
+                }
             }
         }
     }

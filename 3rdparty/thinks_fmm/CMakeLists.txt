@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# SPDX-FileCopyrightText: Stuart Buchanan <stuart13@gmail.com>
 add_library(FGTHinksFMM INTERFACE)
 
 target_include_directories(FGTHinksFMM

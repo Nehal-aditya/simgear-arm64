@@ -1,30 +1,5 @@
-/**
- * \file sky.hxx
- * Provides a class to model a realistic (time/date/position) based sky.
- */
-
-// Written by Curtis Olson, started December 1997.
-// SSG-ified by Curtis Olson, February 2000.
-//
-// Copyright (C) 1997-2000  Curtis L. Olson  - http://www.flightgear.org/~curt
-//
-// This library is free software; you can redistribute it and/or
-// modify it under the terms of the GNU Library General Public
-// License as published by the Free Software Foundation; either
-// version 2 of the License, or (at your option) any later version.
-//
-// This library is distributed in the hope that it will be useful,
-// but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
-// Library General Public License for more details.
-//
-// You should have received a copy of the GNU General Public License
-// along with this program; if not, write to the Free Software
-// Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
-//
-// $Id$
-
-
+// SPDX-License-Identifier: LGPL-2.1-or-later
+// SPDX-FileCopyrightText: 1997 Curtis L. Olson - http://www.flightgear.org/~curt
 #ifndef _SG_SKY_HXX
 #define _SG_SKY_HXX
 
@@ -161,7 +136,7 @@ struct SGSkyColor
  * before the rest of your scene by calling the preDraw() method. The
  * second stage renders the clouds that are above the viewer. This stage 
  * is done before translucent objects in the main scene are drawn. It 
- * is seperated from the preDraw routine to enable to implement a 
+ * is separated from the preDraw routine to enable to implement a 
  * multi passes technique and is located in the drawUpperClouds() method.
  * The third stage renders the clouds that are below the viewer an which 
  * are likely to be translucent (depending on type) and should be drawn 

@@ -1,25 +1,5 @@
-// sky.cxx -- ssg based sky model
-//
-// Written by Curtis Olson, started December 1997.
-// SSG-ified by Curtis Olson, February 2000.
-//
-// Copyright (C) 1997-2000  Curtis L. Olson  - http://www.flightgear.org/~curt
-//
-// This library is free software; you can redistribute it and/or
-// modify it under the terms of the GNU Library General Public
-// License as published by the Free Software Foundation; either
-// version 2 of the License, or (at your option) any later version.
-//
-// This library is distributed in the hope that it will be useful,
-// but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
-// Library General Public License for more details.
-//
-// You should have received a copy of the GNU General Public License
-// along with this program; if not, write to the Free Software
-// Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
-//
-// $Id$
+// SPDX-License-Identifier: LGPL-2.1-or-later
+// SPDX-FileCopyrightText: 1997 Curtis L. Olson - http://www.flightgear.org/~curt
 
 #ifdef HAVE_CONFIG_H
 #  include <simgear_config.h>
@@ -48,7 +28,7 @@ SGSky::SGSky( void ) {
     ramp_down = 0.15;
 
     in_cloud  = -1;
-    
+
     clouds_3d_enabled = false;
     clouds_3d_density = 0.8;
 
@@ -103,13 +83,13 @@ void SGSky::build( double h_radius_m,
 
     galaxy = new SGGalaxy;
     _ephTransform->addChild(galaxy->build(h_radius_m, options));
-    
+
     moon = new SGMoon;
     _ephTransform->addChild(moon->build(moon_size, options));
 
     oursun = new SGSun;
     _ephTransform->addChild(oursun->build(sun_size, property_tree_node, options));
-   
+
     pre_root->addChild(pre_transform.get());
 }
 
@@ -154,7 +134,7 @@ bool SGSky::reposition( const SGSkyState &st, const SGEphemeris& eph, double dt 
     alt = st.pos_geod.getElevationM();
     // Local sidereal time
     lst = angleRad + lon;
-    
+
     dome->reposition( zero_elev, alt, lon, lat, st.spin );
 
     osg::Matrix m = osg::Matrix::rotate(angleRad, osg::Vec3(0, 0, -1));
@@ -173,7 +153,7 @@ bool SGSky::reposition( const SGSkyState &st, const SGEphemeris& eph, double dt 
     //moon is closer to the center of Earth, times any articial extra factors
     double moon_dist_factor = moon_r * st.moon_dist_factor;
     moon->reposition( moon_ra, moon_dec, st.moon_dist_bare, moon_dist_factor, lst, lat, alt );
-    
+
     for ( unsigned i = 0; i < cloud_layers.size(); ++i ) {
         if ( cloud_layers[i]->getCoverage() != SGCloudLayer::SG_CLOUD_CLEAR ||
                cloud_layers[i]->get_layer3D()->isDefined3D() ) {
@@ -275,8 +255,8 @@ void SGSky::modify_vis( float alt, float time_factor ) {
         if ( cloud_layers[i]->getCoverage() == SGCloudLayer::SG_CLOUD_CLEAR ||
              cloud_layers[i]->get_layer3D()->isDefined3D()) {
             // do nothing, clear layers aren't drawn, don't affect
-            // visibility andn dont' need to be faded in or out.
-        } else if ( (cloud_layers[i]->getCoverage() == 
+            // visibility andn don't need to be faded in or out.
+        } else if ( (cloud_layers[i]->getCoverage() ==
                      SGCloudLayer::SG_CLOUD_FEW)
                     || (cloud_layers[i]->getCoverage() ==
                         SGCloudLayer::SG_CLOUD_SCATTERED) )
@@ -324,12 +304,12 @@ void SGSky::modify_vis( float alt, float time_factor ) {
 		    //      << "  factor = " << factor << endl;
 		    effvis = effvis * factor;
 		} else if ( puff_progression >= ramp_up + puff_length ) {
-		    double x = SGD_PI_2 * 
+		    double x = SGD_PI_2 *
 			(puff_progression - (ramp_up + puff_length)) /
 			ramp_down;
 		    double factor = sin( x );
-		    // cout << "ramp down = " 
-		    //      << puff_progression - (ramp_up + puff_length) 
+		    // cout << "ramp down = "
+		    //      << puff_progression - (ramp_up + puff_length)
 		    //      << "  factor = " << factor << endl;
 		    effvis = effvis * factor;
 		} else {
@@ -337,25 +317,25 @@ void SGSky::modify_vis( float alt, float time_factor ) {
 		}
 
 		/* cout << "len = " << puff_length
-		   << "  x = " << x 
+		   << "  x = " << x
 		   << "  factor = " << factor
-		   << "  actual_visibility = " << actual_visibility 
+		   << "  actual_visibility = " << actual_visibility
 		   << endl; */
 
-		// time_factor = ( global_multi_loop * 
+		// time_factor = ( global_multi_loop *
 		//                 current_options.get_speed_up() ) /
 		//                (double)current_options.get_model_hz();
 
 		puff_progression += time_factor;
 		// cout << "time factor = " << time_factor << endl;
 
-		/* cout << "gml = " << global_multi_loop 
+		/* cout << "gml = " << global_multi_loop
 		   << "  speed up = " << current_options.get_speed_up()
 		   << "  hz = " << current_options.get_model_hz() << endl;
-		   */ 
+		   */
 
 		if ( puff_progression > puff_length + ramp_up + ramp_down) {
-		    in_puff = false; 
+		    in_puff = false;
 		}
 	    }
 	}
