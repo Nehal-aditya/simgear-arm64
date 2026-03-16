@@ -344,6 +344,9 @@ int SGVoxelLayerCloud::addCloudToVoxelField(osg::ref_ptr<osg::Image> voxelField,
     // Generate a cloud layer covering the entire voxel field
     float cloudTopM    = (p.z() + _thicknessM);
     float cloudBaseM   =  p.z();
+
+    // For cloud layers less than a voxel in thickness we simply reduce the density
+    float densityFactor = std::min(_thicknessM / voxelSize, 1.0f);
     
     int cloudBaseIdx   = (int) std::floor(cloudBaseM / voxelSize);
     int cloudTopIdx    = (int) std::ceil(cloudTopM / voxelSize);
@@ -354,7 +357,7 @@ int SGVoxelLayerCloud::addCloudToVoxelField(osg::ref_ptr<osg::Image> voxelField,
     float cloudCenterM = float(cloudTopIdx + cloudBaseIdx) * 0.5f * voxelSize;
 
     SG_LOG(SG_ENVIRONMENT, SG_ALERT, "Layer base in meters " << cloudBaseM << "m, center " << cloudCenterM << "m top " << cloudTopM);
-    SG_LOG(SG_ENVIRONMENT, SG_ALERT, "Layer base in voxels " << cloudBaseIdx << ", center " << (cloudCenterM / voxelSize) << " top " << cloudTopIdx);
+    SG_LOG(SG_ENVIRONMENT, SG_ALERT, "Layer base in voxels " << cloudBaseIdx << ", center " << (cloudCenterM / voxelSize) << " top " << cloudTopIdx << " density factor: " << densityFactor);
 
     // Generate some perlin noise 
     osgUtil::PerlinNoise perlinNoise = osgUtil::PerlinNoise();
@@ -468,8 +471,13 @@ int SGVoxelLayerCloud::addCloudToVoxelField(osg::ref_ptr<osg::Image> voxelField,
                     float cloudiness = 1.0f - (noiseVal / coverageThreshold);
                     cloudiness = clamp(cloudiness, 0.0f, 1.0f);
 
+                    // Make the type more wispy at the edges
                     float type    = _minType    + cloudiness * (_maxType    - _minType);
-                    float density = (_minDensity + cloudiness * (_maxDensity - _minDensity)) * edgeFade;
+
+                    // Density takes into account both the cloudiness, the edgeFade, and a factor
+                    // to handle cloud layers less than one voxel in height, allowing creation of
+                    // very thin layers or cirrus like cloud.
+                    float density = (_minDensity + cloudiness * (_maxDensity - _minDensity)) * edgeFade * densityFactor;
 
                     const osg::Vec4f currentV = voxelField->getColor(i, j, k);
                     const osg::Vec4f newV = osg::Vec4f(std::max(verticalDim, currentV[0]),
