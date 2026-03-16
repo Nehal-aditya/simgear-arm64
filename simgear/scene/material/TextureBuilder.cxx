@@ -87,7 +87,7 @@ void TextureUnitBuilder::buildAttribute(Effect* effect, Pass* pass,
                 unit = std::stoi(pName->getStringValue());
             }
             catch (const std::invalid_argument& ia) {
-                SG_LOG(SG_INPUT, SG_ALERT, "can't decode name as texture unit "
+                SG_LOG(SG_INPUT, SG_DEV_ALERT, "can't decode name as texture unit "
                        << ia.what());
             }
     }
@@ -191,7 +191,7 @@ TexTuple makeTexTuple(Effect* effect, const SGPropertyNode* props,
         std::string internalFormat = pInternalFormat->getStringValue();
         if (internalFormat == "normalized") {
             iformat = ImageInternalFormat::Normalized;
-            SG_LOG(SG_INPUT, SG_ALERT, "internal-format normalized '" << imageName << "'");
+            SG_LOG(SG_INPUT, SG_INFO, "internal-format normalized '" << imageName << "'");
         }
     }
 
@@ -425,7 +425,7 @@ public:
 Texture* CloudDetailedVoxelSpaceBuilder::build(Effect* effect, const SGPropertyNode* props,
                                        const SGReaderWriterOptions* options)
 {
-    SG_LOG(SG_GENERAL, SG_ALERT, "Getting Cloud Voxel Data - CloudDetailedVoxelSpaceBuilder");
+    SG_LOG(SG_GENERAL, SG_INFO, "Getting Cloud Voxel Data - CloudDetailedVoxelSpaceBuilder");
     return StateAttributeFactory::instance()->getDetailedCloudVoxelTexture();
 }
 
@@ -444,7 +444,7 @@ public:
 Texture* CloudRoughVoxelSpaceBuilder::build(Effect* effect, const SGPropertyNode* props,
                                        const SGReaderWriterOptions* options)
 {
-    SG_LOG(SG_GENERAL, SG_ALERT, "Getting Cloud Voxel Data - CloudRoughVoxelSpaceBuilder");
+    SG_LOG(SG_GENERAL, SG_INFO, "Getting Cloud Voxel Data - CloudRoughVoxelSpaceBuilder");
     return StateAttributeFactory::instance()->getRoughCloudVoxelTexture();
 }
 
@@ -464,7 +464,7 @@ public:
 Texture* CloudVoxelShadeSpaceBuilder::build(Effect* effect, const SGPropertyNode* props,
                                        const SGReaderWriterOptions* options)
 {
-    SG_LOG(SG_GENERAL, SG_ALERT, "Getting Cloud Voxel Data - CloudVoxelShadeSpaceBuilder");
+    SG_LOG(SG_GENERAL, SG_INFO, "Getting Cloud Voxel Data - CloudVoxelShadeSpaceBuilder");
     return StateAttributeFactory::instance()->getCloudVoxelShadeTexture();
 }
 

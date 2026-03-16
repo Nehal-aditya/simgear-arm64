@@ -17,6 +17,8 @@
 using std::string;
 using std::vector;
 
+using ImageRef = osg::ref_ptr<osg::Image>;
+
 /**
  * 3D cloud class.
  */
@@ -27,8 +29,8 @@ public:
         SGVoxelCloud() {};
         virtual ~SGVoxelCloud() {};
 
-        virtual int addCloudToDetailedVoxelField(osg::ref_ptr<osg::Image> voxelField, float voxelSize, osg::Vec3f p) const = 0;
-        virtual int addCloudToRoughVoxelField(osg::ref_ptr<osg::Image> voxelField, float voxelSize, osg::Vec3f p) const = 0;
+        virtual int addCloudToDetailedVoxelField(ImageRef voxelField, float voxelSize, osg::Vec3f p) const = 0;
+        virtual int addCloudToRoughVoxelField(ImageRef voxelField, float voxelSize, osg::Vec3f p) const = 0;
 
         // Factory
         static SGVoxelCloud* buildCloud(const string name, const SGPropertyNode *cld_def, mt* s, const simgear::SGReaderWriterOptions *options);
@@ -40,8 +42,8 @@ public:
         SGVoxelTextureCloud(const string name, const SGPropertyNode *cld_def, mt* s, const simgear::SGReaderWriterOptions *options);
         ~SGVoxelTextureCloud(); 
 
-        int addCloudToDetailedVoxelField(osg::ref_ptr<osg::Image> voxelField, float voxelSize, osg::Vec3f p) const override;
-        int addCloudToRoughVoxelField(osg::ref_ptr<osg::Image> voxelField, float voxelSize, osg::Vec3f p) const override;
+        int addCloudToDetailedVoxelField(ImageRef voxelField, float voxelSize, osg::Vec3f p) const override;
+        int addCloudToRoughVoxelField(ImageRef voxelField, float voxelSize, osg::Vec3f p) const override;
         
         // Manage the cache
         inline static void setRoughVoxelScale(size_t scale) { 
@@ -62,14 +64,14 @@ private:
         void copySubImage(const osg::Image* srcImage, int src_s, int src_t, int width, int height, osg::Image* destImage, int dest_s, int dest_t) const;
         
         // Generate a Cloud
-        osg::ref_ptr<osg::Image> generateCloud(osg::ref_ptr<osg::Image> voxelImage2D) const;
-        const osg::ref_ptr<osg::Image> getDetailedCloud() const;
-        const osg::ref_ptr<osg::Image> getRoughCloud() const;
+        ImageRef generateCloud(ImageRef voxelImage2D) const;
+        const ImageRef getDetailedCloud() const;
+        const ImageRef getRoughCloud() const;
         
-        int addCloudToVoxelField(osg::ref_ptr<osg::Image> voxelField, osg::ref_ptr<osg::Image> cloudVoxels, float voxelSize, osg::Vec3f p) const;
+        int addCloudToVoxelField(ImageRef voxelField, ImageRef cloudVoxels, float voxelSize, osg::Vec3f p) const;
         
         inline static std::shared_mutex _voxelImageCacheMutex;
-        typedef std::unordered_map<std::string, osg::ref_ptr<osg::Image> > ImageCache;
+        typedef std::unordered_map<std::string, ImageRef > ImageCache;
         inline static ImageCache _detailedVoxelImageCache;
         inline static ImageCache _roughVoxelImageCache;
         inline static size_t _roughVoxelScale;
@@ -81,9 +83,9 @@ public:
         SGVoxelLayerCloud(const string name, const SGPropertyNode *cld_def, mt* s, float coverage, float thicknessM);
         ~SGVoxelLayerCloud(); 
 
-        int addCloudToDetailedVoxelField(osg::ref_ptr<osg::Image> voxelField, float voxelSize, osg::Vec3f p) const override;
-        int addCloudToRoughVoxelField(osg::ref_ptr<osg::Image> voxelField, float voxelSize, osg::Vec3f p) const override;
-        int addCloudToVoxelField(osg::ref_ptr<osg::Image> voxelField, float voxelSize, osg::Vec3f p) const;
+        int addCloudToDetailedVoxelField(ImageRef voxelField, float voxelSize, osg::Vec3f p) const override;
+        int addCloudToRoughVoxelField(ImageRef voxelField, float voxelSize, osg::Vec3f p) const override;
+        int addCloudToVoxelField(ImageRef voxelField, float voxelSize, osg::Vec3f p) const;
 
 private:
         const string _name;

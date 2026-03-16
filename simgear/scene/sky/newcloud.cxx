@@ -30,7 +30,7 @@ SGVoxelCloud* SGVoxelCloud::buildCloud(const string name, const SGPropertyNode *
 
     simgear::PropertyList detailedTextures = cld_def->getChildren("voxel-texture");
 
-    if (detailedTextures.size() > 0) {
+    if (!detailedTextures.empty()) {
         // If any textures are defined, then we'll assume it's a texture-based cloud
         return new SGVoxelTextureCloud(name, cld_def, s, options);
     }
@@ -65,8 +65,7 @@ SGVoxelTextureCloud::SGVoxelTextureCloud(const string name, const SGPropertyNode
     }
 }
 
-SGVoxelTextureCloud::~SGVoxelTextureCloud() {
-}
+SGVoxelTextureCloud::~SGVoxelTextureCloud() = default;
 
 void SGVoxelTextureCloud::copySubImage(const osg::Image* srcImage, int src_s, int src_t, int width, int height,
                  osg::Image* destImage, int dest_s, int dest_t) const
@@ -79,25 +78,25 @@ void SGVoxelTextureCloud::copySubImage(const osg::Image* srcImage, int src_s, in
     }
 }
 
-const osg::ref_ptr<osg::Image> SGVoxelTextureCloud::getDetailedCloud() const {
+const ImageRef SGVoxelTextureCloud::getDetailedCloud() const {
     {
-        const std::lock_guard<std::shared_mutex> lock_shared(SGVoxelTextureCloud::_voxelImageCacheMutex); // Share lock the mutex for this scope    
-        if (SGVoxelTextureCloud::_detailedVoxelImageCache.contains(_voxelTextureFile)) return SGVoxelTextureCloud::_detailedVoxelImageCache[_voxelTextureFile];
+        const std::shared_lock<std::shared_mutex> lock_shared(_voxelImageCacheMutex); // Share lock the mutex for this scope    
+        if (_detailedVoxelImageCache.contains(_voxelTextureFile)) return _detailedVoxelImageCache[_voxelTextureFile];
     }
 
-    osg::ref_ptr<osg::Image> voxelImage2D = osgDB::readRefImageFile(_voxelTextureFile, _options);    
+    ImageRef voxelImage2D = osgDB::readRefImageFile(_voxelTextureFile, _options);    
 
     if (voxelImage2D == nullptr) {
         SG_LOG(SG_ALL, SG_DEV_ALERT, "Unable to load cloud voxel image file " << _voxelTextureFile);
         return nullptr;
     }
 
-    osg::ref_ptr<osg::Image> img = generateCloud(voxelImage2D);
+    ImageRef img = generateCloud(voxelImage2D);
 
     {
-        const std::lock_guard<std::shared_mutex> lock(SGVoxelTextureCloud::_voxelImageCacheMutex); // Exclusive lock on the mutex for this scope
-        SG_LOG(SG_ENVIRONMENT, SG_DEBUG, "Adding cloud voxel image file to cache " << _voxelTextureFile << " " << SGVoxelTextureCloud::_detailedVoxelImageCache.size());
-        auto [it, inserted] = SGVoxelTextureCloud::_detailedVoxelImageCache.try_emplace(_voxelTextureFile, img);
+        const std::lock_guard<std::shared_mutex> lock(_voxelImageCacheMutex); // Exclusive lock on the mutex for this scope
+        SG_LOG(SG_ENVIRONMENT, SG_DEBUG, "Adding cloud voxel image file to cache " << _voxelTextureFile << " " << _detailedVoxelImageCache.size());
+        auto [it, inserted] = _detailedVoxelImageCache.try_emplace(_voxelTextureFile, img);
 
         if (!inserted) {
             // Another thread beat us to it — use their result and discard ours
@@ -108,23 +107,23 @@ const osg::ref_ptr<osg::Image> SGVoxelTextureCloud::getDetailedCloud() const {
     return img;
 }
 
-const osg::ref_ptr<osg::Image> SGVoxelTextureCloud::getRoughCloud() const {
+const ImageRef SGVoxelTextureCloud::getRoughCloud() const {
 
-    osg::ref_ptr<osg::Image> detailedImage = nullptr;
+    ImageRef detailedImage = nullptr;
 
     {
-        const std::lock_guard<std::shared_mutex> lock_shared(SGVoxelTextureCloud::_voxelImageCacheMutex); // Share lock the mutex for this scope    
+        const std::shared_lock<std::shared_mutex> lock_shared(_voxelImageCacheMutex); // Share lock the mutex for this scope    
 
         // Return the cached rough voxel image if available.
-        if (SGVoxelTextureCloud::_roughVoxelImageCache.contains(_voxelTextureFile)) return SGVoxelTextureCloud::_roughVoxelImageCache.at(_voxelTextureFile);
+        if (_roughVoxelImageCache.contains(_voxelTextureFile)) return _roughVoxelImageCache.at(_voxelTextureFile);
 
         // Otherwise check if we already have the detailed one.
-        if (SGVoxelTextureCloud::_detailedVoxelImageCache.contains(_voxelTextureFile)) detailedImage = SGVoxelTextureCloud::_detailedVoxelImageCache.at(_voxelTextureFile);
+        if (_detailedVoxelImageCache.contains(_voxelTextureFile)) detailedImage = _detailedVoxelImageCache.at(_voxelTextureFile);
     }
 
     if (detailedImage == nullptr) {
         // No detailed image either, so read it
-        osg::ref_ptr<osg::Image> voxelImage2D = osgDB::readRefImageFile(_voxelTextureFile, _options);        
+        ImageRef voxelImage2D = osgDB::readRefImageFile(_voxelTextureFile, _options);        
 
         if (voxelImage2D == nullptr) {
             SG_LOG(SG_ALL, SG_DEV_ALERT, "Unable to load cloud voxel image file " << _voxelTextureFile);
@@ -134,19 +133,19 @@ const osg::ref_ptr<osg::Image> SGVoxelTextureCloud::getRoughCloud() const {
         // And generate and push into cache
         detailedImage = generateCloud(voxelImage2D);
         {
-            const std::lock_guard<std::shared_mutex> lock(SGVoxelTextureCloud::_voxelImageCacheMutex); // Exclusive lock on the mutex for this scope
-            SGVoxelTextureCloud::_detailedVoxelImageCache[_voxelTextureFile] = detailedImage;
+            const std::lock_guard<std::shared_mutex> lock(_voxelImageCacheMutex); // Exclusive lock on the mutex for this scope
+            _detailedVoxelImageCache[_voxelTextureFile] = detailedImage;
         }
     }
 
     // Now scale to the required dimensions
-    osg::ref_ptr<osg::Image> roughImage = ImageUtils::cloneImage(detailedImage);
+    ImageRef roughImage = ImageUtils::cloneImage(detailedImage);
     roughImage->scaleImage(detailedImage->s() / _roughVoxelScale, detailedImage->t() / _roughVoxelScale, detailedImage->r() / _roughVoxelScale);
 
     {
         // Put into the cache for the future
-        const std::lock_guard<std::shared_mutex> lock(SGVoxelTextureCloud::_voxelImageCacheMutex); // Exclusive lock on the mutex for this scope
-        auto [it, inserted] = SGVoxelTextureCloud::_roughVoxelImageCache.try_emplace(_voxelTextureFile, roughImage);
+        const std::lock_guard<std::shared_mutex> lock(_voxelImageCacheMutex); // Exclusive lock on the mutex for this scope
+        auto [it, inserted] = _roughVoxelImageCache.try_emplace(_voxelTextureFile, roughImage);
 
         if (!inserted) {
             // Another thread beat us to it — use their result and discard ours
@@ -158,8 +157,8 @@ const osg::ref_ptr<osg::Image> SGVoxelTextureCloud::getRoughCloud() const {
 }
 
 
-osg::ref_ptr<osg::Image> SGVoxelTextureCloud::generateCloud(osg::ref_ptr<osg::Image> voxelImage2D) const {    
-    osg::ref_ptr<osg::Image> voxelImage = new osg::Image;
+ImageRef SGVoxelTextureCloud::generateCloud(ImageRef voxelImage2D) const {    
+    ImageRef voxelImage = new osg::Image;
     int size = voxelImage2D->t();
     int depth = voxelImage2D->s() / voxelImage2D->t();
 
@@ -175,7 +174,7 @@ osg::ref_ptr<osg::Image> SGVoxelTextureCloud::generateCloud(osg::ref_ptr<osg::Im
     }
 
     for (int i = 0; i < depth; ++i) {
-        osg::ref_ptr<osg::Image> subimage = new osg::Image;
+        ImageRef subimage = new osg::Image;
         subimage->allocateImage(size, size, 1,
                                 voxelImage2D->getPixelFormat(), voxelImage2D->getDataType());
         copySubImage(voxelImage2D, size * i, 0, size, size, subimage.get(), 0, 0);
@@ -195,7 +194,7 @@ osg::ref_ptr<osg::Image> SGVoxelTextureCloud::generateCloud(osg::ref_ptr<osg::Im
         for (int j = 0; j < voxelImage->t(); ++j) {
             for (int k = 0; k < voxelImage->r(); ++k) {
 
-                if (voxelImage->getColor(i,j,k).b() == 0.0f) {
+                if (voxelImage->getColor(i,j,k).b() < SG_EPSILON) {
                     cloudBoundaryIndices.push_back(std::array<int, 3>{{i, j, k}});
                     cloudBoundaryDistances.push_back(0.0f);
                 }
@@ -229,7 +228,7 @@ osg::ref_ptr<osg::Image> SGVoxelTextureCloud::generateCloud(osg::ref_ptr<osg::Im
                     // ffm values are < 0.0f as we are inside the boundary, and are the number of voxels to the edge of the cloud.
                     // We want a gradient where 0.0 is at the edge and 1.0 is in the centre, with approximately 3 voxels of distance from
                     // the edge to what we will consider the center.
-                    float s = 0.3f * sdf[idx++];
+                    float s = 1.0f / 3.0f * sdf[idx++];
                     float distance = std::min(abs(s), 1.0f);
 
                     //std::cout << std::setw(6) << std::fixed << std::setprecision(4) << s << " ";
@@ -257,15 +256,15 @@ osg::ref_ptr<osg::Image> SGVoxelTextureCloud::generateCloud(osg::ref_ptr<osg::Im
 }
 
 // Place a set of cloudVoxels within a particular voxelField
-int SGVoxelTextureCloud::addCloudToVoxelField(osg::ref_ptr<osg::Image> voxelField, osg::ref_ptr<osg::Image> cloudVoxels, float voxelSize, osg::Vec3f p) const {
+int SGVoxelTextureCloud::addCloudToVoxelField(ImageRef voxelField, ImageRef cloudVoxels, float voxelSize, osg::Vec3f p) const {
 
     const float SDFMin = 1.0f / (float) voxelField->s();
     const float halfWidthM = 0.5f * voxelSize * (float) voxelField->s();
 
     // Determine where to place the origin in the voxel space.
-    int x = (int) ((p.x() + halfWidthM) / voxelSize) - cloudVoxels->s() / 2;
-    int y = (int) ((p.y() + halfWidthM) / voxelSize)- cloudVoxels->t() / 2;
-    int z = (int) (p.z() / voxelSize);
+    const int x = (int) ((p.x() + halfWidthM) / voxelSize) - cloudVoxels->s() / 2;
+    const int y = (int) ((p.y() + halfWidthM) / voxelSize)- cloudVoxels->t() / 2;
+    const int z = (int) (p.z() / voxelSize);
 
     SG_LOG(SG_ENVIRONMENT, SG_DEBUG, "Cloud " << cloudVoxels->getName() << " : " << cloudVoxels->s() << "x" << cloudVoxels->t() << "x" << cloudVoxels->r() << " - " << "," << z);    
 
@@ -288,7 +287,8 @@ int SGVoxelTextureCloud::addCloudToVoxelField(osg::ref_ptr<osg::Image> voxelFiel
                 if (cloudV[2] > 0.0f) {
                     const osg::Vec4f currentV = voxelField->getColor(px, py, pz);
                     // When merging with the existing voxel data we want to take the 
-                    // maximum Dimension, maximum Type, maximum density and minimum SDF (as the SDF in clouds is negative).
+                    // maximum Dimension, maximum Type, maximum density.
+                    // We set the standard in-cloud SDF minimum as it is standard across all cloud interiors.
                     const osg::Vec4f newV = osg::Vec4f(std::max(cloudV[0], currentV[0]),
                                                     std::max(cloudV[1], currentV[1]),
                                                     std::max(cloudV[2], currentV[2]),
@@ -302,8 +302,8 @@ int SGVoxelTextureCloud::addCloudToVoxelField(osg::ref_ptr<osg::Image> voxelFiel
     return z + cloudVoxels->r() -1;
 }
 
-int SGVoxelTextureCloud::addCloudToDetailedVoxelField(osg::ref_ptr<osg::Image> voxelField, float voxelSize, osg::Vec3f p) const { return addCloudToVoxelField(voxelField, getDetailedCloud(), voxelSize, p); }
-int SGVoxelTextureCloud::addCloudToRoughVoxelField(osg::ref_ptr<osg::Image> voxelField, float voxelSize, osg::Vec3f p) const { return addCloudToVoxelField(voxelField, getRoughCloud(), voxelSize, p); }
+int SGVoxelTextureCloud::addCloudToDetailedVoxelField(ImageRef voxelField, float voxelSize, osg::Vec3f p) const { return addCloudToVoxelField(voxelField, getDetailedCloud(), voxelSize, p); }
+int SGVoxelTextureCloud::addCloudToRoughVoxelField(ImageRef voxelField, float voxelSize, osg::Vec3f p) const { return addCloudToVoxelField(voxelField, getRoughCloud(), voxelSize, p); }
 
 
 SGVoxelLayerCloud::SGVoxelLayerCloud(string name, const SGPropertyNode *cld_def, mt* s, float coverage, float thicknessM) :
@@ -326,8 +326,8 @@ SGVoxelLayerCloud::SGVoxelLayerCloud(string name, const SGPropertyNode *cld_def,
 SGVoxelLayerCloud::~SGVoxelLayerCloud() {
 }
 
-int SGVoxelLayerCloud::addCloudToDetailedVoxelField(osg::ref_ptr<osg::Image> voxelField, float voxelSize, osg::Vec3f p) const { return addCloudToVoxelField(voxelField, voxelSize, p); }
-int SGVoxelLayerCloud::addCloudToRoughVoxelField(osg::ref_ptr<osg::Image> voxelField, float voxelSize, osg::Vec3f p) const { return addCloudToVoxelField(voxelField, voxelSize, p); }
+int SGVoxelLayerCloud::addCloudToDetailedVoxelField(ImageRef voxelField, float voxelSize, osg::Vec3f p) const { return addCloudToVoxelField(voxelField, voxelSize, p); }
+int SGVoxelLayerCloud::addCloudToRoughVoxelField(ImageRef voxelField, float voxelSize, osg::Vec3f p) const { return addCloudToVoxelField(voxelField, voxelSize, p); }
 
 float layersmoothstep(float edge0, float edge1, float x)
 {
@@ -337,7 +337,7 @@ float layersmoothstep(float edge0, float edge1, float x)
     return x*x*(3 - 2 * x);
 }
 
-int SGVoxelLayerCloud::addCloudToVoxelField(osg::ref_ptr<osg::Image> voxelField, float voxelSize, osg::Vec3f p) const {
+int SGVoxelLayerCloud::addCloudToVoxelField(ImageRef voxelField, float voxelSize, osg::Vec3f p) const {
 
     const float SDFMin = 1.0f / (float) voxelField->s();
 
@@ -424,7 +424,7 @@ int SGVoxelLayerCloud::addCloudToVoxelField(osg::ref_ptr<osg::Image> voxelField,
     // 1.0 at the vertical centre.  This is what keeps stratus flat-bottomed.
     const int layerDepth = cloudTopIdx - cloudBaseIdx;
 
-    for (int k = cloudBaseIdx; k < cloudTopIdx + 1; ++k) {
+    for (int k = cloudBaseIdx; k <= cloudTopIdx; ++k) {
         // Vertical dimension: triangle peaking at layer centre, 0 at base and top.
         float normalizedHeight = float(k - cloudBaseIdx) / float(std::max(layerDepth, 1));
         float verticalDim = 1.0f - std::abs(normalizedHeight * 2.0f - 1.0f);
