@@ -57,7 +57,7 @@ SGVoxelTextureCloud::SGVoxelTextureCloud(const string name, const SGPropertyNode
     const unsigned int cloudListSize = (unsigned int) detailedTextures.size();
     if (cloudListSize == 0) {
         _voxelTextureFile = "Textures/Sky/cu.medium.voxels.png";
-        SG_LOG(SG_ENVIRONMENT, SG_ALERT, "Unable to find voxel-texture for cloud definition " << _name << " " << cld_def->getPath());        
+        SG_LOG(SG_ENVIRONMENT, SG_DEV_ALERT, "Unable to find voxel-texture for cloud definition " << _name << " " << cld_def->getPath());        
     } else {
         const unsigned int idx = mt_rand32(_seed) % cloudListSize;
         _voxelTextureFile = detailedTextures[idx]->getStringValue();
@@ -88,7 +88,7 @@ const osg::ref_ptr<osg::Image> SGVoxelTextureCloud::getDetailedCloud() const {
     osg::ref_ptr<osg::Image> voxelImage2D = osgDB::readRefImageFile(_voxelTextureFile, _options);    
 
     if (voxelImage2D == nullptr) {
-        SG_LOG(SG_ALL, SG_ALERT, "Unable to load cloud voxel image file " << _voxelTextureFile);
+        SG_LOG(SG_ALL, SG_DEV_ALERT, "Unable to load cloud voxel image file " << _voxelTextureFile);
         return nullptr;
     }
 
@@ -127,7 +127,7 @@ const osg::ref_ptr<osg::Image> SGVoxelTextureCloud::getRoughCloud() const {
         osg::ref_ptr<osg::Image> voxelImage2D = osgDB::readRefImageFile(_voxelTextureFile, _options);        
 
         if (voxelImage2D == nullptr) {
-            SG_LOG(SG_ALL, SG_ALERT, "Unable to load cloud voxel image file " << _voxelTextureFile);
+            SG_LOG(SG_ALL, SG_DEV_ALERT, "Unable to load cloud voxel image file " << _voxelTextureFile);
             return nullptr;
         }
 
@@ -356,14 +356,14 @@ int SGVoxelLayerCloud::addCloudToVoxelField(osg::ref_ptr<osg::Image> voxelField,
 
     float cloudCenterM = float(cloudTopIdx + cloudBaseIdx) * 0.5f * voxelSize;
 
-    SG_LOG(SG_ENVIRONMENT, SG_ALERT, "Layer base in meters " << cloudBaseM << "m, center " << cloudCenterM << "m top " << cloudTopM);
-    SG_LOG(SG_ENVIRONMENT, SG_ALERT, "Layer base in voxels " << cloudBaseIdx << ", center " << (cloudCenterM / voxelSize) << " top " << cloudTopIdx << " density factor: " << densityFactor);
+    SG_LOG(SG_ENVIRONMENT, SG_INFO, "Layer base in meters " << cloudBaseM << "m, center " << cloudCenterM << "m top " << cloudTopM);
+    SG_LOG(SG_ENVIRONMENT, SG_INFO, "Layer base in voxels " << cloudBaseIdx << ", center " << (cloudCenterM / voxelSize) << " top " << cloudTopIdx << " density factor: " << densityFactor);
 
     // Generate some perlin noise 
     osgUtil::PerlinNoise perlinNoise = osgUtil::PerlinNoise();
     perlinNoise.SetNoiseFrequency(_perlinNoiseFrequency);
 
-    SG_LOG(SG_ENVIRONMENT, SG_ALERT, "Generating Cloud layer for " << _name << " of coverage " << _coverage << ", depth " << (cloudTopIdx - cloudBaseIdx) << " with Perlin noise parameters freq: " << _perlinNoiseFrequency << " alpha:" << _perlinAlpha << " beta:" << _perlinBeta << " n:" << _perlinN);
+    SG_LOG(SG_ENVIRONMENT, SG_INFO, "Generating Cloud layer for " << _name << " of coverage " << _coverage << ", depth " << (cloudTopIdx - cloudBaseIdx) << " with Perlin noise parameters freq: " << _perlinNoiseFrequency << " alpha:" << _perlinAlpha << " beta:" << _perlinBeta << " n:" << _perlinN);
 
     // Build a runtime inverse-CDF so that _coverage (a fraction in [0,1]) maps to the
     // noise threshold that actually produces that fraction of cloud voxels, regardless
