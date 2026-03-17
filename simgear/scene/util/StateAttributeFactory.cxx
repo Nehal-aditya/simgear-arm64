@@ -93,7 +93,7 @@ StateAttributeFactory::StateAttributeFactory()
     // cause the cloud shader to tight loop
     osg::ref_ptr<osg::Image> detailedVoxelImage = new osg::Image;
     detailedVoxelImage->allocateImage(1, 1, 1, GL_RGBA, GL_FLOAT);
-    detailedVoxelImage->setColor(osg::Vec4f(0.0f,0.0f,0.0f,1.0f), 0,0,0);    
+    detailedVoxelImage->setColor(osg::Vec4f(0.0f,0.0f,0.0f,1.0f), 0,0,0);
     detailedVoxelImage->setName("Initial detailedVoxelImage - no data");
     _detailedVoxelTexture = new osg::Texture3D;
     _detailedVoxelTexture->setImage(detailedVoxelImage);
@@ -110,7 +110,7 @@ StateAttributeFactory::StateAttributeFactory()
 
     osg::ref_ptr<osg::Image> roughVoxelImage = new osg::Image;
     roughVoxelImage->allocateImage(1, 1, 1, GL_RGBA, GL_FLOAT);
-    roughVoxelImage->setColor(osg::Vec4f(0.0f,0.0f,0.0f,1.0f), 0,0,0);    
+    roughVoxelImage->setColor(osg::Vec4f(0.0f,0.0f,0.0f,1.0f), 0,0,0);
     roughVoxelImage->setName("Initial roughVoxelImage - no data");
     _roughVoxelTexture = new osg::Texture3D;
     _roughVoxelTexture->setImage(roughVoxelImage);
@@ -127,7 +127,7 @@ StateAttributeFactory::StateAttributeFactory()
     // Cloud Shading Texture.  The Image of this will be replaced with clouds by FGClouds
     osg::ref_ptr<osg::Image> cloudVoxelShadeImage = new osg::Image;
     cloudVoxelShadeImage->allocateImage(1, 1, 1, GL_RGBA, GL_FLOAT);
-    cloudVoxelShadeImage->setColor(osg::Vec4f(0.0f,0.0f,0.0f,0.0f), 0,0,0);    
+    cloudVoxelShadeImage->setColor(osg::Vec4f(0.0f,0.0f,0.0f,0.0f), 0,0,0);
     cloudVoxelShadeImage->setName("Initial cloudVoxelShadeImage - no data");
     _cloudVoxelShadeTexture = new osg::Texture3D;
     _cloudVoxelShadeTexture->setImage(cloudVoxelShadeImage);
@@ -239,7 +239,7 @@ osg::Texture3D* StateAttributeFactory::getCloudNoiseTexture(int s)
 
     if (_cloudnoise != nullptr) return _cloudnoise;
 
-    osg::ref_ptr<osg::Image> noiseImage = osgDB::readRefImageFile("Textures/Sky/cloudnoise.png", simgear::SGReaderWriterOptions::copyOrCreate(nullptr));    
+    osg::ref_ptr<osg::Image> noiseImage = osgDB::readRefImageFile("Textures/Sky/cloudnoise.png", simgear::SGReaderWriterOptions::copyOrCreate(nullptr));
 
     osg::ref_ptr<osg::Image> noiseImage3d = new osg::Image;
     int size = noiseImage->t();
@@ -273,7 +273,7 @@ osg::Texture3D* StateAttributeFactory::getCloudNoiseTexture(int s)
 void StateAttributeFactory::setCloudVoxelImages(osg::ref_ptr<osg::Image> detailedVoxelImage, osg::ref_ptr<osg::Image> roughVoxelImage, osg::ref_ptr<osg::Image> voxelShadeImage, bool repeat) {
 
     _detailedVoxelTexture->setTextureSize(detailedVoxelImage->s(),detailedVoxelImage->t(),detailedVoxelImage->r());
-    _detailedVoxelTexture->setInternalFormat(GL_RGBA32F);    
+    _detailedVoxelTexture->setInternalFormat(GL_RGBA32F);
     _detailedVoxelTexture->setImage(detailedVoxelImage);
     if (repeat) {
         _detailedVoxelTexture->setWrap(osg::Texture::WRAP_S, osg::Texture::MIRROR);
@@ -300,12 +300,12 @@ void StateAttributeFactory::setCloudVoxelImages(osg::ref_ptr<osg::Image> detaile
 
 
     _roughVoxelTexture->setTextureSize(roughVoxelImage->s(),roughVoxelImage->t(),roughVoxelImage->r());
-    _roughVoxelTexture->setInternalFormat(GL_RGBA32F);    
+    _roughVoxelTexture->setInternalFormat(GL_RGBA32F);
     _roughVoxelTexture->setImage(roughVoxelImage);
     _roughVoxelTexture->dirtyTextureObject();
 
     _cloudVoxelShadeTexture->setTextureSize(voxelShadeImage->s(),voxelShadeImage->t(),voxelShadeImage->r());
-    _cloudVoxelShadeTexture->setInternalFormat(GL_RGBA32F);    
+    _cloudVoxelShadeTexture->setInternalFormat(GL_RGBA32F);
     _cloudVoxelShadeTexture->setImage(voxelShadeImage);
     _cloudVoxelShadeTexture->dirtyTextureObject();
 }
@@ -313,7 +313,7 @@ void StateAttributeFactory::setCloudVoxelImages(osg::ref_ptr<osg::Image> detaile
 // anchor the destructor into this file, to avoid ref_ptr warnings
 StateAttributeFactory::~StateAttributeFactory()
 {
-  
+
 }
 
 } // namespace simgear

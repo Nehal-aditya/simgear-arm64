@@ -72,7 +72,7 @@ struct SGSkyColor
  * wire in the output of the SGEphemeris class to accurately position
  * all the objects in the sky.
  *
- * Building the sky 
+ * Building the sky
  *
 
  * Once you have created an instance of SGSky you must call the
@@ -87,7 +87,7 @@ struct SGSkyColor
  * multitude of stars.  For the planets and stars you pass in an array
  * of right ascensions, declinations, and magnitudes.
 
- * Cloud Layers 
+ * Cloud Layers
 
  * Cloud layers can be added, changed, or removed individually. To add
  * a cloud layer use the add_cloud_layer() method.  The arguments
@@ -98,7 +98,7 @@ struct SGSkyColor
  * to specify your own ssgSimpleState or texture name for drawing the
  * cloud layer.
 
- * Repainting the Sky 
+ * Repainting the Sky
 
  * As the sun circles the globe, you can call the repaint() method to
  * recolor the sky objects to simulate sunrise and sunset effects,
@@ -110,7 +110,7 @@ struct SGSkyColor
  * optionally change the magnitude of these (for day / night
  * transitions.)
 
- * Positioning Sky Objects 
+ * Positioning Sky Objects
 
  * As time progresses and as you move across the surface of the earth,
  * the apparent position of the objects and the various lighting
@@ -128,22 +128,22 @@ struct SGSkyColor
  * specify moon right ascension, moon declination, and moon distance
  * from view point.
 
- * Rendering the Sky 
+ * Rendering the Sky
 
  * The sky is designed to be rendered in three stages. The first stage
  * renders the parts that form your back drop - the sky dome, the
  * stars and planets, the sun, and the moon.  These should be rendered
  * before the rest of your scene by calling the preDraw() method. The
- * second stage renders the clouds that are above the viewer. This stage 
- * is done before translucent objects in the main scene are drawn. It 
- * is separated from the preDraw routine to enable to implement a 
+ * second stage renders the clouds that are above the viewer. This stage
+ * is done before translucent objects in the main scene are drawn. It
+ * is separated from the preDraw routine to enable to implement a
  * multi passes technique and is located in the drawUpperClouds() method.
- * The third stage renders the clouds that are below the viewer an which 
- * are likely to be translucent (depending on type) and should be drawn 
- * after your scene has been rendered.  Use the drawLowerClouds() method 
+ * The third stage renders the clouds that are below the viewer an which
+ * are likely to be translucent (depending on type) and should be drawn
+ * after your scene has been rendered.  Use the drawLowerClouds() method
  * to draw the second stage of the sky.
 
- * A typical application might do the following: 
+ * A typical application might do the following:
 
  * \li thesky->preDraw( my_altitude );
  * \li thesky->drawUpperClouds();
@@ -154,7 +154,7 @@ struct SGSkyColor
  * so the clouds layers can be rendered correction from most distant
  * to closest.
 
- * Visibility Effects 
+ * Visibility Effects
 
  * Visibility and fog is important for correctly rendering the
  * sky. You can inform SGSky of the current visibility by calling the
@@ -178,7 +178,7 @@ struct SGSkyColor
  * the actual modified visibility. You should then make the
  * appropriate glFog() calls to setup fog properly for your scene.
 
- * Accessor Methods 
+ * Accessor Methods
 
  * Once an instance of SGSky has been successfully initialized, there
  * are a couple accessor methods you can use such as get_num_layers()
@@ -218,7 +218,7 @@ private:
 
     // 3D cloud density
     double clouds_3d_density;
-    
+
     // RNG seed
     mt seed;
 

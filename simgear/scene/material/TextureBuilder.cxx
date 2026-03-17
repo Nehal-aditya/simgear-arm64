@@ -631,7 +631,7 @@ Texture* CubeMapBuilder::build(Effect* effect, const SGPropertyNode* props,
 
         CubeMap::iterator itr = _cubemaps.find(_tuple);
         ref_ptr<TextureCubeMap> cubeTexture;
-        
+
         if (itr != _cubemaps.end() && itr->second.lock(cubeTexture))
             return cubeTexture.release();
 

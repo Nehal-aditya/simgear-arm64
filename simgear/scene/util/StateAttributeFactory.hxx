@@ -57,7 +57,7 @@ public:
     osg::Texture3D* getNoiseTexture(int size);
     osg::Texture3D* getCloudNoiseTexture(int size);
 
-    StateAttributeFactory();    
+    StateAttributeFactory();
 protected:
     osg::ref_ptr<osg::BlendFunc> _standardBlendFunc;
     osg::ref_ptr<osg::Vec4Array> _white;
