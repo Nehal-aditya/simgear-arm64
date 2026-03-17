@@ -150,7 +150,8 @@ void ResourceManager::addBasePath(const SGPath& aPath, Priority aPriority)
     addProvider(new BasePathProvider(aPath, aPriority));
 }
 
-std::set<SGPath> ResourceManager::basePaths() {
+std::set<SGPath> ResourceManager::basePaths()
+{
     std::set<SGPath> paths;
     SGPath dummy;
     ProviderVec::iterator it = _providers.begin();

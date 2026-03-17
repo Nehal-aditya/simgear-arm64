@@ -108,14 +108,14 @@ namespace canvas
       if( child->getProps()->getNameString() == type )
         return child;
 
-      SG_LOG
-      (
-        SG_GENERAL,
-        SG_WARN,
-        "Group::getOrCreateChild: type mismatch! "
-        "('" << type << "' != '" << child->getProps()->getNameString() << "', "
-        "id = '" << id << "')"
-      );
+      SG_LOG(
+          SG_GENERAL,
+          SG_WARN,
+          "Group::getOrCreateChild: type mismatch! "
+          "('" << type
+               << "' != '" << child->getProps()->getNameString() << "', "
+                                                                    "id = '"
+               << id << "')");
 
       return ElementPtr();
     }

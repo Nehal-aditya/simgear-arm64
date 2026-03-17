@@ -391,7 +391,11 @@ public:
     static std::vector<SGPath> pathsFromLocal8Bit(const std::string& paths);
 
     static std::string join(const std::vector<SGPath>& paths, const std::string& joinWith);
-    static const SGPath& nullPath() { static const SGPath nullPath; return nullPath; };
+    static const SGPath& nullPath()
+    {
+        static const SGPath nullPath;
+        return nullPath;
+    };
 
     /**
      * @brief return true if this path is a top-level Windows drive path, eg 'C:' or 'F:'

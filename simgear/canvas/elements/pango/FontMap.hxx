@@ -9,59 +9,63 @@
 #ifndef PANGO_FONT_MAP_OSG_HXX
 #define PANGO_FONT_MAP_OSG_HXX
 
-#include <string>
 #include <map>
+#include <string>
 
 #include <pango/pango-font.h>
 
-#include <simgear/misc/sg_path.hxx>
 #include <simgear/misc/sg_dir.hxx>
+#include <simgear/misc/sg_path.hxx>
 
 namespace simgear {
-	namespace canvas {
-		namespace pango {
-			class Font;
+namespace canvas {
+namespace pango {
+class Font;
 
-			class FontMap {
-				public:
-					class FontData {
-						public:
-							std::string family;
-							PangoWeight weight;
-							PangoStyle style;
-							SGPath path;
-					};
+class FontMap
+{
+public:
+    class FontData
+    {
+    public:
+        std::string family;
+        PangoWeight weight;
+        PangoStyle style;
+        SGPath path;
+    };
 
-					static FontMap* instance() {
-						static FontMap* _instance = new FontMap();
-						return _instance;
-					};
-					FontMap(FontMap const&) = delete;
-					void operator=(FontMap const&) = delete;
+    static FontMap* instance()
+    {
+        static FontMap* _instance = new FontMap();
+        return _instance;
+    };
+    FontMap(FontMap const&) = delete;
+    void operator=(FontMap const&) = delete;
 
-					~FontMap();
+    ~FontMap();
 
-					void addFont(const SGPath& fontFile);
-					void scanPathForFontFiles(const simgear::Dir& dir);
-					void rescan();
+    void addFont(const SGPath& fontFile);
+    void scanPathForFontFiles(const simgear::Dir& dir);
+    void rescan();
 
-					PangoFont* loadFont(PangoContext* context, const PangoFontDescription* desc);
-					void listFamilies(PangoFontFamily*** families, int* n_families) const;
+    PangoFont* loadFont(PangoContext* context, const PangoFontDescription* desc);
+    void listFamilies(PangoFontFamily*** families, int* n_families) const;
 
-					const SGPath& pathForDescription(const PangoFontDescription* desc) const;
+    const SGPath& pathForDescription(const PangoFontDescription* desc) const;
 
-					PangoFontMap* gobj() const {
-						return _fontmap;
-					}
+    PangoFontMap* gobj() const
+    {
+        return _fontmap;
+    }
 
-				private:
-					PangoFontMap* _fontmap;
-					FontMap();
-					std::map< std::string, std::shared_ptr<Font> > _fontCache;
-					std::vector<FontData> _fontRegistry;
-			};
-		}
-	}
-}
+private:
+    PangoFontMap* _fontmap;
+    FontMap();
+    std::map<std::string, std::shared_ptr<Font>> _fontCache;
+    std::vector<FontData> _fontRegistry;
+};
+} // namespace pango
+} // namespace canvas
+} // namespace simgear
 
 #endif // PANGO_FONT_MAP_OSG_HXX

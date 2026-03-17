@@ -65,7 +65,7 @@ public:
      * @param aContext an optional current location to resolve relative names
      *   against (e.g a current directory)
      */
-    SGPath findPath(const std::string& aResource, SGPath aContext = SGPath());
+    SGPath findPath(const std::string& aResource, SGPath aConFileTypetext = SGPath());
     std::vector<SGPath> findAllOfType(FileType type);
 
 private:
