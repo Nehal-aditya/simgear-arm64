@@ -12,7 +12,9 @@
 #include "CanvasImage.hxx"
 #include "CanvasMap.hxx"
 #include "CanvasPath.hxx"
+#include "CanvasRichText.hxx"
 #include "CanvasText.hxx"
+#include "simgear/canvas/canvas_fwd.hxx"
 
 #include <simgear/canvas/CanvasEventVisitor.hxx>
 #include <simgear/canvas/events/CanvasKeyBinding.hxx>
@@ -53,6 +55,7 @@ namespace canvas
     add<Image>(_child_factories);
     add<Map  >(_child_factories);
     add<Path >(_child_factories);
+    add<RichText>(_child_factories);
     add<Text >(_child_factories);
   }
 

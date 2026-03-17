@@ -9,6 +9,7 @@ set(HEADERS
   CanvasImage.hxx
   CanvasMap.hxx
   CanvasPath.hxx
+  CanvasRichText.hxx
   CanvasText.hxx
 )
 
@@ -18,6 +19,7 @@ set(SOURCES
   CanvasImage.cxx
   CanvasMap.cxx
   CanvasPath.cxx
+  CanvasRichText.cxx
   CanvasText.cxx
 )
 add_subdirectory(pango)

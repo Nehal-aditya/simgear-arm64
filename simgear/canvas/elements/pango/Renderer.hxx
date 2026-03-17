@@ -14,13 +14,13 @@
 
 
 namespace simgear::canvas {
-	class Text;
+	class RichText;
 }
 namespace simgear::canvas::pango {
 	class Renderer {
 		public:
 			friend class simgear::canvas::Text;
-			Renderer(simgear::canvas::Text* el, PangoLayout* layout);
+			Renderer(simgear::canvas::RichText* el, PangoLayout* layout);
 			~Renderer();
 
 			void begin();
@@ -38,7 +38,7 @@ namespace simgear::canvas::pango {
 		private:
 			std::map<PangoRenderPart, osg::Vec4f> _colorMap;
 			static std::map<PangoRenderer*, Renderer*> _rendererMap;
-			simgear::canvas::Text* _el;
+			simgear::canvas::RichText* _el;
 			PangoRenderer* _renderer;
 	};
 }
