@@ -213,15 +213,6 @@ private:
     float visibility;
     float effective_visibility;
 
-    int in_cloud;
-
-    // near cloud visibility state variables
-    bool in_puff;
-    double puff_length;		// in seconds
-    double puff_progression;	// in seconds
-    double ramp_up;		// in seconds
-    double ramp_down;		// in seconds
-
     // 3D clouds enabled
     bool clouds_3d_enabled;
 

@@ -20,15 +20,6 @@
 SGSky::SGSky( void ) {
     effective_visibility = visibility = 10000.0;
 
-    // near cloud visibility state variables
-    in_puff = false;
-    puff_length = 0;
-    puff_progression = 0;
-    ramp_up = 0.15;
-    ramp_down = 0.15;
-
-    in_cloud  = -1;
-
     clouds_3d_enabled = false;
     clouds_3d_density = 0.8;
 
@@ -280,66 +271,6 @@ void SGSky::modify_vis( float alt, float time_factor ) {
             // accumulate effects from multiple cloud layers
             effvis *= ratio;
         }
-
-#if 0
-	if ( ratio < 1.0 ) {
-	    if ( ! in_puff ) {
-		// calc chance of entering cloud puff
-		double rnd = mt_rand(&seed);
-		double chance = rnd * rnd * rnd;
-		if ( chance > 0.95 /* * (diff - 25) / 50.0 */ ) {
-		    in_puff = true;
-		    puff_length = mt_rand(&seed) * 2.0; // up to 2 seconds
-		    puff_progression = 0.0;
-		}
-	    }
-
-	    if ( in_puff ) {
-		// modify actual_visibility based on puff envelope
-
-		if ( puff_progression <= ramp_up ) {
-		    double x = SGD_PI_2 * puff_progression / ramp_up;
-		    double factor = 1.0 - sin( x );
-		    // cout << "ramp up = " << puff_progression
-		    //      << "  factor = " << factor << endl;
-		    effvis = effvis * factor;
-		} else if ( puff_progression >= ramp_up + puff_length ) {
-		    double x = SGD_PI_2 *
-			(puff_progression - (ramp_up + puff_length)) /
-			ramp_down;
-		    double factor = sin( x );
-		    // cout << "ramp down = "
-		    //      << puff_progression - (ramp_up + puff_length)
-		    //      << "  factor = " << factor << endl;
-		    effvis = effvis * factor;
-		} else {
-		    effvis = 0.0;
-		}
-
-		/* cout << "len = " << puff_length
-		   << "  x = " << x
-		   << "  factor = " << factor
-		   << "  actual_visibility = " << actual_visibility
-		   << endl; */
-
-		// time_factor = ( global_multi_loop *
-		//                 current_options.get_speed_up() ) /
-		//                (double)current_options.get_model_hz();
-
-		puff_progression += time_factor;
-		// cout << "time factor = " << time_factor << endl;
-
-		/* cout << "gml = " << global_multi_loop
-		   << "  speed up = " << current_options.get_speed_up()
-		   << "  hz = " << current_options.get_model_hz() << endl;
-		   */
-
-		if ( puff_progression > puff_length + ramp_up + ramp_down) {
-		    in_puff = false;
-		}
-	    }
-	}
-#endif
 
         // never let visibility drop below the layer's configured visibility
        effvis = SG_MAX2<float>(cloud_layers[i]->getVisibility_m(), effvis );
