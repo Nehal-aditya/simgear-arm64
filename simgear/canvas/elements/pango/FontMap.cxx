@@ -93,7 +93,7 @@ namespace simgear::canvas::pango {
 
 		hb_face_t* face = hb_face_create(blob, 0);
 		hb_font_t* font = hb_font_create(face);
-		
+
 		char rawname[128];
 		unsigned int rawnameLen = 128;
 		hb_ot_name_get_utf8(face, HB_OT_NAME_ID_FONT_FAMILY, HB_LANGUAGE_INVALID, &rawnameLen, rawname);

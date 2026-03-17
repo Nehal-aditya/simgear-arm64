@@ -53,7 +53,7 @@ namespace simgear {
 					PangoFontMap* gobj() const {
 						return _fontmap;
 					}
-				
+
 				private:
 					PangoFontMap* _fontmap;
 					FontMap();

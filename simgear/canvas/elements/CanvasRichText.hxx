@@ -151,7 +151,7 @@ namespace simgear {
 				int width();
 				int height();
 				float lineSpacing() const;
-				int padding() const { return _padding; }; 
+				int padding() const { return _padding; };
 				const std::pair<int, int>& selection() const { return _selection; };
 				std::string selectedText() const;
 
