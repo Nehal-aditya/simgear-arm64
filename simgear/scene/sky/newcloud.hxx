@@ -26,8 +26,8 @@ using ImageRef = osg::ref_ptr<osg::Image>;
 class SGVoxelCloud
 {
 public:
-    SGVoxelCloud(){};
-    virtual ~SGVoxelCloud(){};
+    SGVoxelCloud() {};
+    virtual ~SGVoxelCloud() {};
 
     virtual int addCloudToDetailedVoxelField(ImageRef voxelField, float voxelSize, osg::Vec3f p) const = 0;
     virtual int addCloudToRoughVoxelField(ImageRef voxelField, float voxelSize, osg::Vec3f p) const = 0;
