@@ -1,8 +1,8 @@
 // Copyright (C) 2007 Tim Moore
 // SPDX-License-Identifier: LGPL-2.0-or-later
 
-#include <simgear_config.h>
 #include "StateAttributeFactory.hxx"
+#include <simgear_config.h>
 
 #include <osg/AlphaFunc>
 #include <osg/Array>
@@ -10,9 +10,9 @@
 #include <osg/CullFace>
 #include <osg/Depth>
 #include <osg/ShadeModel>
+#include <osg/TexEnv>
 #include <osg/Texture2D>
 #include <osg/Texture3D>
-#include <osg/TexEnv>
 
 #include <osg/Image>
 #include <osgDB/ReadFile>
@@ -25,8 +25,7 @@
 
 using namespace osg;
 
-namespace simgear
-{
+namespace simgear {
 StateAttributeFactory::StateAttributeFactory()
 {
     // Standard blend function
@@ -93,7 +92,7 @@ StateAttributeFactory::StateAttributeFactory()
     // cause the cloud shader to tight loop
     osg::ref_ptr<osg::Image> detailedVoxelImage = new osg::Image;
     detailedVoxelImage->allocateImage(1, 1, 1, GL_RGBA, GL_FLOAT);
-    detailedVoxelImage->setColor(osg::Vec4f(0.0f,0.0f,0.0f,1.0f), 0,0,0);
+    detailedVoxelImage->setColor(osg::Vec4f(0.0f, 0.0f, 0.0f, 1.0f), 0, 0, 0);
     detailedVoxelImage->setName("Initial detailedVoxelImage - no data");
     _detailedVoxelTexture = new osg::Texture3D;
     _detailedVoxelTexture->setImage(detailedVoxelImage);
@@ -104,13 +103,13 @@ StateAttributeFactory::StateAttributeFactory()
     _detailedVoxelTexture->setWrap(osg::Texture::WRAP_S, osg::Texture::CLAMP_TO_BORDER);
     _detailedVoxelTexture->setWrap(osg::Texture::WRAP_T, osg::Texture::CLAMP_TO_BORDER);
     _detailedVoxelTexture->setWrap(osg::Texture3D::WRAP_R, osg::Texture3D::CLAMP_TO_BORDER);
-    _detailedVoxelTexture->setBorderColor(osg::Vec4f(0.0f,0.0f,0.0f,1.0f));
+    _detailedVoxelTexture->setBorderColor(osg::Vec4f(0.0f, 0.0f, 0.0f, 1.0f));
     _detailedVoxelTexture->setDataVariance(osg::Object::DYNAMIC);
 
 
     osg::ref_ptr<osg::Image> roughVoxelImage = new osg::Image;
     roughVoxelImage->allocateImage(1, 1, 1, GL_RGBA, GL_FLOAT);
-    roughVoxelImage->setColor(osg::Vec4f(0.0f,0.0f,0.0f,1.0f), 0,0,0);
+    roughVoxelImage->setColor(osg::Vec4f(0.0f, 0.0f, 0.0f, 1.0f), 0, 0, 0);
     roughVoxelImage->setName("Initial roughVoxelImage - no data");
     _roughVoxelTexture = new osg::Texture3D;
     _roughVoxelTexture->setImage(roughVoxelImage);
@@ -121,13 +120,13 @@ StateAttributeFactory::StateAttributeFactory()
     _roughVoxelTexture->setWrap(osg::Texture::WRAP_S, osg::Texture::CLAMP_TO_BORDER);
     _roughVoxelTexture->setWrap(osg::Texture::WRAP_T, osg::Texture::CLAMP_TO_BORDER);
     _roughVoxelTexture->setWrap(osg::Texture3D::WRAP_R, osg::Texture3D::CLAMP_TO_BORDER);
-    _roughVoxelTexture->setBorderColor(osg::Vec4f(0.0f,0.0f,0.0f,1.0f));
+    _roughVoxelTexture->setBorderColor(osg::Vec4f(0.0f, 0.0f, 0.0f, 1.0f));
     _roughVoxelTexture->setDataVariance(osg::Object::DYNAMIC);
 
     // Cloud Shading Texture.  The Image of this will be replaced with clouds by FGClouds
     osg::ref_ptr<osg::Image> cloudVoxelShadeImage = new osg::Image;
     cloudVoxelShadeImage->allocateImage(1, 1, 1, GL_RGBA, GL_FLOAT);
-    cloudVoxelShadeImage->setColor(osg::Vec4f(0.0f,0.0f,0.0f,0.0f), 0,0,0);
+    cloudVoxelShadeImage->setColor(osg::Vec4f(0.0f, 0.0f, 0.0f, 0.0f), 0, 0, 0);
     cloudVoxelShadeImage->setName("Initial cloudVoxelShadeImage - no data");
     _cloudVoxelShadeTexture = new osg::Texture3D;
     _cloudVoxelShadeTexture->setImage(cloudVoxelShadeImage);
@@ -138,7 +137,7 @@ StateAttributeFactory::StateAttributeFactory()
     _cloudVoxelShadeTexture->setWrap(osg::Texture::WRAP_S, osg::Texture::CLAMP_TO_BORDER);
     _cloudVoxelShadeTexture->setWrap(osg::Texture::WRAP_T, osg::Texture::CLAMP_TO_BORDER);
     _cloudVoxelShadeTexture->setWrap(osg::Texture3D::WRAP_R, osg::Texture3D::CLAMP_TO_BORDER);
-    _cloudVoxelShadeTexture->setBorderColor(osg::Vec4f(0.0f,0.0f,0.0f,0.0f));
+    _cloudVoxelShadeTexture->setBorderColor(osg::Vec4f(0.0f, 0.0f, 0.0f, 0.0f));
     _cloudVoxelShadeTexture->setDataVariance(osg::Object::DYNAMIC);
 
     // Cull front facing polygons
@@ -173,27 +172,23 @@ osg::Image* make3DNoiseImage(int texSize)
     double ni[3];
     double inci, incj, inck;
     int frequency = startFrequency;
-    GLubyte *ptr;
+    GLubyte* ptr;
     double amp = 0.5;
 
     SG_LOG(SG_TERRAIN, SG_BULK, "creating 3D noise texture... ");
 
-    for (f = 0, inc = 0; f < numOctaves; ++f, frequency *= 2, ++inc, amp *= 0.5)
-    {
+    for (f = 0, inc = 0; f < numOctaves; ++f, frequency *= 2, ++inc, amp *= 0.5) {
         SetNoiseFrequency(frequency);
         ptr = image->data();
         ni[0] = ni[1] = ni[2] = 0;
 
         inci = 1.0 / (texSize / frequency);
-        for (i = 0; i < texSize; ++i, ni[0] += inci)
-        {
+        for (i = 0; i < texSize; ++i, ni[0] += inci) {
             incj = 1.0 / (texSize / frequency);
-            for (j = 0; j < texSize; ++j, ni[1] += incj)
-            {
+            for (j = 0; j < texSize; ++j, ni[1] += incj) {
                 inck = 1.0 / (texSize / frequency);
-                for (k = 0; k < texSize; ++k, ni[2] += inck, ptr += 4)
-                {
-                    *(ptr+inc) = (GLubyte) (((noise3(ni) + 1.0) * amp) * 128.0);
+                for (k = 0; k < texSize; ++k, ni[2] += inck, ptr += 4) {
+                    *(ptr + inc) = (GLubyte)(((noise3(ni) + 1.0) * amp) * 128.0);
                 }
             }
         }
@@ -216,19 +211,18 @@ osg::Texture3D* StateAttributeFactory::getNoiseTexture(int size)
     noiseTexture->setWrap(osg::Texture3D::WRAP_S, osg::Texture3D::REPEAT);
     noiseTexture->setWrap(osg::Texture3D::WRAP_T, osg::Texture3D::REPEAT);
     noiseTexture->setWrap(osg::Texture3D::WRAP_R, osg::Texture3D::REPEAT);
-    noiseTexture->setImage( make3DNoiseImage(size) );
+    noiseTexture->setImage(make3DNoiseImage(size));
     _noises.insert(std::make_pair(size, noiseTexture));
     return noiseTexture;
 }
 
 void StateAttributeFactory::copySubImage(const osg::Image* srcImage, int src_s, int src_t, int width, int height,
-                 osg::Image* destImage, int dest_s, int dest_t)
+                                         osg::Image* destImage, int dest_s, int dest_t)
 {
-    for(int row = 0; row<height; ++row)
-    {
-        const unsigned char* srcData = srcImage->data(src_s, src_t+row, 0);
-        unsigned char* destData = destImage->data(dest_s, dest_t+row, 0);
-        memcpy(destData, srcData, (width*destImage->getPixelSizeInBits())/8);
+    for (int row = 0; row < height; ++row) {
+        const unsigned char* srcData = srcImage->data(src_s, src_t + row, 0);
+        unsigned char* destData = destImage->data(dest_s, dest_t + row, 0);
+        memcpy(destData, srcData, (width * destImage->getPixelSizeInBits()) / 8);
     }
 }
 
@@ -256,7 +250,7 @@ osg::Texture3D* StateAttributeFactory::getCloudNoiseTexture(int s)
     }
 
     noiseImage3d->setInternalTextureFormat(noiseImage->getInternalTextureFormat());
-    noiseImage3d = simgear::effect::computeMipmap(noiseImage3d.get(), simgear::effect::MipMapTuple( simgear::effect::MipMapFunction::AUTOMATIC, simgear::effect::MipMapFunction::AUTOMATIC, simgear::effect::MipMapFunction::AUTOMATIC, simgear::effect::MipMapFunction::AUTOMATIC ));
+    noiseImage3d = simgear::effect::computeMipmap(noiseImage3d.get(), simgear::effect::MipMapTuple(simgear::effect::MipMapFunction::AUTOMATIC, simgear::effect::MipMapFunction::AUTOMATIC, simgear::effect::MipMapFunction::AUTOMATIC, simgear::effect::MipMapFunction::AUTOMATIC));
 
     osg::ref_ptr<osg::Texture3D> noiseTexture = new osg::Texture3D;
     noiseTexture->setFilter(osg::Texture3D::MIN_FILTER, osg::Texture3D::LINEAR);
@@ -270,16 +264,16 @@ osg::Texture3D* StateAttributeFactory::getCloudNoiseTexture(int s)
     return noiseTexture;
 }
 
-void StateAttributeFactory::setCloudVoxelImages(osg::ref_ptr<osg::Image> detailedVoxelImage, osg::ref_ptr<osg::Image> roughVoxelImage, osg::ref_ptr<osg::Image> voxelShadeImage, bool repeat) {
-
-    _detailedVoxelTexture->setTextureSize(detailedVoxelImage->s(),detailedVoxelImage->t(),detailedVoxelImage->r());
+void StateAttributeFactory::setCloudVoxelImages(osg::ref_ptr<osg::Image> detailedVoxelImage, osg::ref_ptr<osg::Image> roughVoxelImage, osg::ref_ptr<osg::Image> voxelShadeImage, bool repeat)
+{
+    _detailedVoxelTexture->setTextureSize(detailedVoxelImage->s(), detailedVoxelImage->t(), detailedVoxelImage->r());
     _detailedVoxelTexture->setInternalFormat(GL_RGBA32F);
     _detailedVoxelTexture->setImage(detailedVoxelImage);
     if (repeat) {
         _detailedVoxelTexture->setWrap(osg::Texture::WRAP_S, osg::Texture::MIRROR);
         _detailedVoxelTexture->setWrap(osg::Texture::WRAP_T, osg::Texture::MIRROR);
         _detailedVoxelTexture->setWrap(osg::Texture3D::WRAP_R, osg::Texture3D::CLAMP_TO_BORDER);
-        _detailedVoxelTexture->setBorderColor(osg::Vec4f(0.0f,0.0f,0.0f, 1.0f / detailedVoxelImage->s()));
+        _detailedVoxelTexture->setBorderColor(osg::Vec4f(0.0f, 0.0f, 0.0f, 1.0f / detailedVoxelImage->s()));
 
         _cloudVoxelShadeTexture->setWrap(osg::Texture::WRAP_S, osg::Texture::MIRROR);
         _cloudVoxelShadeTexture->setWrap(osg::Texture::WRAP_T, osg::Texture::MIRROR);
@@ -289,22 +283,22 @@ void StateAttributeFactory::setCloudVoxelImages(osg::ref_ptr<osg::Image> detaile
         _detailedVoxelTexture->setWrap(osg::Texture::WRAP_S, osg::Texture::CLAMP_TO_EDGE);
         _detailedVoxelTexture->setWrap(osg::Texture::WRAP_T, osg::Texture::CLAMP_TO_EDGE);
         _detailedVoxelTexture->setWrap(osg::Texture3D::WRAP_R, osg::Texture3D::CLAMP_TO_BORDER);
-        _detailedVoxelTexture->setBorderColor(osg::Vec4f(0.0f,0.0f,0.0f, 1.0f / detailedVoxelImage->s()));
+        _detailedVoxelTexture->setBorderColor(osg::Vec4f(0.0f, 0.0f, 0.0f, 1.0f / detailedVoxelImage->s()));
 
         _cloudVoxelShadeTexture->setWrap(osg::Texture::WRAP_S, osg::Texture::CLAMP_TO_BORDER);
         _cloudVoxelShadeTexture->setWrap(osg::Texture::WRAP_T, osg::Texture::CLAMP_TO_BORDER);
         _cloudVoxelShadeTexture->setWrap(osg::Texture3D::WRAP_R, osg::Texture3D::CLAMP_TO_BORDER);
-        _cloudVoxelShadeTexture->setBorderColor(osg::Vec4f(0.0f,0.0f,0.0f,0.0f));
+        _cloudVoxelShadeTexture->setBorderColor(osg::Vec4f(0.0f, 0.0f, 0.0f, 0.0f));
     }
     _detailedVoxelTexture->dirtyTextureObject();
 
 
-    _roughVoxelTexture->setTextureSize(roughVoxelImage->s(),roughVoxelImage->t(),roughVoxelImage->r());
+    _roughVoxelTexture->setTextureSize(roughVoxelImage->s(), roughVoxelImage->t(), roughVoxelImage->r());
     _roughVoxelTexture->setInternalFormat(GL_RGBA32F);
     _roughVoxelTexture->setImage(roughVoxelImage);
     _roughVoxelTexture->dirtyTextureObject();
 
-    _cloudVoxelShadeTexture->setTextureSize(voxelShadeImage->s(),voxelShadeImage->t(),voxelShadeImage->r());
+    _cloudVoxelShadeTexture->setTextureSize(voxelShadeImage->s(), voxelShadeImage->t(), voxelShadeImage->r());
     _cloudVoxelShadeTexture->setInternalFormat(GL_RGBA32F);
     _cloudVoxelShadeTexture->setImage(voxelShadeImage);
     _cloudVoxelShadeTexture->dirtyTextureObject();
@@ -313,7 +307,6 @@ void StateAttributeFactory::setCloudVoxelImages(osg::ref_ptr<osg::Image> detaile
 // anchor the destructor into this file, to avoid ref_ptr warnings
 StateAttributeFactory::~StateAttributeFactory()
 {
-
 }
 
 } // namespace simgear

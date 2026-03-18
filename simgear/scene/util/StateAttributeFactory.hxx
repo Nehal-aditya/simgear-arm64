@@ -4,13 +4,12 @@
 #pragma once
 
 #include <OpenThreads/Mutex>
-#include <osg/ref_ptr>
-#include <osg/Array>
 #include <map>
 #include <mutex>
+#include <osg/Array>
+#include <osg/ref_ptr>
 
-namespace osg
-{
+namespace osg {
 class AlphaFunc;
 class BlendFunc;
 class CullFace;
@@ -19,14 +18,14 @@ class ShadeModel;
 class Texture2D;
 class Texture3D;
 class TexEnv;
-}
+} // namespace osg
 
 #include <simgear/scene/util/OsgSingleton.hxx>
 
 // Return read-only instances of common OSG state attributes.
-namespace simgear
+namespace simgear {
+class StateAttributeFactory : public ReferencedSingleton<StateAttributeFactory>
 {
-class StateAttributeFactory : public ReferencedSingleton<StateAttributeFactory> {
 public:
     virtual ~StateAttributeFactory();
 
@@ -58,6 +57,7 @@ public:
     osg::Texture3D* getCloudNoiseTexture(int size);
 
     StateAttributeFactory();
+
 protected:
     osg::ref_ptr<osg::BlendFunc> _standardBlendFunc;
     osg::ref_ptr<osg::Vec4Array> _white;
