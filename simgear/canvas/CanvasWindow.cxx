@@ -82,8 +82,12 @@ namespace canvas
       else if(    strutils::starts_with(name, "shadow-")
                || name == "content-size" )
         _attributes_dirty |= DECORATION;
-      else
-        handled = false;
+      else if (name == "name") {
+          if (_canvas_decoration) {
+              _canvas_decoration->getProps()->setStringValue("name", node->getStringValue() + "-window-decoration");
+          }
+      } else
+          handled = false;
     }
 
     if( !handled )
