@@ -110,6 +110,7 @@ option(ENABLE_PKGUTIL   "Set to ON to build the sg_pkgutil application (default)
 option(ENABLE_SIMD      "Enable SSE/SSE2 support for compilers" ON)
 option(ENABLE_ASAN      "Set to ON to build SimGear with LLVM AddressSanitizer (ASan) support.  Incompatile with ENABLE_TSAN." OFF)
 option(ENABLE_TSAN      "Set to ON to build SimGear with LLVM ThreadSanitizer (TSan) support. Incompatile with ENABLE_ASAN." OFF)
+option(ENABLE_CCACHE    "Build SimGear with the ccache compiler cache." OFF)
 option(ENABLE_VIDEO_RECORD "Set to ON to build SimGear with video recording" ON)
 
 set(OPENVG ShivaVG)
@@ -121,6 +122,9 @@ include (ExportDebugSymbols)
 # until the fstream fix is applied and generally available in OSG,
 # keep the compatibility link option as the default
 option(OSG_FSTREAM_EXPORT_FIXED "Set to ON if the osgDB fstream export patch is applied" OFF)
+
+# Set up variables related to the 'ccache' compiler cache.
+include(CcacheSetup)
 
 if (MSVC)
   # override CMake default RelWithDebInfo flags. This is important to ensure
