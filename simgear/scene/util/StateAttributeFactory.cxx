@@ -381,6 +381,16 @@ void StateAttributeFactory::removeBufferTexture(const std::string& name)
     _buffers.erase(name);
 }
 
+void StateAttributeFactory::setCloudWindOffsetImage(osg::ref_ptr<osg::Image> cloudWindOffsetImage)
+{
+    if (cloudWindOffsetImage) {
+        _cloudWindOffsetTexture->setTextureWidth(cloudWindOffsetImage->s());
+        _cloudWindOffsetTexture->setInternalFormat(GL_RGBA32F);
+        _cloudWindOffsetTexture->setImage(cloudWindOffsetImage);
+        _cloudWindOffsetTexture->dirtyTextureObject();
+    }
+}
+
 // anchor the destructor into this file, to avoid ref_ptr warnings
 StateAttributeFactory::~StateAttributeFactory()
 {
