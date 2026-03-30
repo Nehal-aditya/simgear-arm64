@@ -138,7 +138,7 @@ void RichTextDrawable::addGlyph(float left, float bottom, float right, float top
     }
 }
 
-void RichTextDrawable::addTrapezoid(PangoRenderPart part, osg::ref_ptr<osg::Vec3Array> vertices, const osg::Vec4& color)
+void RichTextDrawable::addTrapezoid(/*PangoRenderPart*/ int part, osg::ref_ptr<osg::Vec3Array> vertices, const osg::Vec4& color)
 {
     unsigned int startIndex = _vertices->size();
     for (int i = 0; i < 6; i++) {
@@ -273,6 +273,19 @@ void RichTextDrawable::drawImplementation(osg::RenderInfo& ri) const
 }
 
 const std::string RichText::TYPE_NAME = "richtext";
+class RichText::RichTextPrivate {
+    public:
+        std::shared_ptr<pango::Renderer> _renderer;
+        PangoContext* _context;
+        PangoLayout* _layout;
+        PangoRectangle* _rect = nullptr;
+
+        ~RichTextPrivate() {
+            g_object_unref(_layout);
+            g_object_unref(_context);
+            delete _rect;
+        }
+};
 
 RichText::RichText(
     const CanvasWeakPtr& canvas,
@@ -281,15 +294,16 @@ RichText::RichText(
     ElementWeakPtr parent) : Element(canvas, node, parent_style, parent)
 {
     staticInit();
+    _d = std::make_unique<RichTextPrivate>();
     _textDrawable = new RichTextDrawable(this);
     setDrawable(_textDrawable);
 
-    _context = pango_context_new();
+    _d->_context = pango_context_new();
     pango::FontMap* fmap = pango::FontMap::instance();
-    pango_context_set_font_map(_context, fmap->gobj());
+    pango_context_set_font_map(_d->_context, fmap->gobj());
 
-    _layout = pango_layout_new(_context);
-    _renderer = std::make_shared<pango::Renderer>(this, _layout);
+    _d->_layout = pango_layout_new(_d->_context);
+    _d->_renderer = std::make_shared<pango::Renderer>(this, _d->_layout);
     setFontDescription("LiberationSans Normal Normal 14px");
     setForegroundColor("#000f");
     setBackgroundColor("#0000");
@@ -299,8 +313,6 @@ RichText::RichText(
 
 RichText::~RichText()
 {
-    g_object_unref(_layout);
-    g_object_unref(_context);
 }
 
 void RichText::updateImpl(double dt)
@@ -316,9 +328,9 @@ void RichText::redraw()
 {
     _textDrawable->clear();
     updateOffset();
-    _renderer->drawLayout(_layout);
+    _d->_renderer->drawLayout(_d->_layout);
     _textDrawable->setSelection(byteIndexToCharIndex(_selection.first), byteIndexToCharIndex(_selection.second));
-    _rect = nullptr;
+    _d->_rect = nullptr;
 }
 
 void RichText::staticInit()
@@ -349,23 +361,23 @@ void RichText::setText(const std::string& text)
     _node->setStringValue("text", text);
     _node->setStringValue("markup", text);
     _ignoreStyleCallbacks = false;
-    pango_layout_set_attributes(_layout, nullptr);
-    pango_layout_set_text(_layout, text.c_str(), text.size());
+    pango_layout_set_attributes(_d->_layout, nullptr);
+    pango_layout_set_text(_d->_layout, text.c_str(), text.size());
     _markup = text;
     _text = text;
     _dirty = true;
 }
 
-bool RichText::setColor(PangoRenderPart part, const std::string& colorString)
+bool RichText::setColor(/*PangoRenderPart*/ int part, const std::string& colorString)
 {
     osg::Vec4f color;
     if (!simgear::parseColor(colorString, color)) {
         SG_LOG(
             SG_GUI, SG_WARN,
-            "Canvas::RichText::setColor(" << pango::enumToString(part) << "): failed parsing color specification '" << colorString << "'");
+            "Canvas::RichText::setColor(" << pango::enumToString((PangoRenderPart)part) << "): failed parsing color specification '" << colorString << "'");
         return false;
     }
-    _renderer->setColor(part, color);
+    _d->_renderer->setColor((PangoRenderPart)part, color);
     _dirty = true;
 
     return true;
@@ -409,9 +421,9 @@ void RichText::setMarkup(const std::string& markup)
     _ignoreStyleCallbacks = true;
     _node->setStringValue("text", "");
     _ignoreStyleCallbacks = false;
-    pango_layout_set_attributes(_layout, nullptr);
-    pango_layout_set_markup(_layout, markup.c_str(), markup.size());
-    _text = pango_layout_get_text(_layout);
+    pango_layout_set_attributes(_d->_layout, nullptr);
+    pango_layout_set_markup(_d->_layout, markup.c_str(), markup.size());
+    _text = pango_layout_get_text(_d->_layout);
     _markup = markup;
     _dirty = true;
 }
@@ -425,7 +437,7 @@ void RichText::setFontDescription(const std::string& descString)
             "CanvasRichText::setFontDescription: failed to parse font description '" << descString << "'");
         return;
     }
-    pango_context_set_font_description(_context, desc);
+    pango_context_set_font_description(_d->_context, desc);
     _dirty = true;
 }
 
@@ -471,25 +483,25 @@ void RichText::setAlignment(const std::string& align_string)
 
     _alignment = hAlign + vAlign;
 
-    pango_layout_set_alignment(_layout, pangoAlign);
+    pango_layout_set_alignment(_d->_layout, pangoAlign);
     _dirty = true;
 }
 
 void RichText::setMaxWidth(int maxWidth)
 {
-    pango_layout_set_width(_layout, maxWidth * PANGO_SCALE);
+    pango_layout_set_width(_d->_layout, maxWidth * PANGO_SCALE);
     _dirty = true;
 }
 
 void RichText::setMaxHeight(int maxHeight)
 {
-    pango_layout_set_height(_layout, maxHeight * PANGO_SCALE);
+    pango_layout_set_height(_d->_layout, maxHeight * PANGO_SCALE);
     _dirty = true;
 }
 
 void RichText::setLineSpacing(float spacing)
 {
-    pango_layout_set_line_spacing(_layout, spacing);
+    pango_layout_set_line_spacing(_d->_layout, spacing);
     _dirty = true;
 }
 
@@ -501,60 +513,60 @@ void RichText::setPadding(int padding)
 
 int RichText::heightForWidth(int w)
 {
-    int oldWidth = pango_layout_get_width(_layout);
-    int oldHeight = pango_layout_get_height(_layout);
-    pango_layout_set_width(_layout, w);
-    pango_layout_set_height(_layout, -1);
-    _renderer->drawLayout(_layout);
+    int oldWidth = pango_layout_get_width(_d->_layout);
+    int oldHeight = pango_layout_get_height(_d->_layout);
+    pango_layout_set_width(_d->_layout, w);
+    pango_layout_set_height(_d->_layout, -1);
+    _d->_renderer->drawLayout(_d->_layout);
 
     int retval = height();
-    pango_layout_set_width(_layout, oldWidth);
-    pango_layout_set_height(_layout, oldHeight);
-    _renderer->drawLayout(_layout);
+    pango_layout_set_width(_d->_layout, oldWidth);
+    pango_layout_set_height(_d->_layout, oldHeight);
+    _d->_renderer->drawLayout(_d->_layout);
     return retval + _padding * 2;
 }
 
 int RichText::widthForHeight(int h)
 {
-    int oldWidth = pango_layout_get_width(_layout);
-    int oldHeight = pango_layout_get_height(_layout);
-    pango_layout_set_width(_layout, -1);
-    pango_layout_set_height(_layout, h);
-    _renderer->drawLayout(_layout);
+    int oldWidth = pango_layout_get_width(_d->_layout);
+    int oldHeight = pango_layout_get_height(_d->_layout);
+    pango_layout_set_width(_d->_layout, -1);
+    pango_layout_set_height(_d->_layout, h);
+    _d->_renderer->drawLayout(_d->_layout);
 
     int retval = width();
-    pango_layout_set_width(_layout, oldWidth);
-    pango_layout_set_height(_layout, oldHeight);
-    _renderer->drawLayout(_layout);
+    pango_layout_set_width(_d->_layout, oldWidth);
+    pango_layout_set_height(_d->_layout, oldHeight);
+    _d->_renderer->drawLayout(_d->_layout);
     return retval + _padding * 2;
 }
 
 int RichText::width()
 {
-    if (!_rect) {
-        _rect = new PangoRectangle;
-        pango_layout_get_pixel_extents(_layout, nullptr, _rect);
+    if (!_d->_rect) {
+        _d->_rect = new PangoRectangle;
+        pango_layout_get_pixel_extents(_d->_layout, nullptr, _d->_rect);
     }
-    return _rect->width + _padding * 2;
+    return _d->_rect->width + _padding * 2;
 }
 int RichText::height()
 {
-    if (!_rect) {
-        _rect = new PangoRectangle;
-        pango_layout_get_pixel_extents(_layout, nullptr, _rect);
+    if (!_d->_rect) {
+        _d->_rect = new PangoRectangle;
+        pango_layout_get_pixel_extents(_d->_layout, nullptr, _d->_rect);
     }
-    return _rect->height + _padding * 2;
+    return _d->_rect->height + _padding * 2;
 }
 
 // Number of text lines.
 size_t RichText::lineCount() const
 {
-    return pango_layout_get_line_count(_layout);
+    return pango_layout_get_line_count(_d->_layout);
 }
 // Number of characters in @a line.
 size_t RichText::lineLength(size_t lineIndex) const
 {
-    PangoLayoutLine* line = pango_layout_get_line_readonly(_layout, lineIndex);
+    PangoLayoutLine* line = pango_layout_get_line_readonly(_d->_layout, lineIndex);
     if (line) {
         return g_utf8_strlen(_text.c_str() + line->start_index, line->length);
     }
@@ -563,7 +575,7 @@ size_t RichText::lineLength(size_t lineIndex) const
 
 float RichText::lineSpacing() const
 {
-    return pango_layout_get_line_spacing(_layout);
+    return pango_layout_get_line_spacing(_d->_layout);
 }
 
 std::string RichText::selectedText() const
@@ -592,7 +604,7 @@ int RichText::posToByteIndex(const osg::Vec2& pos) const
     int i;
     int trailing;
     const char* text = _text.c_str();
-    pango_layout_xy_to_index(_layout, (pos.x() - _padding) * PANGO_SCALE, (pos.y() - _padding) * PANGO_SCALE, &i, &trailing);
+    pango_layout_xy_to_index(_d->_layout, (pos.x() - _padding) * PANGO_SCALE, (pos.y() - _padding) * PANGO_SCALE, &i, &trailing);
     while (trailing--) {
         i = g_utf8_next_char(text + i) - text;
     }
@@ -630,10 +642,10 @@ void RichText::moveCursor(int direction)
     const char* text = _text.c_str();
     while (direction != 0) {
         if (direction > 0) {
-            pango_layout_move_cursor_visually(_layout, true, newIndex, 0, 1, &newIndex, &newTrailing);
+            pango_layout_move_cursor_visually(_d->_layout, true, newIndex, 0, 1, &newIndex, &newTrailing);
             direction--;
         } else {
-            pango_layout_move_cursor_visually(_layout, true, newIndex, 0, -1, &newIndex, &newTrailing);
+            pango_layout_move_cursor_visually(_d->_layout, true, newIndex, 0, -1, &newIndex, &newTrailing);
             direction++;
         }
         while (newTrailing--) {
@@ -657,10 +669,10 @@ void RichText::removeAtCursor(int beforeOrAfter)
     int before, after, t;
     if (beforeOrAfter > 0) {
         before = _cursorByteIndex;
-        pango_layout_move_cursor_visually(_layout, true, before, 0, 1, &after, &t);
+        pango_layout_move_cursor_visually(_d->_layout, true, before, 0, 1, &after, &t);
     } else {
         after = _cursorByteIndex;
-        pango_layout_move_cursor_visually(_layout, true, after, 0, -1, &before, &t);
+        pango_layout_move_cursor_visually(_d->_layout, true, after, 0, -1, &before, &t);
     }
     after += t;
     if (before < 0 or after > (int)_text.size()) {
@@ -702,7 +714,7 @@ SGRectf RichText::posToCursorRect(const osg::Vec2& pos) const
 SGRectf RichText::byteIndexToCursorRect(int i) const
 {
     PangoRectangle rect;
-    pango_layout_get_caret_pos(_layout, i, &rect, nullptr);
+    pango_layout_get_caret_pos(_d->_layout, i, &rect, nullptr);
 
     SGRectf box;
     box.setX((float)rect.x / PANGO_SCALE + _padding);
@@ -715,35 +727,35 @@ SGRectf RichText::byteIndexToCursorRect(int i) const
 
 void RichText::updateOffset()
 {
-    if (pango_layout_get_line_count(_layout) == 0) {
+    if (pango_layout_get_line_count(_d->_layout) == 0) {
         _offset.x() = 0;
         _offset.y() = 0;
         return;
     }
 
-    // force creation of _rect
+    // force creation of _d->_rect
     width();
 
     int lineHeight;
-    pango_layout_line_get_height(pango_layout_get_line_readonly(_layout, 0), &lineHeight);
+    pango_layout_line_get_height(pango_layout_get_line_readonly(_d->_layout, 0), &lineHeight);
     lineHeight /= PANGO_SCALE;
 
     if (_alignment & Alignment::Left) {
-        _offset.x() = -_rect->x + _padding;
+        _offset.x() = -_d->_rect->x + _padding;
     } else if (_alignment & Alignment::HCenter) {
-        _offset.x() = -_rect->x - _rect->width * 0.5;
+        _offset.x() = -_d->_rect->x - _d->_rect->width * 0.5;
     } else if (_alignment & Alignment::Right) {
-        _offset.x() = -_rect->x - _rect->width - _padding;
+        _offset.x() = -_d->_rect->x - _d->_rect->width - _padding;
     }
 
     if (_alignment & Alignment::Top) {
-        _offset.y() = -_rect->y + _padding;
+        _offset.y() = -_d->_rect->y + _padding;
     } else if (_alignment & Alignment::VCenter) {
-        _offset.y() = _rect->y - lineHeight * 0.5;
+        _offset.y() = _d->_rect->y - lineHeight * 0.5;
     } else if (_alignment & Alignment::Baseline) {
-        _offset.y() = _rect->y - pango_layout_get_baseline(_layout) / (float)PANGO_SCALE;
+        _offset.y() = _d->_rect->y - pango_layout_get_baseline(_d->_layout) / (float)PANGO_SCALE;
     } else if (_alignment & Alignment::Bottom) {
-        _offset.y() = _rect->y - lineHeight - _padding;
+        _offset.y() = _d->_rect->y - lineHeight - _padding;
     }
 }
 

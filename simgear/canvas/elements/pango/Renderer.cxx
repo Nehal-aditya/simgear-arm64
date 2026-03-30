@@ -219,10 +219,10 @@ void Renderer::drawGlyphs(PangoFont* pangoFont, PangoGlyphString* glyphs, int x,
             bottom += fVertQuadMargin;
             top -= fVertQuadMargin;
 
-            left += _el->_offset.x();
-            right += _el->_offset.x();
-            top += _el->_offset.y();
-            bottom += _el->_offset.y();
+            left += _el->offset().x();
+            right += _el->offset().x();
+            top += _el->offset().y();
+            bottom += _el->offset().y();
 
             mintc.x() -= fHorizTCMargin;
             mintc.y() -= fVertTCMargin;
@@ -248,8 +248,8 @@ void Renderer::drawRectangle(PangoRenderPart part, double x, double y, double wi
     width /= PANGO_SCALE;
     height /= PANGO_SCALE;
 
-    float xOff = _el->_offset.x();
-    float yOff = _el->_offset.y();
+    float xOff = _el->offset().x();
+    float yOff = _el->offset().y();
 
     float left = xOff + x;
     float bottom = yOff + y;
@@ -268,8 +268,8 @@ void Renderer::drawTrapezoid(PangoRenderPart part, double y1, double x11, double
     }
     osg::Vec4f color = getColor(part);
 
-    float xOff = _el->_offset.x();
-    float yOff = _el->_offset.y();
+    float xOff = _el->offset().x();
+    float yOff = _el->offset().y();
 
     osg::ref_ptr<osg::Vec3Array> vertices = new osg::Vec3Array(6);
     (*vertices)[0].set(x11 + xOff, y1 + yOff, 0);

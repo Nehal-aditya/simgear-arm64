@@ -10,7 +10,6 @@
 #define CANVAS_PANGOTEXT_HXX_
 
 #include <memory>
-#include <pango/pango-types.h>
 #include <string>
 #include <type_traits>
 
@@ -22,10 +21,7 @@
 #include <osg/ref_ptr>
 #include <osgText/Glyph>
 
-#include <pango/pango-renderer.h>
-
 #include "CanvasElement.hxx"
-#include "pango/Renderer.hxx"
 
 namespace simgear {
 namespace canvas {
@@ -33,10 +29,9 @@ class RichText;
 class RichTextDrawable : public osg::Geometry
 {
 public:
-    friend class Renderer;
     RichTextDrawable(RichText* element);
     void addGlyph(float left, float bottom, float right, float top, const osg::Vec2& lltex, const osg::Vec2& trtex);
-    void addTrapezoid(PangoRenderPart part, osg::ref_ptr<osg::Vec3Array> vertices, const osg::Vec4& color);
+    void addTrapezoid(/*PangoRenderPart*/ int part, osg::ref_ptr<osg::Vec3Array> vertices, const osg::Vec4& color);
     void addBackground(float left, float bottom, float right, float top, const osg::Vec4& bgcolor);
     void beginGlyphString(osgText::GlyphTexture* texture, const osg::Vec4& color);
     void endGlyphString();
@@ -81,8 +76,6 @@ public:
 class RichText : public Element
 {
 public:
-    friend pango::Renderer;
-
     enum class Alignment : int {
         Left = 0x01,
         HCenter = 0x02,
@@ -181,19 +174,18 @@ public:
     int posToByteIndex(const osg::Vec2& pos) const;
     int byteIndexToCharIndex(const int index) const;
 
-protected:
-    bool setColor(PangoRenderPart part, const std::string& colorString);
+    class RichTextPrivate;
+    bool setColor(/*PangoRenderPart*/int part, const std::string& colorString);
     // Recalculate offset of the text position for correct positioning with different alignments
     void updateOffset();
+    osg::Vec2f offset() const { return _offset; };
     virtual osg::StateSet* getOrCreateStateSet();
     RichTextDrawable* getTextDrawable() { return _textDrawable; };
 
 private:
+    std::unique_ptr<RichTextPrivate> _d;
     osg::Vec2f _offset = {0, 0};
     Alignment _alignment = Alignment::Left + Alignment::Baseline;
-    std::shared_ptr<pango::Renderer> _renderer;
-    PangoContext* _context;
-    PangoLayout* _layout;
     RichTextDrawable* _textDrawable;
     SGRectf _cursorRect;
     std::string _text = "";
@@ -204,7 +196,6 @@ private:
     std::pair<int, int> _selection = {-1, -1};
     bool _dirty = false;
     bool _ignoreStyleCallbacks = false;
-    PangoRectangle* _rect = nullptr;
 };
 } // namespace canvas
 } // namespace simgear

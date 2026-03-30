@@ -1,12 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # SPDX-FileCopyrightText: 2026 Frédéric Türpe <thefgfseagle@gmail.com>
 
-set(HEADERS
-        Font.hxx
-        FontMap.hxx
-        Renderer.hxx
-        pango-utils.hxx
-)
+set(HEADERS)
 
 set(SOURCES
         Font.cxx
