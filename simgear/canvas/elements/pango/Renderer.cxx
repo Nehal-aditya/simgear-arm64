@@ -129,10 +129,10 @@ osg::Vec4f Renderer::getColor(PangoRenderPart renderPart)
     // We then use the global color set through RichText::setForegroundColor / setBackgroundColor
     if (color) {
         return {
-            (float)color->red / 65535,
-            (float)color->green / 65535,
-            (float)color->blue / 65535,
-            alpha > 0 ? alpha / 65535 : _colorMap[renderPart].a()};
+            (float)color->red / 0xffff,
+            (float)color->green / 0xffff,
+            (float)color->blue / 0xffff,
+            alpha > 0 ? alpha / 0xffff : _colorMap[renderPart].a()};
     } else {
         return _colorMap[renderPart];
     }

@@ -85,6 +85,7 @@ FontMap::FontMap()
 
 FontMap::~FontMap()
 {
+    g_object_unref(_fontmap);
 }
 
 void FontMap::addFont(const SGPath& fontFile)

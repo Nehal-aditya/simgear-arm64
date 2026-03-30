@@ -58,7 +58,7 @@ public:
         osg::ref_ptr<osg::DrawElementsUInt> indices;
         osg::ref_ptr<osg::DrawElementsUInt> bgindices;
     };
-    virtual osg::BoundingBox computeBoundingBox() const override;
+    osg::BoundingBox computeBoundingBox() const override;
     typedef std::shared_ptr<GlyphString> GlyphStringPtr;
 
     RichText* _element;

@@ -252,7 +252,7 @@ void RichTextDrawable::clearSelection()
 
 void RichTextDrawable::drawImplementation(osg::RenderInfo& ri) const
 {
-    if (_glyphStrings.size() == 0) {
+    if (_glyphStrings.empty()) {
         return;
     }
     osg::State& state = *ri.getState();
