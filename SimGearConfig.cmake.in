@@ -71,7 +71,6 @@ set(ENABLE_GDAL @ENABLE_GDAL@)
 if (ENABLE_GDAL)
   find_dependency(GDAL)
 endif()
-pkg_check_modules(PANGO REQUIRED IMPORTED_TARGET pango)
 
 include("${CMAKE_CURRENT_LIST_DIR}/SimGearTargets.cmake")
 

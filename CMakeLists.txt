@@ -494,8 +494,7 @@ install (FILES ${PROJECT_BINARY_DIR}/simgear/simgear_config.h  DESTINATION inclu
 find_package(c-ares 1.17 REQUIRED)
 set(SIMGEAR_USING_CARES_DNS 1)
 
-find_package(PkgConfig)
-pkg_check_modules(PANGO REQUIRED IMPORTED_TARGET pango)
+find_package(Pango REQUIRED IMPORTED_TARGET)
 add_subdirectory(3rdparty)
 add_subdirectory(simgear)
 
