@@ -1,13 +1,12 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
-// SPDX-FileCopyrightText: Copyright (C) 2024  Torsten Dreyer - torsten@flightgear.org
+// SPDX-FileCopyrightText: Torsten Dreyer
 
 #include <simgear_config.h>
 
-#include <algorithm>
-#include <type_traits>
-
 #include "DNSClient.hxx"
+#include <algorithm>
 #include <ares.h>
+
 #include <ctime>
 
 #include <simgear/debug/logstream.hxx>
@@ -92,19 +91,22 @@ public:
     }
 
     void query( Request * request ) {
-        ares_query(
+        ares_query_dnsrec(
             this->channel,
             request->getQueryDn().c_str(),
             ARES_CLASS_IN,
-            request->getType(),
+            static_cast<ares_dns_rec_type_t>(request->getType()),
             callback,
-            request);
+            request,
+            NULL);
     }
 
-    static void callback(void* arg, int status, int timeouts, cares_char_type* abuf, int alen)
+    static void callback(void* arg, ares_status_t status, size_t timeouts, const ares_dns_record_t* dnsrec)
     {
         Request* r = static_cast<Request*>(arg);
-
+        NAPTRRequest* rna = static_cast<NAPTRRequest*>(arg);
+        SRVRequest* rsv = static_cast<SRVRequest*>(arg);
+        TXTRequest* rtx = static_cast<TXTRequest*>(arg);
         if (status != ARES_SUCCESS) {
             SG_LOG(SG_IO, SG_ALERT, "DNS query failed: " << ares_strerror(status) );
             r->setError(status);
@@ -112,13 +114,13 @@ public:
             // this is not a very oo´ish approach
             switch( r->getType() ) {
                 case ARES_REC_TYPE_NAPTR:
-                    parse_NAPTR(abuf, alen, static_cast< NAPTRRequest*>(arg));
+                    parse_NAPTR(r, rna, dnsrec);
                     break;
                 case ARES_REC_TYPE_SRV:
-                    parse_SRV(abuf, alen, static_cast<SRVRequest*>(arg));
+                    parse_SRV(r, rsv, dnsrec);
                     break;
                 case ARES_REC_TYPE_TXT:
-                    parse_TXT(abuf, alen, static_cast<TXTRequest*>(arg));
+                    parse_TXT(r, rtx, dnsrec);
                     break;
                 default:
                     SG_LOG(SG_IO, SG_WARN, "unhandled DNS callback for type: " << r->getType() << " ignored." );
@@ -128,95 +130,95 @@ public:
         r->setComplete(true);
     }
 
-    static void parse_NAPTR(cares_char_type* abuf, int alen, NAPTRRequest* record)
+    static void parse_NAPTR(Request* r, NAPTRRequest* rna, const ares_dns_record_t* record)
     {
-        struct ares_naptr_reply* naptr_out;
-        int result = ares_parse_naptr_reply(abuf, alen, &naptr_out);
-        if (result != ARES_SUCCESS) {
-            SG_LOG(SG_IO, SG_ALERT, "Failed to parse NAPTR reply: " << ares_strerror(result) );
-            record->setComplete(true);
-            return;
-        }
-
-        for (struct ares_naptr_reply* naptr = naptr_out; naptr != nullptr; naptr = naptr->next) {
-            std::string naptrService(reinterpret_cast<char*> (naptr->service));
-            if (!record->qservice.empty() && record->qservice != naptrService)
-                continue;
-
-            std::string naptrFlags(reinterpret_cast<char*>(naptr->flags));
-            //TODO: case ignore and result flags may have more than one flag
-            if (!record->qflags.empty() && record->qflags != naptrFlags)
-                continue;
-
+        // nt result = ares_parse_naptr_reply(abuf, alen, &naptr_out);
+        // if (result != ARES_SUCCESS) {
+        //     SG_LOG(SG_IO, SG_ALERT, "Failed to parse NAPTR reply: " << ares_strerror(result) );
+        //     record->setComplete(true);
+        //     return;
+        // }
+        size_t rr_cnt = ares_dns_record_rr_cnt(record, ARES_SECTION_ANSWER);
+        const ares_dns_rr_t* rr_t;
+        size_t idx = 0;
+        for (idx = 0; idx < rr_cnt; idx++) {
             NAPTRRequest::NAPTR_ptr n(new NAPTRRequest::NAPTR);
-            record->entries.push_back(n);
-            n->order = naptr->order;
-            n->preference = naptr->preference;
-            n->flags = naptrFlags;
-            n->service = naptrService;
-            n->regexp = reinterpret_cast<char*>(naptr->regexp);
-            n->replacement = naptr->replacement;
+            if (!rna->qservice.empty() && rna->qservice.compare(n->service)) {
+                //TODO: case ignore and result flags may have more than one flag
+                if (!rna->qflags.empty() && rna->qflags.compare(n->flags)) {
+                    rna->entries.push_back(NAPTRRequest::NAPTR_ptr(n));
+                    rr_t = ares_dns_record_rr_get_const(record, ARES_SECTION_ANSWER, idx);
+                    n->order = ares_dns_rr_get_u32(rr_t, ARES_RR_NAPTR_ORDER);
+                    n->preference = ares_dns_rr_get_u32(rr_t, ARES_RR_NAPTR_PREFERENCE);
+                    n->flags = ares_dns_rr_get_str(rr_t, ARES_RR_NAPTR_FLAGS);
+                    n->service = ares_dns_rr_get_str(rr_t, ARES_RR_NAPTR_SERVICES);
+                    n->regexp = ares_dns_rr_get_str(rr_t, ARES_RR_NAPTR_REGEXP);
+                    n->replacement = ares_dns_rr_get_str(rr_t, ARES_RR_NAPTR_REPLACEMENT);
+                }
+            }
+            std::sort(rna->entries.begin(), rna->entries.end(), [](const NAPTRRequest::NAPTR_ptr a, const NAPTRRequest::NAPTR_ptr b) {
+                if (a->order > b->order) return false;
+                if (a->order < b->order) return true;
+                return a->preference < b->preference;
+            });
         }
-        std::sort(record->entries.begin(), record->entries.end(), [](const NAPTRRequest::NAPTR_ptr a, const NAPTRRequest::NAPTR_ptr b) {
-            if (a->order > b->order) return false;
-            if (a->order < b->order) return true;
-            return a->preference < b->preference;
-        });
-        ares_free_data(naptr_out);
     }
 
-    static void parse_SRV(cares_char_type* abuf, int alen, SRVRequest* record)
+    static void parse_SRV(Request* r, SRVRequest* rsv, const ares_dns_record_t* record)
     {
-        struct ares_srv_reply* srv_out;
+        /*struct ares_srv_reply* srv_out;
         int result = ares_parse_srv_reply(abuf, alen, &srv_out);
         if (result != ARES_SUCCESS) {
             SG_LOG(SG_IO, SG_ALERT, "Failed to parse SRV reply: " << ares_strerror(result) );
             record->setComplete(true);
-            return;
-        }
+            return;*/
 
-        for (struct ares_srv_reply* srv = srv_out; srv != nullptr; srv = srv->next) {
+        size_t rr_cnt = ares_dns_record_rr_cnt(record, ARES_SECTION_ANSWER);
+        const ares_dns_rr_t* rr_t;
+        size_t idx;
+        for (idx = 0; idx < rr_cnt; idx++) {
             SRVRequest::SRV_ptr n(new SRVRequest::SRV);
-            record->entries.push_back(n);
-            n->port = srv->port;
-            n->target = srv->host;
-            n->priority = srv->priority;
-            n->weight = srv->weight;
+            rr_t = ares_dns_record_rr_get_const(record, ARES_SECTION_ANSWER, idx);
+            rsv->entries.push_back(n);
+            n->port = ares_dns_rr_get_u32(rr_t, ARES_RR_SRV_PORT);
+            n->target = ares_dns_rr_get_u32(rr_t, ARES_RR_SRV_TARGET);
+            n->priority = ares_dns_rr_get_u32(rr_t, ARES_RR_SRV_PRIORITY);
+            n->weight = ares_dns_rr_get_u32(rr_t, ARES_RR_SRV_WEIGHT);
         }
-        std::sort(record->entries.begin(), record->entries.end(), [](const SRVRequest::SRV_ptr a, const SRVRequest::SRV_ptr b) {
+        std::sort(rsv->entries.begin(), rsv->entries.end(), [](const SRVRequest::SRV_ptr a, const SRVRequest::SRV_ptr b) {
             if (a->priority > b->priority) return false;
             if (a->priority < b->priority) return true;
             return a->weight > b->weight;
         });
-        ares_free_data(srv_out);
     }
 
-    static void parse_TXT(cares_char_type* abuf, int alen, TXTRequest* record)
+    static void parse_TXT(Request* r, TXTRequest* rtx, const ares_dns_record_t* record)
     {
-        struct ares_txt_reply* txt_out;
-        int result = ares_parse_txt_reply(abuf, alen, &txt_out);
-        if (result != ARES_SUCCESS) {
-            SG_LOG(SG_IO, SG_ALERT, "Failed to parse TXT reply: " << ares_strerror(result) );
-            record->setComplete(true);
-            return;
-        }
-
-        for (struct ares_txt_reply* txt = txt_out; txt != nullptr; txt = txt->next) {
-            auto rawTxt = reinterpret_cast<char*>(txt->txt);
-            if (!rawTxt) {
-                continue;
-            }
-
-            const std::string _txt{rawTxt};
-            record->entries.push_back(_txt);
+        // struct ares_txt_reply* txt_out;
+        // int result = ares_parse_txt_reply(abuf, alen, &txt_out);
+        // if (result != ARES_SUCCESS) {
+        //     SG_LOG(SG_IO, SG_ALERT, "Failed to parse TXT reply: " << ares_strerror(result) );
+        //     record->setComplete(true);
+        //     return;
+        // }
+        size_t rr_cnt = ares_dns_record_rr_cnt(record, ARES_SECTION_ANSWER);
+        const ares_dns_rr_t* rr_t;
+        size_t idx = 0;
+        for (idx = 0; idx < rr_cnt; idx++) {
+            // for (struct ares_txt_reply* txt = txt_out; txt != nullptr; txt = txt->next) {
+            //     auto rawTxt = reinterpret_cast<char*>(txt->txt);
+            //     if (!rawTxt) {
+            //         continue;
+            //     }
+            rr_t = ares_dns_record_rr_get_const(record, ARES_SECTION_ANSWER, idx);
+            const std::string _txt{ares_dns_rr_get_str(rr_t, ARES_RR_TXT_DATA)};
+            rtx->entries.push_back(_txt);
 
             string_list tokens = simgear::strutils::split(_txt, "=", 1);
             if (tokens.size() == 2) {
-                record->attributes[tokens[0]] = tokens[1];
+                rtx->attributes[tokens[0]] = tokens[1];
             }
-
         }
-        ares_free_data(txt_out);
     }
 
     ares_channel channel = NULL;
