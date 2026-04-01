@@ -21,6 +21,8 @@
 #include <osg/ref_ptr>
 #include <osgText/Glyph>
 
+#include <simgear/math/SGRect.hxx>
+
 #include "CanvasElement.hxx"
 
 namespace simgear {
