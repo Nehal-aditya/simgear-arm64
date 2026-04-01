@@ -177,7 +177,7 @@ public:
     int byteIndexToCharIndex(const int index) const;
 
     class RichTextPrivate;
-    bool setColor(/*PangoRenderPart*/int part, const std::string& colorString);
+    bool setColor(/*PangoRenderPart*/ int part, const std::string& colorString);
     // Recalculate offset of the text position for correct positioning with different alignments
     void updateOffset();
     osg::Vec2f offset() const { return _offset; };

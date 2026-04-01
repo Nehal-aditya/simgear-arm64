@@ -273,18 +273,20 @@ void RichTextDrawable::drawImplementation(osg::RenderInfo& ri) const
 }
 
 const std::string RichText::TYPE_NAME = "richtext";
-class RichText::RichTextPrivate {
-    public:
-        std::shared_ptr<pango::Renderer> _renderer;
-        PangoContext* _context;
-        PangoLayout* _layout;
-        PangoRectangle* _rect = nullptr;
+class RichText::RichTextPrivate
+{
+public:
+    std::shared_ptr<pango::Renderer> _renderer;
+    PangoContext* _context;
+    PangoLayout* _layout;
+    PangoRectangle* _rect = nullptr;
 
-        ~RichTextPrivate() {
-            g_object_unref(_layout);
-            g_object_unref(_context);
-            delete _rect;
-        }
+    ~RichTextPrivate()
+    {
+        g_object_unref(_layout);
+        g_object_unref(_context);
+        delete _rect;
+    }
 };
 
 RichText::RichText(
