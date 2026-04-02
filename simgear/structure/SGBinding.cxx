@@ -7,14 +7,16 @@
  * $Id$
  */
 
-#ifdef HAVE_CONFIG_H
-#  include <simgear_config.h>
-#endif
+#include <simgear_config.h>
 
 #include <simgear/compiler.h>
 #include "SGBinding.hxx"
 
+#include "simgear/debug/debug_types.h"
+#include "simgear/props/props.hxx"
+
 #include <simgear/props/props_io.hxx>
+#include <simgear/structure/ExpressionBinding.hxx>
 #include <simgear/structure/exception.hxx>
 
 SGAbstractBinding::SGAbstractBinding()
@@ -66,6 +68,42 @@ void SGAbstractBinding::fire(double setting) const
     }
 }
 
+void SGAbstractBinding::read(const SGPropertyNode* config, SGPropertyNode* root)
+{
+    const SGPropertyNode* conditionNode = config->getChild("condition");
+    _debug = config->getBoolValue("debug", false);
+    _arg = const_cast<SGPropertyNode*>(config);
+
+    if (conditionNode)
+        setCondition(sgReadCondition(root, conditionNode));
+}
+
+///////////////////////////////////////////////////////////////////////////////
+
+SGSharedPtr<SGAbstractBinding> SGAbstractBinding::createFromProps(SGPropertyNode_ptr config, SGPropertyNode* root)
+{
+    const auto cmdName = config->getStringValue("command");
+    SGAbstractBinding_ptr binding;
+
+    if (cmdName == "expression") {
+        binding = new simgear::ExpressionBinding();
+    } else {
+        // this code would give nicer error feedback, but requires us to handle
+        // delayed command registration, and reorder the fg_init.cxx code
+#if 0
+        auto cmd = SGCommandMgr::instance()->getCommand(cmdName);
+        if (!cmd) {
+            throw sg_exception("Binding references undefined command:" + cmdName, {}, sg_location{config->getLocation()});
+        }
+#endif
+        binding = new SGBinding{cmdName};
+    }
+
+    binding->read(config, root);
+    return binding;
+}
+
+
 ///////////////////////////////////////////////////////////////////////////////
 
 SGBinding::SGBinding() = default;
@@ -73,11 +111,6 @@ SGBinding::SGBinding() = default;
 SGBinding::SGBinding(const std::string& commandName)
 {
     _command_name = commandName;
-}
-
-SGBinding::SGBinding(const SGPropertyNode* node, SGPropertyNode* root)
-{
-  read(node, root);
 }
 
 void
@@ -88,18 +121,15 @@ SGBinding::clear()
   _setting.clear();
 }
 
+/**
+ * @brief Create a binding object from node
+ * node: binding configuration
+ * root: property tree root
+ */
 void SGBinding::read(const SGPropertyNode* node, SGPropertyNode* root)
 {
-    const SGPropertyNode* conditionNode = node->getChild("condition");
-    if (conditionNode != 0)
-        setCondition(sgReadCondition(root, conditionNode));
-
+    SGAbstractBinding::read(node, root);
     _command_name = node->getStringValue("command", "");
-    if (_command_name.empty()) {
-        SG_LOG(SG_INPUT, SG_DEV_ALERT, "No command supplied for binding { " << node->getPath() << " }.");
-    }
-
-    _arg = const_cast<SGPropertyNode*>(node);
     _root = const_cast<SGPropertyNode*>(root);
     _setting.clear();
 }
@@ -108,20 +138,23 @@ void
 SGBinding::innerFire () const
 {
     auto cmd = SGCommandMgr::instance()->getCommand(_command_name);
-    if (!cmd) {
-        SG_LOG(SG_INPUT, SG_WARN, "No command found for binding:" << _command_name);
-        return;
-    }
-
-    try {
-        if (!(*cmd)(_arg, _root)) {
-            SG_LOG(SG_INPUT, SG_ALERT, "Failed to execute command " << _command_name);
+    // first try command
+    if (cmd) {
+        try {
+            if (!(*cmd)(_arg, _root)) {
+                SG_LOG(SG_INPUT, SG_ALERT, "Failed to execute command " << _command_name);
+            }
+        } catch (sg_exception& e) {
+            SG_LOG(SG_GENERAL, SG_ALERT, "command '" << _command_name << "' failed with exception\n"
+                                                    << "\tmessage:" << e.getMessage() << " (from " << e.getOrigin() << ")");
         }
-    } catch (sg_exception& e) {
-        SG_LOG(SG_GENERAL, SG_ALERT, "command '" << _command_name << "' failed with exception\n"
-                                                 << "\tmessage:" << e.getMessage() << " (from " << e.getOrigin() << ")");
+    } else {
+        // command names are dynamic (Nasal / add-ons can change them), so we can only validate this now
+        SG_LOG(SG_GENERAL, SG_ALERT, "Binding: unknown command:" << _command_name << " from\n\t" << _arg->getLocation());
     }
 }
+
+///////////////////////////////////////////////////////////////////////////////
 
 ///////////////////////////////////////////////////////////////////////////////
 
@@ -150,7 +183,7 @@ SGBindingList readBindingList(const simgear::PropertyList& aNodes, SGPropertyNod
 {
     SGBindingList result;
     for (auto node : aNodes) {
-        result.push_back(new SGBinding(node, aRoot));
+        result.push_back(SGAbstractBinding::createFromProps(node, aRoot));
     }
 
     return result;
