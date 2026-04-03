@@ -6,11 +6,11 @@
  * @brief Subclass of Pango::FontMap to load fonts from FGData, aircraft and addons through OSG
  */
 
-#ifndef PANGO_FONT_MAP_OSG_HXX
-#define PANGO_FONT_MAP_OSG_HXX
+#pragma once
 
 #include <map>
 #include <string>
+#include <vector>
 
 #include <pango/pango-font.h>
 
@@ -67,5 +67,3 @@ private:
 } // namespace pango
 } // namespace canvas
 } // namespace simgear
-
-#endif // PANGO_FONT_MAP_OSG_HXX

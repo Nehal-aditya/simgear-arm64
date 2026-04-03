@@ -6,12 +6,14 @@
  * @brief Subclass of Pango::Renderer, which renders text onto a canvas
  */
 
-#ifndef PANGO_RENDERER_CANVAS_HXX
-#define PANGO_RENDERER_CANVAS_HXX
+#pragma once
+
+#include <map>
 
 #include <pango/pango-layout.h>
 #include <pango/pango-renderer.h>
 
+#include <osg/Vec4>
 
 namespace simgear::canvas {
 class RichText;
@@ -20,7 +22,6 @@ namespace simgear::canvas::pango {
 class Renderer
 {
 public:
-    friend class simgear::canvas::Text;
     Renderer(simgear::canvas::RichText* el, PangoLayout* layout);
     ~Renderer();
 
@@ -45,5 +46,3 @@ private:
     PangoRenderer* _renderer;
 };
 } // namespace simgear::canvas::pango
-
-#endif

@@ -6,17 +6,19 @@
  * @brief Subclass of PangoFont
  */
 
-#ifndef PANGO_FONT_OSG_HXX
-#define PANGO_FONT_OSG_HXX
+#pragma once
 
 #include <map>
+#include <string>
 
+#include <hb.h>
 #include <pango/pango-font.h>
 
 #include <osgText/Font>
 
 #include "FontMap.hxx"
 #include <simgear/canvas/canvas_fwd.hxx>
+#include <simgear/misc/sg_path.hxx>
 
 namespace simgear {
 namespace canvas {
@@ -63,5 +65,3 @@ private:
 } // namespace pango
 } // namespace canvas
 } // namespace simgear
-
-#endif // PANGO_FONT_MAP_OSG_HXX

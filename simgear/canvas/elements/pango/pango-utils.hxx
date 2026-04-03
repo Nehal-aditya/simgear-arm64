@@ -6,12 +6,11 @@
  * @brief Various utility functions for interfacing with Pango
  */
 
-#ifndef SIMGEAR_CANVAS_PANGO_UTILS_HXX
-#define SIMGEAR_CANVAS_PANGO_UTILS_HXX
+#pragma once
 
-#include <pango/pango-font.h>
 #include <string>
 
+#include <pango/pango-font.h>
 #include <pango/pango.h>
 
 #define PANGO_N_RENDER_PARTS 5
@@ -32,5 +31,3 @@ Point to_device(const PangoMatrix* matrix, double x, double y);
 // and therefore always returns the font size in pixels.
 unsigned int getFontSize(const PangoFontDescription* desc);
 } // namespace simgear::canvas::pango
-
-#endif

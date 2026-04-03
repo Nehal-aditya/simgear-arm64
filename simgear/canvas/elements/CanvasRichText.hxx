@@ -6,18 +6,22 @@
  * @brief A text on the Canvas, with markup support through Pango
  */
 
-#ifndef CANVAS_PANGOTEXT_HXX_
-#define CANVAS_PANGOTEXT_HXX_
+#pragma once
 
 #include <memory>
 #include <string>
 #include <type_traits>
+#include <utility>
 
 #include <osg/Array>
 #include <osg/BoundingBox>
 #include <osg/Geometry>
 #include <osg/PrimitiveSet>
+#include <osg/StateSet>
 #include <osg/Uniform>
+#include <osg/Vec2>
+#include <osg/Vec3>
+#include <osg/Vec4>
 #include <osg/ref_ptr>
 #include <osgText/Glyph>
 
@@ -201,5 +205,3 @@ private:
 };
 } // namespace canvas
 } // namespace simgear
-
-#endif /* CANVAS_PANGOTEXT_HXX_ */

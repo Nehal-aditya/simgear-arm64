@@ -128,7 +128,8 @@ void FontMap::scanPathForFontFiles(const simgear::Dir& dir)
         if (c.isDir()) {
             scanPathForFontFiles(c);
         } else {
-            if (c.lower_extension() == "ttf") {
+            std::string ext = c.lower_extension();
+            if (ext == "ttf" || ext == "pfa" || ext == "pfb" || ext == "otf" || ext == "cef") {
                 addFont(c);
             }
         }
