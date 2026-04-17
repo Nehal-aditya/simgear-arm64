@@ -51,9 +51,18 @@ set(SOURCES
     )
 
 if(c-ares_FOUND)
-    set(SOURCES ${SOURCES}
-        DNSClient_cares.cxx
+    if( c-ares_VERSION VERSION_GREATER_EQUAL "1.34.6")
+        message("${c-ares_VERSION} is >= 1.34.6")
+        set(SOURCES ${SOURCES}
+            DNSClient_cares.cxx
     )
+    else()
+    message("${c-ares_VERSION} lower than 1.34.6")
+     set(SOURCES ${SOURCES}
+        DNSClient_cares_depr.cxx
+    )
+    endif()
+
 else()
     set(SOURCES ${SOURCES}
         DNSClient.cxx
