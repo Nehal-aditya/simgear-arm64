@@ -3,8 +3,10 @@
 
 #include <simgear_config.h>
 
-#include "DNSClient.hxx"
 #include <algorithm>
+#include <type_traits>
+
+#include "DNSClient.hxx"
 #include <ares.h>
 
 #include <ctime>
@@ -23,7 +25,7 @@ namespace DNS {
 #if ARES_VERSION < 0x11B00
 #define ARES_CLASS_IN 1
 
-    //#define ARES_REC_TYPE_NAPTR 35
+    #define ARES_REC_TYPE_NAPTR 35
     #define ARES_REC_TYPE_SRV 33
     #define ARES_REC_TYPE_TXT 16
 #endif
@@ -102,9 +104,11 @@ public:
     }
 
     static void callback(void* arg, ares_status_t status, size_t timeouts, const ares_dns_record_t* dnsrec)
+
+
     {
         Request* r = static_cast<Request*>(arg);
-        //NAPTRRequest* rna = static_cast<NAPTRRequest*>(arg);
+
 
         if (status != ARES_SUCCESS) {
             SG_LOG(SG_IO, SG_ALERT, "DNS query failed: " << ares_strerror(status) );
@@ -229,7 +233,6 @@ public:
             }
         } //END FOR
     }
-
 
     ares_channel channel = NULL;
 
