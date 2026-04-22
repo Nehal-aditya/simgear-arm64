@@ -1,7 +1,5 @@
-# SPDX-License-Identifier: GPL-2.0-or-later
-# SPDX-FileCopyrightText: 2012 Thomas Geymayer <tomgey@gmail.com>
-
-include (SimGearComponent)
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# SPDX-FileCopyrightText: 2012 Thomas Geymayer
 
 set(HEADERS
   CanvasElement.hxx
@@ -13,18 +11,19 @@ set(HEADERS
   CanvasText.hxx
 )
 
-set(SOURCES
-  CanvasElement.cxx
-  CanvasGroup.cxx
-  CanvasImage.cxx
-  CanvasMap.cxx
-  CanvasPath.cxx
-  CanvasRichText.cxx
-  CanvasText.cxx
-)
 add_subdirectory(pango)
 
-simgear_scene_component(canvas-elements canvas/elements "${SOURCES}" "${HEADERS}")
+if (TARGET SimGearScene)
+    target_sources(SimGearScene PRIVATE
+        CanvasElement.cxx
+        CanvasGroup.cxx
+        CanvasImage.cxx
+        CanvasMap.cxx
+        CanvasPath.cxx
+        CanvasText.cxx
+        ${HEADERS})
+    install(FILES ${HEADERS} DESTINATION include/simgear/canvas/elements)
+endif()
 
 add_boost_test(canvas_element
   SOURCES canvas_element_test.cpp

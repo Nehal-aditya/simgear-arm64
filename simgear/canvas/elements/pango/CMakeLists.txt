@@ -3,11 +3,13 @@
 
 set(HEADERS)
 
-set(SOURCES
-        Font.cxx
-        FontMap.cxx
-        Renderer.cxx
-        pango-utils.cxx
-)
-
-simgear_scene_component(canvas-elements-pango canvas/elements/pango "${SOURCES}" "${HEADERS}")
+if (TARGET SimGearScene)
+        target_sources(SimGearScene PRIVATE
+                Font.cxx
+                FontMap.cxx
+                Renderer.cxx
+                pango-utils.cxx
+                ${HEADERS}
+        )
+        install(FILES ${HEADERS} DESTINATION include/simgear/canvas/elements/pango)
+endif()
