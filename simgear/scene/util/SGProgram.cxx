@@ -69,6 +69,12 @@ void SGProgram::apply(osg::State& state) const
         for (unsigned int i = 0; i < getNumShaders(); ++i) {
             const auto shader = getShader(i);
             auto pcs = shader->getPCS(state);
+        // don't warn on shaders that compiled successfully
+        // some drivers return a non-empty info log in this case,
+        // which fills up our logs.
+            if (pcs->isCompiled()) {
+                continue;
+            }
 
             std::string shaderLog;
             pcs->getInfoLog(shaderLog);
