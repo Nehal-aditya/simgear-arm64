@@ -136,19 +136,18 @@ public:
     static void parse_NAPTR(Request* r, void* arg, const ares_dns_record_t* record)
     {
         NAPTRRequest* rna = static_cast<NAPTRRequest*>(arg);
-        size_t rr_cnt = ares_dns_record_rr_cnt(record, ARES_SECTION_ANSWER);
+        const size_t rr_cnt = ares_dns_record_rr_cnt(record, ARES_SECTION_ANSWER);
         const ares_dns_rr_t* rr_t;
         size_t idx = 0;
 
         // this is the match criteria which is passed in
-        std::string kservice = rna->qservice;
-        std::string jflag = rna->qflags;
+        const std::string kservice = rna->qservice;
+        const std::string jflag = rna->qflags;
 
         for (idx = 0; idx < rr_cnt; idx++) {
             NAPTRRequest::NAPTR_ptr n(new NAPTRRequest::NAPTR);
             rr_t = ares_dns_record_rr_get_const(record, ARES_SECTION_ANSWER, idx);
             n->service = ares_dns_rr_get_str(rr_t, ARES_RR_NAPTR_SERVICES);
-            std::cout << " CR " << rna->qservice << "requested , contains " << n->service << std::endl;
 
             if (!rna->qservice.empty() && rna->qservice != n->service)
                 continue;
@@ -158,13 +157,11 @@ public:
             if (!rna->qflags.empty() && rna->qflags != n->flags)
                 continue;
 
-            std::cout << "Lets Process!" << std::endl;
+
             rna->entries.push_back(NAPTRRequest::NAPTR_ptr(n));
 
             n->order = ares_dns_rr_get_u32(rr_t, ARES_RR_NAPTR_ORDER);
             n->preference = ares_dns_rr_get_u32(rr_t, ARES_RR_NAPTR_PREFERENCE);
-            //n->flags = ares_dns_rr_get_str(rr_t, ARES_RR_NAPTR_FLAGS);
-            //n->service = ares_dns_rr_get_str(rr_t, ARES_RR_NAPTR_SERVICES);
             n->regexp = ares_dns_rr_get_str(rr_t, ARES_RR_NAPTR_REGEXP);
             n->replacement = ares_dns_rr_get_str(rr_t, ARES_RR_NAPTR_REPLACEMENT);
 
@@ -179,15 +176,10 @@ public:
 
     static void parse_SRV(Request* r, void* arg, const ares_dns_record_t* record)
     {
-        /*struct ares_srv_reply* srv_out;
-        int result = ares_parse_srv_reply(abuf, alen, &srv_out);
-        if (result != ARES_SUCCESS) {
-            SG_LOG(SG_IO, SG_ALERT, "Failed to parse SRV reply: " << ares_strerror(result) );
-            record->setComplete(true);
-            return;*/
+
         SRVRequest* rsv = static_cast<SRVRequest*>(arg);
 
-        size_t rr_cnt = ares_dns_record_rr_cnt(record, ARES_SECTION_ANSWER);
+        const size_t rr_cnt = ares_dns_record_rr_cnt(record, ARES_SECTION_ANSWER);
         const ares_dns_rr_t* rr_t;
         size_t idx;
         for (idx = 0; idx < rr_cnt; idx++) {
@@ -209,15 +201,15 @@ public:
     static void parse_TXT(Request* r, void* arg, const ares_dns_record_t* record)
     {
         TXTRequest* rtx = static_cast<TXTRequest*>(arg);
-        size_t rr_cnt = ares_dns_record_rr_cnt(record, ARES_SECTION_ANSWER);
+        const size_t rr_cnt = ares_dns_record_rr_cnt(record, ARES_SECTION_ANSWER);
         const ares_dns_rr_t* rr_t;
         size_t idx = 0;
         for (idx = 0; idx < rr_cnt; idx++) {
             rr_t = ares_dns_record_rr_get_const(record, ARES_SECTION_ANSWER, idx);
-            size_t abin_cnt = ares_dns_rr_get_abin_cnt(rr_t, ARES_RR_TXT_DATA);
-            int ttype = ares_dns_rr_get_type(rr_t);
-            for (int j = 0; j < static_cast<int>(abin_cnt); j++) {
-                if (ttype == 16) {
+            const size_t abin_cnt = ares_dns_rr_get_abin_cnt(rr_t, ARES_RR_TXT_DATA);
+            const int ttype = ares_dns_rr_get_type(rr_t);
+            for (size_t j = 0; j < abin_cnt; j++) {
+                if (ttype == ARES_REC_TYPE_TXT)  {
                     size_t len;
                     const unsigned char* rawtext = ares_dns_rr_get_abin(rr_t, ARES_RR_TXT_DATA, j, &len);
                     char* stringtext = reinterpret_cast<char*>(const_cast<unsigned char*>(rawtext));
