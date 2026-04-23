@@ -20,6 +20,7 @@ if (TARGET SimGearScene)
         CanvasImage.cxx
         CanvasMap.cxx
         CanvasPath.cxx
+        CanvasRichText.cxx
         CanvasText.cxx
         ${HEADERS})
     install(FILES ${HEADERS} DESTINATION include/simgear/canvas/elements)

@@ -122,25 +122,12 @@ void FontMap::addFont(const SGPath& fontFile)
     hb_font_destroy(font);
 }
 
-void FontMap::scanPathForFontFiles(const simgear::Dir& dir)
-{
-    for (SGPath c : dir.children()) {
-        if (c.isDir()) {
-            scanPathForFontFiles(c);
-        } else {
-            std::string ext = c.lower_extension();
-            if (ext == "ttf" || ext == "pfa" || ext == "pfb" || ext == "otf" || ext == "cef") {
-                addFont(c);
-            }
-        }
-    }
-}
-
 void FontMap::rescan()
 {
-    auto basePaths = simgear::ResourceManager::instance()->basePaths();
-    for (SGPath p : basePaths) {
-        scanPathForFontFiles(p / "Fonts");
+    _fontRegistry.clear();
+    auto fontFiles = ResourceManager::instance()->findAllOfType(ResourceManager::FileType::Font);
+    for (SGPath f : fontFiles) {
+        addFont(f);
     }
 }
 

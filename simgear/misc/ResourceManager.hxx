@@ -10,8 +10,8 @@
 #define SG_RESOURCE_MANAGER_HXX
 
 #include <iosfwd>
-#include <vector>
 #include <set>
+#include <vector>
 
 #include <simgear/misc/sg_dir.hxx>
 #include <simgear/misc/sg_path.hxx>
