@@ -28,10 +28,10 @@
 
 #include <simgear/compiler.h>
 
+#include <cstdint>
+#include <fstream>
 #include <istream>
 #include <ostream>
-#include <fstream>
-
 #include <string>
 #include <vector>
 
