@@ -52,5 +52,9 @@ int main()
    SG_CHECK_EQUAL(stuff, "end");
    cout << "Detection of 2 following CR/LF lines works." << endl;
 
+   sg_gzifstream sg2(p);
+   auto allBytes = sg2.read_all();
+   SG_CHECK_EQUAL(allBytes.size(), 158);
+
    return EXIT_SUCCESS;
 }

@@ -24,12 +24,7 @@
 // $Id$
 
 
-#ifndef _SGSTREAM_HXX
-#define _SGSTREAM_HXX
-
-#ifndef __cplusplus
-# error This library requires C++
-#endif
+#pragma once
 
 #include <simgear/compiler.h>
 
@@ -38,9 +33,14 @@
 #include <fstream>
 
 #include <string>
+#include <vector>
 
 #include <zlib.h>
 #include <simgear/io/iostreams/gzfstream.hxx>
+
+namespace simgear {
+using UInt8Vector = std::vector<uint8_t>;
+}
 
 class SGPath;
 
@@ -105,6 +105,10 @@ public:
      * though.
      */
     z_off_t approxOffset();
+
+    /// read the entire stream into a buffer. Use on files, etc - not recommended on streams
+    /// which never EOF, will bvlock forever.
+    simgear::UInt8Vector read_all();
 
 private:
     // Not defined!
@@ -196,7 +200,7 @@ public:
 
     void open( const SGPath& name,
 	       ios_openmode io_mode = ios_in|ios_binary );
-    
+
     /// read the entire stream into a buffer. Use on files, etc - not recommended on streams
     /// which never EOF, will bvlock forever.
     std::string read_all();
@@ -211,5 +215,3 @@ public:
     void open( const SGPath& name,
 	       ios_openmode io_mode = ios_out|ios_binary );
 };
-
-#endif /* _SGSTREAM_HXX */

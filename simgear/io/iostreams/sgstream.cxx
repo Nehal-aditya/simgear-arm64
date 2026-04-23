@@ -107,6 +107,30 @@ sg_gzifstream::approxOffset() {
   return gzbuf.approxOffset();
 }
 
+simgear::UInt8Vector sg_gzifstream::read_all()
+{
+    // seek to end doesn't work for gz API, so read
+    // in a loop until EOF.
+
+    simgear::UInt8Vector result;
+    size_t readCount = 0;
+    const size_t blockSize = 65536;
+    while (gzbuf.is_open() && !eof()) {
+        result.resize(readCount + blockSize);
+        // readsome() seems to fail using gzfilebuf :(
+        read(reinterpret_cast<char*>(result.data()) + readCount, blockSize);
+        const size_t actual = gcount();
+        readCount += actual;
+        if (actual < blockSize) {
+            result.resize(readCount); // trim to actual size read
+            break;
+        }
+    }
+
+    return result;
+}
+
+//-----------------------------------------------------------------------------
 //
 // Manipulators
 //
