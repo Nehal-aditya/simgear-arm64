@@ -6,6 +6,9 @@
  * Adapted for FlightGear by Fernando García Liñán, 2024.
  *
  * SPDX-License-Identifier: LGPL-2.1-or-later
+ * SPDX-FileCopyrightText: Andy Colebourne
+ * SPDX-FileCopyrightText: 2002 Geoff Michel
+ * SPDX-FileCopyrightText: 2024 Fernando García Liñán
  */
 
 #include "ReaderWriterAC3D.hxx"
@@ -116,6 +119,7 @@ public:
         float transparency;
         stream >> transparency;
         // mMaterial->setTransparency(osg::Material::FRONT_AND_BACK, transparency);
+        diffuse[3] = 1.0f - transparency;
         mTranslucent = 0 < transparency;
 
         // must correspond to the material we use for the color array below
