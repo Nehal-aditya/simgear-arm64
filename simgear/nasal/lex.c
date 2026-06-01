@@ -117,6 +117,7 @@ static void error(struct Parser* p, char* msg, int index)
 // End index (the newline character) of the given line
 static int lineEnd(struct Parser* p, int line)
 {
+    line -= (p->firstLine - 1);
     if(line > p->nLines) return p->len;
     return p->lines[line-1];
 }
@@ -160,10 +161,10 @@ static void newToken(struct Parser* p, int pos, int type,
     tok->children = 0;
     tok->lastChild = 0;
     tok->rule = 0;
-    
+
     // Context sensitivity hack: a "-" or "~" following a binary operator of
     // equal or higher precedence must be a unary negation.  Needed to
-    // get precedence right in the parser for expressiong like "a * -2"
+    // get precedence right in the parser for expressions like "a * -2"
     if((type == TOK_MINUS || type == TOK_CAT) && tok->prev) {
         int pt = tok->prev->type;
         if( pt==TOK_PLUS||pt==TOK_MINUS||pt==TOK_CAT||pt==TOK_MUL||pt==TOK_DIV
