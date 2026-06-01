@@ -6,13 +6,11 @@
  * @brief See props.html for documentation [replace with URL when available].
  */
 
-#ifdef HAVE_CONFIG_H
-#  include <simgear_config.h>
-#endif
+#include <simgear_config.h>
 
 #include <simgear/compiler.h>
 
-#include <stdlib.h>     // atof() atoi()
+#include <cstdlib>
 
 #include <simgear/debug/logstream.hxx>
 #include <simgear/io/iostreams/sgstream.hxx>
@@ -60,28 +58,33 @@ const std::string ATTR = "_attr_";
 class PropsVisitor : public XMLVisitor
 {
 public:
+    PropsVisitor(SGPropertyNode* root, const string& base, int default_mode = 0,
+                 bool extended = false,
+                 size_t lineOffset = 0)
+        : _default_mode(default_mode),
+          _root(root),
+          _base(base),
+          _extended(extended),
+          _lineOffset(lineOffset)
+    {
+    }
 
-  PropsVisitor (SGPropertyNode * root, const string &base, int default_mode = 0,
-                bool extended = false)
-    : _default_mode(default_mode), _root(root), _level(0), _base(base),
-      _hasException(false), _extended(extended)
-  {}
+    virtual ~PropsVisitor() = default;
 
-  virtual ~PropsVisitor () {}
+    void startXML();
+    void endXML();
+    void startElement(const char* name, const XMLAttributes& atts);
+    void endElement(const char* name);
+    void data(const char* s, int length);
+    void warning(const char* message, int line, int column);
 
-  void startXML ();
-  void endXML ();
-  void startElement (const char * name, const XMLAttributes &atts);
-  void endElement (const char * name);
-  void data (const char * s, int length);
-  void warning (const char * message, int line, int column);
-
-  bool hasException () const { return _hasException; }
-  sg_io_exception &getException () { return _exception; }
-  void setException (const sg_io_exception &exception) {
-    _exception = exception;
-    _hasException = true;
-  }
+    bool hasException() const { return _hasException; }
+    sg_io_exception& getException() { return _exception; }
+    void setException(const sg_io_exception& exception)
+    {
+        _exception = exception;
+        _hasException = true;
+    }
 
 private:
 
@@ -124,16 +127,17 @@ private:
       const std::string& propertyPath, const sg_location& location,
       std::string strippedElementBody) const;
 
-  int _default_mode;
+  int _default_mode = 0;
   string _data;
-  SGPropertyNode * _root;
+  SGPropertyNode* _root = nullptr;
   SGPropertyNode null;
-  int _level;
+  int _level = 0;
   vector<State> _state_stack;
   string _base;
   sg_io_exception _exception;
-  bool _hasException;
-  bool _extended;
+  bool _hasException = false;
+  bool _extended = false;
+  size_t _lineOffset = 0;
 };
 
 void
@@ -177,7 +181,7 @@ void
 PropsVisitor::startElement (const char * name, const XMLAttributes &atts)
 {
   const char * attval;
-  const sg_location location(getPath(), getLine(), getColumn());
+  const sg_location location(getPath(), getLine() + _lineOffset, getColumn());
 
   if (_level == 0) {
     if (strcmp(name, "PropertyList")) {
@@ -204,7 +208,7 @@ PropsVisitor::startElement (const char * name, const XMLAttributes &atts)
       }
     }
 
-    push_state(_root, getLine(), "", DEFAULT_MODE);
+    push_state(_root, getLine() + _lineOffset, "", DEFAULT_MODE);
   }
 
   else {
@@ -318,7 +322,7 @@ PropsVisitor::startElement (const char * name, const XMLAttributes &atts)
         attr_node->setUnspecifiedValue(att_name.c_str(), val.c_str());
       }
     }
-    push_state(node, getLine(), type, mode, omit);
+    push_state(node, getLine() + _lineOffset, type, mode, omit);
   }
 }
 
@@ -344,7 +348,7 @@ PropsVisitor::endElement (const char * name)
 {
   State &st = state();
   bool ret;
-  const sg_location location(getPath(), getLine(), getColumn());
+  const sg_location location(getPath(), getLine() + _lineOffset, getColumn());
   bool recordLocation = false;
 
   // If there are no children and it's
@@ -445,8 +449,7 @@ PropsVisitor::data (const char * s, int length)
 void
 PropsVisitor::warning (const char * message, int line, int column)
 {
-  SG_LOG(SG_INPUT, SG_ALERT, "readProperties: warning: "
-	 << message << " at line " << line << ", column " << column);
+    SG_LOG(SG_INPUT, SG_ALERT, "readProperties: warning: " << message << " at line " << line + _lineOffset << ", column " << column);
 }
 
 
@@ -463,14 +466,14 @@ PropsVisitor::warning (const char * message, int line, int column)
  * @param base A base path for resolving external include references.
  * @return true if the read succeeded, false otherwise.
  */
-void
-readProperties (istream &input, SGPropertyNode * start_node,
-		const string &base, int default_mode, bool extended)
+void readProperties(istream& input, SGPropertyNode* start_node,
+                    const string& base, int default_mode, bool extended, size_t lineOffset)
 {
-  PropsVisitor visitor(start_node, base, default_mode, extended);
-  readXML(input, visitor, base);
-  if (visitor.hasException())
-    throw visitor.getException();
+    PropsVisitor visitor(start_node, base, default_mode, extended, lineOffset);
+    readXML(input, visitor, base);
+    if (visitor.hasException()) {
+        throw visitor.getException();
+    }
 }
 
 
@@ -485,10 +488,11 @@ void
 readProperties (const SGPath &file, SGPropertyNode * start_node,
                 int default_mode, bool extended)
 {
-  PropsVisitor visitor(start_node, file.utf8Str(), default_mode, extended);
-  readXML(file, visitor);
-  if (visitor.hasException())
-    throw visitor.getException();
+    PropsVisitor visitor(start_node, file.utf8Str(), default_mode, extended, 0);
+    readXML(file, visitor);
+    if (visitor.hasException()) {
+        throw visitor.getException();
+    }
 }
 
 
@@ -500,14 +504,16 @@ readProperties (const SGPath &file, SGPropertyNode * start_node,
  * @param start_node The root node for reading properties.
  * @return true if the read succeeded, false otherwise.
  */
-void readProperties (const char *buf, const int size,
-                     SGPropertyNode * start_node, int default_mode,
-                     bool extended)
+void readProperties(const char* buf, const int size,
+                    SGPropertyNode* start_node, int default_mode,
+                    bool extended,
+                    size_t lineOffset)
 {
-  PropsVisitor visitor(start_node, "", default_mode, extended);
-  readXML(buf, size, visitor);
-  if (visitor.hasException())
-    throw visitor.getException();
+    PropsVisitor visitor(start_node, "", default_mode, extended, lineOffset);
+    readXML(buf, size, visitor);
+    if (visitor.hasException()) {
+        throw visitor.getException();
+    }
 }
 
 

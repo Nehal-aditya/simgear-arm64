@@ -20,9 +20,10 @@
 /**
  * Read properties from an XML input stream.
  */
-void readProperties (std::istream &input, SGPropertyNode * start_node,
-		     const std::string &base = "", int default_mode = 0,
-                     bool extended = false);
+void readProperties(std::istream& input, SGPropertyNode* start_node,
+                    const std::string& base = "", int default_mode = 0,
+                    bool extended = false,
+                    size_t lineOffset = 0);
 
 
 /**
@@ -35,9 +36,10 @@ void readProperties (const SGPath &file, SGPropertyNode * start_node,
 /**
  * Read properties from an in-memory buffer.
  */
-void readProperties (const char *buf, const int size,
-                     SGPropertyNode * start_node, int default_mode = 0,
-                     bool extended = false);
+void readProperties(const char* buf, const int size,
+                    SGPropertyNode* start_node, int default_mode = 0,
+                    bool extended = false,
+                    size_t lineOffset = 0);
 
 
 /**
