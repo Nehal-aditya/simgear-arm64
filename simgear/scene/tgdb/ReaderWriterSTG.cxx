@@ -497,18 +497,6 @@ struct ReaderWriterSTG::_ModelBin {
         return SGGeod::fromCart(cart).getElevationM();
     }
 
-    void checkInsideBucket(const SGPath& absoluteFileName, float lon, float lat) {
-        SGBucket bucket = bucketIndexFromFileName(absoluteFileName.file_base().c_str());
-        SGBucket correctBucket = SGBucket( SGGeod::fromDeg(lon, lat));
-
-        if (bucket != correctBucket) {
-          SG_LOG( SG_TERRAIN, SG_DEV_WARN, absoluteFileName
-                  << ": Object at " << lon << ", " << lat <<
-                  " in incorrect bucket (" << bucket << ") - should be in " <<
-                  correctBucket.gen_index_str() << " (" << correctBucket << ")");
-        }
-    }
-
     bool read(const SGPath& absoluteFileName, const osgDB::Options* options)
     {
         if (!absoluteFileName.exists()) {
@@ -622,7 +610,6 @@ struct ReaderWriterSTG::_ModelBin {
                     in >> obj._lon >> obj._lat >> obj._elev >> obj._hdg >> obj._pitch >> obj._roll >> obj._radius;
                     obj._range = range;
                     obj._options = opt;
-                    checkInsideBucket(absoluteFileName, obj._lon, obj._lat);
                     _objectStaticList.push_back(obj);
                 } else if (token == "OBJECT_SHARED" || token == "OBJECT_SHARED_AGL") {
                     osg::ref_ptr<SGReaderWriterOptions> opt;
@@ -640,7 +627,6 @@ struct ReaderWriterSTG::_ModelBin {
                     in >> obj._lon >> obj._lat >> obj._elev >> obj._hdg >> obj._pitch >> obj._roll >> obj._radius;
                     obj._range = range;
                     obj._options = opt;
-                    checkInsideBucket(absoluteFileName, obj._lon, obj._lat);
                     _objectStaticList.push_back(obj);
                 } else if (token == "OBJECT_SIGN" || token == "OBJECT_SIGN_AGL") {
                     _Sign sign;
@@ -697,19 +683,16 @@ struct ReaderWriterSTG::_ModelBin {
                     obj._range = range;
 
                     obj._options = opt;
-                    checkInsideBucket(absoluteFileName, obj._lon, obj._lat);
                     _objectStaticList.push_back(obj);
                 } else if (token == BUILDING_LIST) {
                   _BuildingList buildinglist;
                   buildinglist._filename = path.utf8Str();
                   in >> buildinglist._material_name >> buildinglist._lon >> buildinglist._lat >> buildinglist._elev;
-                  checkInsideBucket(absoluteFileName, buildinglist._lon, buildinglist._lat);
                   _buildingListList.push_back(buildinglist);
                 } else if (token == TREE_LIST) {
                   _TreeList treelist;
                   treelist._filename = path.utf8Str();
                   in >> treelist._material_name >> treelist._lon >> treelist._lat >> treelist._elev;
-                  checkInsideBucket(absoluteFileName, treelist._lon, treelist._lat);
                   _treeListList.push_back(treelist);
                 } else if (token == LINE_FEATURE_LIST) {
                   _LineFeatureList lineFeaturelist;
@@ -719,6 +702,7 @@ struct ReaderWriterSTG::_ModelBin {
                   _lineFeatureListList.push_back(lineFeaturelist);
                 } else if (token == OBJECT_LIGHT) {
                     _Light light;
+                    // clang-format off
                     in >> light._lon >> light._lat >> light._elev
                         >> light._size >> light._intensity
                         >> light._on_period
@@ -726,13 +710,12 @@ struct ReaderWriterSTG::_ModelBin {
                         >> light._direction[0] >> light._direction[1] >> light._direction[2]
                         >> light._horizontal_angle >> light._vertical_angle
                         >> light._animation_params[0] >> light._animation_params[1] >> light._animation_params[2] >> light._animation_params[3];
-                    checkInsideBucket(absoluteFileName, light._lon, light._lat);
+                    // clang-format on
                     _lightList.push_back(light);
                 } else if (token == LIGHT_LIST) {
                     _LightList lightList;
                     lightList._filename = path.utf8Str();
                     in >> lightList._lon >> lightList._lat >> lightList._elev;
-                    checkInsideBucket(absoluteFileName, lightList._lon, lightList._lat);
                     _lightListList.push_back(lightList);
                 } else if (token == OBJECT_INSTANCED) {
                     _InstancedObject instancedObject;
@@ -751,7 +734,6 @@ struct ReaderWriterSTG::_ModelBin {
 
                     in >> instancedObject._effect;
                     in >> instancedObject._lon >> instancedObject._lat >> instancedObject._elev;
-                    checkInsideBucket(absoluteFileName, instancedObject._lon, instancedObject._lat);
 
                     _instancedObjectList.push_back(instancedObject);
                 } else {
