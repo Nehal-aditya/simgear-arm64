@@ -57,6 +57,18 @@ namespace canvas
             case osgGA::GUIEventAdapter::SCROLL_DOWN:
               event->delta.y() = -1;
               break;
+            case osgGA::GUIEventAdapter::SCROLL_LEFT:
+                event->delta.x() = 1;
+                break;
+            case osgGA::GUIEventAdapter::SCROLL_RIGHT:
+                event->delta.x() = -1;
+                break;
+            case osgGA::GUIEventAdapter::SCROLL_2D:
+                if (ea.getScrollingDeltaY() != 0)
+                    event->delta.y() = ea.getScrollingDeltaY();
+                if (ea.getScrollingDeltaX() != 0)
+                    event->delta.x() = ea.getScrollingDeltaX();
+                break;
             default:
               return false;
           }
