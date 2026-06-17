@@ -988,25 +988,13 @@ struct OSGOptimizePolicy : public OptimizeModelPolicy {
     Node* optimize(Node* node, const string& fileName,
         const Options* opt)
     {
+        // Don't attempt to optimize WS3.0 files as it breaks various Terrain nodes.
+        if (fileName.find(ModelRegistry::WS30_PREFIX) != string::npos) return node;
+
         ref_ptr<Node> optimized = node;
 
         osg::ref_ptr<simgear::SGReaderWriterOptions> sgopt = SGReaderWriterOptions::copyOrCreate(opt);
-
-        if (fileName.find(ModelRegistry::WS30_PREFIX) != string::npos) {
-            // Currently the only way we have to identify WS3.0 / VirtualPlanetBuilder files is by the filename
-
-            SGSceneFeatures* features = SGSceneFeatures::instance();
-            osg::ref_ptr<osgTerrain::Terrain> terrain = findTopMostNodeOfType<osgTerrain::Terrain>(optimized.get());
-
-            if (terrain != NULL) {
-                // Top level.  This is likely to have the default GeometryTechnique already assigned which we need to replace with our own
-                terrain->setSampleRatio(features->getVPBSampleRatio());
-                terrain->setVerticalScale(features->getVPBVerticalScale());
-                terrain->setTerrainTechniquePrototype(new VPBTechnique(sgopt, fileName));
-            }
-        } else {
-            optimized = OptimizeModelPolicy::optimize(optimized, fileName, opt, true);
-        }
+        optimized = OptimizeModelPolicy::optimize(node, fileName, opt, true);
 
         Group* group = dynamic_cast<Group*>(optimized.get());
         MatrixTransform* transform
@@ -1029,6 +1017,79 @@ struct OSGOptimizePolicy : public OptimizeModelPolicy {
         }
 
         return optimized.release();
+    }
+};
+
+struct OSGProcessPolicy {
+    OSGProcessPolicy(const string& extension) {}
+    Node* process(Node* node, const string& filename,
+                  const Options* opt)
+    {
+        // The osgTerrain::Terrain node is still structurally intact here,
+        // before OSGOptimizePolicy runs and FLATTEN_STATIC_TRANSFORMS
+        // potentially eliminates it.
+        if (filename.find(ModelRegistry::WS30_PREFIX) != string::npos) {
+            // Remove any existing Techniques so that the prototype we set below will propagate
+            // down the terrain tree.
+            CleanTechniqueVisitor cleanTechnique;
+            node->accept(cleanTechnique);
+
+            osg::ref_ptr<simgear::SGReaderWriterOptions> sgopt = SGReaderWriterOptions::copyOrCreate(opt);
+
+            osgTerrain::Terrain* terrain = findTopMostNodeOfType<osgTerrain::Terrain>(node);
+            if (terrain) {
+                SG_LOG(SG_TERRAIN, SG_DEBUG, "Applying VPBTechnique to " << filename);
+                // Top level.  This is likely to have the default GeometryTechnique already assigned which we need to replace with our own
+                SGSceneFeatures* features = SGSceneFeatures::instance();
+                terrain->setSampleRatio(features->getVPBSampleRatio());
+                terrain->setVerticalScale(features->getVPBVerticalScale());
+                terrain->setUserData(sgopt.get());
+                terrain->setTerrainTechniquePrototype(new VPBTechnique(sgopt, filename));
+            }
+
+            if (sgopt->getPluginStringData("SimGear::FGElev") == "true") {
+                // No cull traversal in fgelev, so manually trigger init() on
+                // any TerrainTiles present in this tile file.
+
+                struct TerrainTileInitVisitor : public osg::NodeVisitor {
+                    osg::ref_ptr<simgear::SGReaderWriterOptions> _sgopt;
+                    const string& _filename;
+
+                    TerrainTileInitVisitor(osg::ref_ptr<simgear::SGReaderWriterOptions> sgopt, const string& filename) : osg::NodeVisitor(TRAVERSE_ALL_CHILDREN), _sgopt(sgopt), _filename(filename) {}
+                    void apply(osg::Node& node) override
+                    {
+                        osgTerrain::TerrainTile* tile =
+                            dynamic_cast<osgTerrain::TerrainTile*>(&node);
+                        if (tile) {
+                            tile->setTerrainTechnique(new VPBTechnique(_sgopt, _filename));
+                            tile->getTerrainTechnique()->init(osgTerrain::TerrainTile::ALL_DIRTY, false);
+                        } else {
+                            traverse(node);
+                        }
+                    }
+                };
+
+                TerrainTileInitVisitor initVisitor = TerrainTileInitVisitor(sgopt, filename);
+                node->accept(initVisitor);
+            }
+
+            return node;
+        } else {
+            Matrix m(1, 0, 0, 0,
+                     0, 0, 1, 0,
+                     0, -1, 0, 0,
+                     0, 0, 0, 1);
+            // XXX Does there need to be a Group node here to trick the
+            // optimizer into optimizing the static transform?
+            osg::Group* root = new Group;
+            MatrixTransform* transform = new MatrixTransform;
+            root->addChild(transform);
+
+            transform->setDataVariance(Object::STATIC);
+            //transform->setMatrix(m);
+            transform->addChild(node);
+            return root;
+        }
     }
 };
 
@@ -1062,10 +1123,10 @@ typedef ModelRegistryCallback<IVEProcessPolicy, DefaultCachePolicy,
     BuildLeafBVHPolicy>
     IVECallback;
 
-typedef ModelRegistryCallback<IVEProcessPolicy, NoCachePolicy,
-    OSGOptimizePolicy,
-    ArchiveSubstitutePolicy,
-    BuildLeafBVHPolicy>
+typedef ModelRegistryCallback<OSGProcessPolicy, NoCachePolicy,
+                              OSGOptimizePolicy,
+                              ArchiveSubstitutePolicy,
+                              BuildLeafBVHPolicy>
     OSGCallback;
 
 namespace {

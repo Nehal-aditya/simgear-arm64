@@ -1,25 +1,7 @@
 // matlib.hxx -- class to handle material properties
 //
-// Written by Curtis Olson, started May 1998.
-//
-// Copyright (C) 1998 - 2000  Curtis L. Olson  - http://www.flightgear.org/~curt
-//
-// This program is free software; you can redistribute it and/or
-// modify it under the terms of the GNU General Public License as
-// published by the Free Software Foundation; either version 2 of the
-// License, or (at your option) any later version.
-//
-// This program is distributed in the hope that it will be useful, but
-// WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
-// General Public License for more details.
-//
-// You should have received a copy of the GNU General Public License
-// along with this program; if not, write to the Free Software
-// Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
-//
-// $Id$
-
+// SPDX-License-Identifier: GPL-2.0-or-later
+// SPDX-FileCopyrightText: 1998 Curtis L. Olson
 
 #ifndef _MATLIB_HXX
 #define _MATLIB_HXX
@@ -57,7 +39,7 @@ public:
     // - The materialLookup results in a set of texture indexes that
     //   represent the textures referenced by the texture-set in the material
     // - the texture indexes index into the Atlas itself.
- 
+
     // Constructor
     SGMaterialCache();
 
@@ -96,11 +78,11 @@ public:
 private:
     class MatLibPrivate;
     std::unique_ptr<MatLibPrivate> d;
-    
+
     // associative array of materials
-    typedef std::vector< SGSharedPtr<SGMaterial> > material_list;    
+    typedef std::vector<SGSharedPtr<SGMaterial>> material_list;
     typedef material_list::iterator material_list_iterator;
-    
+
     typedef std::map < std::string,  material_list> material_map;
     typedef material_map::iterator material_map_iterator;
     typedef material_map::const_iterator const_material_map_iterator;
@@ -139,6 +121,9 @@ public:
     SGMaterial *find( const int lc, SGVec2f center ) const;
     SGMaterial *find( const int lc, const SGGeod& center ) const;
 
+    // Get a list of sea landclasses;
+    std::set<int> getSeaLandclasses();
+
     /**
      * Material lookup involves evaluation of position and SGConditions to
      * determine which possible material (by season, region, etc) is valid.
@@ -169,4 +154,4 @@ public:
 
 typedef SGSharedPtr<SGMaterialLib> SGMaterialLibPtr;
 
-#endif // _MATLIB_HXX 
+#endif // _MATLIB_HXX

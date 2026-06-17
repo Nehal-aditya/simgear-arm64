@@ -169,14 +169,28 @@ void VPBTechnique::init(int dirtyMask, bool assumeMultiThreaded)
 
     osg::Vec3d centerModel = computeCenterModel(*buffer);
 
+    const SGReaderWriterOptions* sgopt = dynamic_cast<const SGReaderWriterOptions*>(_options.get());
+    if (!sgopt || !sgopt->getMaterialLib()) {
+        // Options lost during paging - recover from Terrain ancestor
+        osgTerrain::Terrain* terrain = _terrainTile ? _terrainTile->getTerrain() : nullptr;
+        if (terrain) {
+            setOptions(dynamic_cast<const SGReaderWriterOptions*>(terrain->getUserData()));
+        }
+    }
+
     // Generate a set of material definitions for this location.
     SGMaterialLibPtr matlib  = _options->getMaterialLib();
     const SGGeod loc = computeCenterGeod(*buffer);
     osg::ref_ptr<SGMaterialCache> matcache;
     if (matlib) {
         SG_LOG(SG_TERRAIN, SG_DEBUG, "Applying VPB material " << loc);
-        matcache = _options->getMaterialLib()->generateMatCache(loc, _options, true);
+        matcache = matlib->generateMatCache(loc, _options, true);
         if (!matcache) SG_LOG(SG_TERRAIN, SG_ALERT, "Unable to create materials cache for  " << loc);
+
+        if (VPBTechnique::_seaLandclasses.empty()) {
+            const std::lock_guard<std::shared_mutex> lock(VPBTechnique::_seaLandclassesMutex); // Exclusive lock of the _seaLandclasses for this scope
+            VPBTechnique::_seaLandclasses = matlib->getSeaLandclasses();
+        }
     } else {
         SG_LOG(SG_TERRAIN, SG_ALERT, "Unable to create materials lib for  " << loc);
     }
@@ -388,7 +402,7 @@ VPBTechnique::VertexNormalGenerator::VertexNormalGenerator(Locator* masterLocato
     _elevationConstraints.assign(numVertices, 9999.0f);
 }
 
-void VPBTechnique::VertexNormalGenerator::populateCenter(osgTerrain::Layer* elevationLayer, osgTerrain::Layer* colorLayer, osg::ref_ptr<Atlas> atlas, osgTerrain::TerrainTile* tile, osg::Vec2Array* texcoords0, osg::Vec2Array* texcoords1)
+void VPBTechnique::VertexNormalGenerator::populateCenter(osgTerrain::Layer* elevationLayer, osgTerrain::Layer* colorLayer, osgTerrain::TerrainTile* tile, osg::Vec2Array* texcoords0, osg::Vec2Array* texcoords1)
 {
     // OSG_NOTICE<<std::endl<<"VertexNormalGenerator::populateCenter("<<elevationLayer<<")"<<std::endl;
 
@@ -443,66 +457,74 @@ void VPBTechnique::VertexNormalGenerator::populateCenter(osgTerrain::Layer* elev
         }
     }
 
-    for(int j=0; j<_numRows; ++j) {
-        for(int i=0; i<_numColumns; ++i) {
-            osg::Vec3d ndc( ((double)i)/(double)(_numColumns-1), ((double)j)/(double)(_numRows-1), 0.0);
+    {
+        // Share the lock on the mutex at this scope to avoid continually checking for the lock within the inner loop
+        const std::lock_guard<std::shared_mutex> lock_shared(VPBTechnique::_seaLandclassesMutex); // Lock the _seaLandclasses for this scope
 
-            bool validValue = true;
+        for (int j = 0; j < _numRows; ++j) {
+            for (int i = 0; i < _numColumns; ++i) {
+                osg::Vec3d ndc(((double)i) / (double)(_numColumns - 1), ((double)j) / (double)(_numRows - 1), 0.0);
 
-            if (elevationLayer) {
-                float value = 0.0f;
-                if (sampled) validValue = elevationLayer->getInterpolatedValidValue(ndc.x(), ndc.y(), value);
-                else validValue = elevationLayer->getValidValue(i,j,value);
+                bool validValue = true;
 
-                if (validValue) {
-                    ndc.z() = value*_scaleHeight;
-                } else {
-                    SG_LOG(SG_TERRAIN, SG_ALERT, "Invalid elevation value found " << elevationLayer->getName());
-                }
-            }
+                if (elevationLayer) {
+                    float value = 0.0f;
+                    if (sampled)
+                        validValue = elevationLayer->getInterpolatedValidValue(ndc.x(), ndc.y(), value);
+                    else
+                        validValue = elevationLayer->getValidValue(i, j, value);
 
-            // Check against the sea.
-            if (landclassImage) {
-                osg::Vec4d c = landclassImage->getColor(osg::Vec2d(ndc.x(), ndc.y()));
-                unsigned int lc = (unsigned int) std::abs(std::round(c.x() * 255.0));
-                if (atlas->isSea(lc)) {
-                    ndc.z() = _useTessellation ? 0.0 : -10.0;
-                    _hasSea = true;
-                }
-            }
-
-            // Check against the constraints of this and surrounding points.  This avoids problems where
-            // there is a big elevation difference between two adjacent points, only one of which is covered
-            // by the AirportKeep
-            for (int jj = -1; jj < 2; ++jj) {
-                for (int ii = -1; ii < 2; ++ii) {
-                    int row = j + jj;
-                    int col = i + ii;
-                    if ((row > -1) && (row < _numRows) &&
-                        (col > -1) && (col < _numColumns) &&
-                        (ndc.z() > _elevationConstraints[row * _numColumns + col])) {
-                            ndc.z() = _elevationConstraints[row * _numColumns + col];
+                    if (validValue) {
+                        ndc.z() = value * _scaleHeight;
+                    } else {
+                        SG_LOG(SG_TERRAIN, SG_ALERT, "Invalid elevation value found " << elevationLayer->getName());
                     }
                 }
-            }
 
-            if (_useTessellation) {
-                // compute the model coordinates
-                setVertex(i, j, convertLocalToModel(ndc));
-                texcoords0->push_back(osg::Vec2(ndc.x(), ndc.y()));
-                texcoords1->push_back(osg::Vec2(2.0 * std::fabs((ndc.x() + (double) tileID.x) / dim - 0.5), 2.0 * std::fabs((ndc.y() + (double) tileID.y) / dim - 0.5)));
+                // Check against the sea.
+                if (landclassImage) {
+                    osg::Vec4d c = landclassImage->getColor(osg::Vec2d(ndc.x(), ndc.y()));
+                    int lc = (int)std::abs(std::round(c.x() * 255.0));
+                    if (VPBTechnique::_seaLandclasses.contains(lc)) {
+                        ndc.z() = _useTessellation ? 0.0 : -10.0;
+                        _hasSea = true;
+                    }
+                }
 
-            } else {
-                // compute the model coordinates and the local normal
-                osg::Vec3d ndc_up = ndc; ndc_up.z() += 1.0;
-                osg::Vec3d model = convertLocalToModel(ndc);
-                osg::Vec3d model_up = convertLocalToModel(ndc_up);
-                model_up = model_up - model;
-                model_up.normalize();
+                // Check against the constraints of this and surrounding points.  This avoids problems where
+                // there is a big elevation difference between two adjacent points, only one of which is covered
+                // by the AirportKeep
+                for (int jj = -1; jj < 2; ++jj) {
+                    for (int ii = -1; ii < 2; ++ii) {
+                        int row = j + jj;
+                        int col = i + ii;
+                        if ((row > -1) && (row < _numRows) &&
+                            (col > -1) && (col < _numColumns) &&
+                            (ndc.z() > _elevationConstraints[row * _numColumns + col])) {
+                            ndc.z() = _elevationConstraints[row * _numColumns + col];
+                        }
+                    }
+                }
 
-                setVertex(i, j, model, model_up);
-                texcoords0->push_back(osg::Vec2(ndc.x(), ndc.y()));
-                texcoords1->push_back(osg::Vec2(2.0 * std::abs((ndc.x() + tileID.x) / dim - 0.5), 2.0 * std::abs((ndc.y() + tileID.y) / dim - 0.5)));
+                if (_useTessellation) {
+                    // compute the model coordinates
+                    setVertex(i, j, convertLocalToModel(ndc));
+                    texcoords0->push_back(osg::Vec2(ndc.x(), ndc.y()));
+                    texcoords1->push_back(osg::Vec2(2.0 * std::fabs((ndc.x() + (double)tileID.x) / dim - 0.5), 2.0 * std::fabs((ndc.y() + (double)tileID.y) / dim - 0.5)));
+
+                } else {
+                    // compute the model coordinates and the local normal
+                    osg::Vec3d ndc_up = ndc;
+                    ndc_up.z() += 1.0;
+                    osg::Vec3d model = convertLocalToModel(ndc);
+                    osg::Vec3d model_up = convertLocalToModel(ndc_up);
+                    model_up = model_up - model;
+                    model_up.normalize();
+
+                    setVertex(i, j, model, model_up);
+                    texcoords0->push_back(osg::Vec2(ndc.x(), ndc.y()));
+                    texcoords1->push_back(osg::Vec2(2.0 * std::abs((ndc.x() + tileID.x) / dim - 0.5), 2.0 * std::abs((ndc.y() + tileID.y) / dim - 0.5)));
+                }
             }
         }
     }
@@ -530,9 +552,11 @@ void VPBTechnique::VertexNormalGenerator::populateSeaLevel()
     }
 }
 
-void VPBTechnique::VertexNormalGenerator::populateLeftBoundary(osgTerrain::Layer* elevationLayer, osgTerrain::Layer* colorLayer, osg::ref_ptr<Atlas> atlas)
+void VPBTechnique::VertexNormalGenerator::populateLeftBoundary(osgTerrain::Layer* elevationLayer, osgTerrain::Layer* colorLayer)
 {
     // OSG_NOTICE<<"   VertexNormalGenerator::populateLeftBoundary("<<elevationLayer<<")"<<std::endl;
+    // Share the lock on the mutex at this scope to avoid continually checking for the lock within the inner loop
+    const std::lock_guard<std::shared_mutex> lock_shared(VPBTechnique::_seaLandclassesMutex); // Lock the _seaLandclasses for this scope
 
     if (!elevationLayer) return;
 
@@ -561,8 +585,8 @@ void VPBTechnique::VertexNormalGenerator::populateLeftBoundary(osgTerrain::Layer
             if (landclassImage)
             {
                 osg::Vec4d c = landclassImage->getColor(osg::Vec2d(ndc.x(), ndc.y()));
-                unsigned int lc = (unsigned int) std::abs(std::round(c.x() * 255.0));
-                if (atlas->isSea(lc)) {
+                int lc = (int)std::abs(std::round(c.x() * 255.0));
+                if (VPBTechnique::_seaLandclasses.contains(lc)) {
                     ndc.set(ndc.x(), ndc.y(), 0.0f);
                     _hasSea = true;
                 }
@@ -589,9 +613,11 @@ void VPBTechnique::VertexNormalGenerator::populateLeftBoundary(osgTerrain::Layer
     }
 }
 
-void VPBTechnique::VertexNormalGenerator::populateRightBoundary(osgTerrain::Layer* elevationLayer, osgTerrain::Layer* colorLayer, osg::ref_ptr<Atlas> atlas)
+void VPBTechnique::VertexNormalGenerator::populateRightBoundary(osgTerrain::Layer* elevationLayer, osgTerrain::Layer* colorLayer)
 {
     // OSG_NOTICE<<"   VertexNormalGenerator::populateRightBoundary("<<elevationLayer<<")"<<std::endl;
+    // Share the lock on the mutex at this scope to avoid continually checking for the lock within the inner loop
+    const std::lock_guard<std::shared_mutex> lock_shared(VPBTechnique::_seaLandclassesMutex); // Lock the _seaLandclasses for this scope
 
     if (!elevationLayer) return;
 
@@ -621,7 +647,7 @@ void VPBTechnique::VertexNormalGenerator::populateRightBoundary(osgTerrain::Laye
             {
                 osg::Vec4d c = landclassImage->getColor(osg::Vec2d(ndc.x(), ndc.y()));
                 unsigned int lc = (unsigned int) std::abs(std::round(c.x() * 255.0));
-                if (atlas->isSea(lc)) {
+                if (VPBTechnique::_seaLandclasses.contains(lc)) {
                     ndc.set(ndc.x(), ndc.y(), 0.0f);
                     _hasSea = true;
                 }
@@ -648,9 +674,11 @@ void VPBTechnique::VertexNormalGenerator::populateRightBoundary(osgTerrain::Laye
     }
 }
 
-void VPBTechnique::VertexNormalGenerator::populateAboveBoundary(osgTerrain::Layer* elevationLayer, osgTerrain::Layer* colorLayer, osg::ref_ptr<Atlas> atlas)
+void VPBTechnique::VertexNormalGenerator::populateAboveBoundary(osgTerrain::Layer* elevationLayer, osgTerrain::Layer* colorLayer)
 {
     // OSG_NOTICE<<"   VertexNormalGenerator::populateAboveBoundary("<<elevationLayer<<")"<<std::endl;
+    // Share the lock on the mutex at this scope to avoid continually checking for the lock within the inner loop
+    const std::lock_guard<std::shared_mutex> lock_shared(VPBTechnique::_seaLandclassesMutex); // Lock the _seaLandclasses for this scope
 
     if (!elevationLayer) return;
 
@@ -680,7 +708,7 @@ void VPBTechnique::VertexNormalGenerator::populateAboveBoundary(osgTerrain::Laye
             {
                 osg::Vec4d c = landclassImage->getColor(osg::Vec2d(ndc.x(), ndc.y()));
                 unsigned int lc = (unsigned int) std::abs(std::round(c.x() * 255.0));
-                if (atlas->isSea(lc)) {
+                if (VPBTechnique::_seaLandclasses.contains(lc)) {
                     ndc.set(ndc.x(), ndc.y(), 0.0f);
                     _hasSea = true;
                 }
@@ -707,9 +735,11 @@ void VPBTechnique::VertexNormalGenerator::populateAboveBoundary(osgTerrain::Laye
     }
 }
 
-void VPBTechnique::VertexNormalGenerator::populateBelowBoundary(osgTerrain::Layer* elevationLayer, osgTerrain::Layer* colorLayer, osg::ref_ptr<Atlas> atlas)
+void VPBTechnique::VertexNormalGenerator::populateBelowBoundary(osgTerrain::Layer* elevationLayer, osgTerrain::Layer* colorLayer)
 {
     // OSG_NOTICE<<"   VertexNormalGenerator::populateBelowBoundary("<<elevationLayer<<")"<<std::endl;
+    // Share the lock on the mutex at this scope to avoid continually checking for the lock within the inner loop
+    const std::lock_guard<std::shared_mutex> lock_shared(VPBTechnique::_seaLandclassesMutex); // Lock the _seaLandclasses for this scope
 
     if (!elevationLayer) return;
 
@@ -739,7 +769,7 @@ void VPBTechnique::VertexNormalGenerator::populateBelowBoundary(osgTerrain::Laye
             {
                 osg::Vec4d c = landclassImage->getColor(osg::Vec2d(ndc.x(), ndc.y()));
                 unsigned int lc = (unsigned int) std::abs(std::round(c.x() * 255.0));
-                if (atlas->isSea(lc)) {
+                if (VPBTechnique::_seaLandclasses.contains(lc)) {
                     ndc.set(ndc.x(), ndc.y(), 0.0f);
                 }
             }
@@ -769,9 +799,10 @@ void VPBTechnique::VertexNormalGenerator::populateBelowBoundary(osgTerrain::Laye
 void VPBTechnique::VertexNormalGenerator::populateCorner(
     osgTerrain::Layer* elevationLayer,
     osgTerrain::Layer* colorLayer,
-    osg::ref_ptr<Atlas> atlas,
     Corner corner)
 {
+    // Share the lock on the mutex at this scope to avoid continually checking for the lock within the inner loop
+    const std::lock_guard<std::shared_mutex> lock_shared(VPBTechnique::_seaLandclassesMutex); // Lock the _seaLandclasses for this scope
     assert(_useTessellation);
     if (!elevationLayer)
         return;
@@ -822,7 +853,7 @@ void VPBTechnique::VertexNormalGenerator::populateCorner(
     if (landclassImage) {
         osg::Vec4d c = landclassImage->getColor(osg::Vec2d(ndc.x(), ndc.y()));
         unsigned int lc = (unsigned int) std::abs(std::round(c.x() * 255.0));
-        if (atlas->isSea(lc)) {
+        if (VPBTechnique::_seaLandclasses.contains(lc)) {
             ndc.set(ndc.x(), ndc.y(), 0.0f);
             _hasSea = true;
         }
@@ -965,7 +996,7 @@ void VPBTechnique::generateGeometry(BufferData& buffer, const osg::Vec3d& center
     // allocate and assign texture coordinates
     auto texcoords0 = new osg::Vec2Array;
     auto texcoords1 = new osg::Vec2Array;
-    VNG.populateCenter(elevationLayer, colorLayer, atlas, _terrainTile, texcoords0, texcoords1);
+    VNG.populateCenter(elevationLayer, colorLayer, _terrainTile, texcoords0, texcoords1);
     buffer._landGeometry->setTexCoordArray(0, texcoords0);
     buffer._landGeometry->setTexCoordArray(1, texcoords1);
 
@@ -994,10 +1025,10 @@ void VPBTechnique::generateGeometry(BufferData& buffer, const osg::Vec3d& center
         osg::ref_ptr<TerrainTile> top_tile = terrain->getTile(TileID(tileID.level, tileID.x, tileID.y+1));
         osg::ref_ptr<TerrainTile> bottom_tile = terrain->getTile(TileID(tileID.level, tileID.x, tileID.y-1));
 
-        VNG.populateLeftBoundary(left_tile.valid() ? left_tile->getElevationLayer() : 0, colorLayer, atlas);
-        VNG.populateRightBoundary(right_tile.valid() ? right_tile->getElevationLayer() : 0, colorLayer, atlas);
-        VNG.populateAboveBoundary(top_tile.valid() ? top_tile->getElevationLayer() : 0, colorLayer, atlas);
-        VNG.populateBelowBoundary(bottom_tile.valid() ? bottom_tile->getElevationLayer() : 0, colorLayer, atlas);
+        VNG.populateLeftBoundary(left_tile.valid() ? left_tile->getElevationLayer() : 0, colorLayer);
+        VNG.populateRightBoundary(right_tile.valid() ? right_tile->getElevationLayer() : 0, colorLayer);
+        VNG.populateAboveBoundary(top_tile.valid() ? top_tile->getElevationLayer() : 0, colorLayer);
+        VNG.populateBelowBoundary(bottom_tile.valid() ? bottom_tile->getElevationLayer() : 0, colorLayer);
 
         if (_useTessellation) {
             // If we're using tessellation then we also need corner data
@@ -1006,10 +1037,10 @@ void VPBTechnique::generateGeometry(BufferData& buffer, const osg::Vec3d& center
             osg::ref_ptr<TerrainTile> top_left_tile = terrain->getTile(TileID(tileID.level, tileID.x-1, tileID.y+1));
             osg::ref_ptr<TerrainTile> top_right_tile = terrain->getTile(TileID(tileID.level, tileID.x+1, tileID.y+1));
 
-            VNG.populateCorner(bottom_left_tile.valid() ? bottom_left_tile->getElevationLayer() : 0, colorLayer, atlas, VertexNormalGenerator::Corner::BOTTOM_LEFT);
-            VNG.populateCorner(bottom_right_tile.valid() ? bottom_right_tile->getElevationLayer() : 0, colorLayer, atlas, VertexNormalGenerator::Corner::BOTTOM_RIGHT);
-            VNG.populateCorner(top_left_tile.valid() ? top_left_tile->getElevationLayer() : 0, colorLayer, atlas, VertexNormalGenerator::Corner::TOP_LEFT);
-            VNG.populateCorner(top_right_tile.valid() ? top_right_tile->getElevationLayer() : 0, colorLayer, atlas, VertexNormalGenerator::Corner::TOP_RIGHT);
+            VNG.populateCorner(bottom_left_tile.valid() ? bottom_left_tile->getElevationLayer() : 0, colorLayer, VertexNormalGenerator::Corner::BOTTOM_LEFT);
+            VNG.populateCorner(bottom_right_tile.valid() ? bottom_right_tile->getElevationLayer() : 0, colorLayer, VertexNormalGenerator::Corner::BOTTOM_RIGHT);
+            VNG.populateCorner(top_left_tile.valid() ? top_left_tile->getElevationLayer() : 0, colorLayer, VertexNormalGenerator::Corner::TOP_LEFT);
+            VNG.populateCorner(top_right_tile.valid() ? top_right_tile->getElevationLayer() : 0, colorLayer, VertexNormalGenerator::Corner::TOP_RIGHT);
 
             // Loading this tile will mean that there is new elevation data available for the adjacent tiles.
             // This is relevant for tessellation because we perform cubic interpolation that will extend beyond
@@ -1426,15 +1457,18 @@ void VPBTechnique::generateGeometry(BufferData& buffer, const osg::Vec3d& center
         landElements->resizeElements(landElements->getNumIndices());
     }
 
+    // Don't use VBOs for FGElev as it does not have a graphics context
+    bool isFGElev = _options->getPluginStringData("SimGear::FGElev") == "true";
+
     buffer._landGeometry->setUseDisplayList(false);
-    buffer._landGeometry->setUseVertexBufferObjects(true);
+    buffer._landGeometry->setUseVertexBufferObjects(!isFGElev);
     buffer._landGeometry->computeBoundingBox();
 
     if (!_useTessellation) {
         buffer._landGeode->runGenerators(buffer._landGeometry);
 
         buffer._seaGeometry->setUseDisplayList(false);
-        buffer._seaGeometry->setUseVertexBufferObjects(true);
+        buffer._seaGeometry->setUseVertexBufferObjects(!isFGElev);
         buffer._seaGeometry->computeBoundingBox();
         buffer._seaGeode->runGenerators(buffer._seaGeometry);
     }
@@ -2282,28 +2316,21 @@ void VPBTechnique::traverse(osg::NodeVisitor& nv)
 {
     if (!_terrainTile) return;
 
-    // if app traversal update the frame count.
-    if (nv.getVisitorType()==osg::NodeVisitor::UPDATE_VISITOR)
-    {
+    if (nv.getVisitorType() == osg::NodeVisitor::UPDATE_VISITOR) {
         update(nv);
         return;
-    }
-    else if (nv.getVisitorType()==osg::NodeVisitor::CULL_VISITOR)
-    {
+    } else if (nv.getVisitorType() == osg::NodeVisitor::CULL_VISITOR) {
         cull(nv);
         return;
     }
 
-
-    if (_terrainTile->getDirty())
-    {
-        OSG_INFO<<"******* Doing init ***********"<<std::endl;
-        //_terrainTile->init(_terrainTile->getDirtyMask(), false);
-    }
-
-    if (_currentBufferData.valid())
-    {
-        if (_currentBufferData->_transform.valid()) _currentBufferData->_transform->accept(nv);
+    if (_terrainTile->getNumChildren() > 0) {
+        // fgelev path - plain osg::Geode children added by TerrainTileInitVisitor
+        // Use standard OSG child traversal so _NodeVisitor finds them
+        _terrainTile->osg::Group::traverse(nv);
+    } else if (_currentBufferData.valid() && _currentBufferData->_transform.valid()) {
+        // Full sim path - no OSG children, route to buffer transform
+        _currentBufferData->_transform->accept(nv);
     }
 }
 

@@ -161,6 +161,17 @@ bool SGMaterialLib::load( const SGPath &fg_root, const SGPath& mpath,
     return true;
 }
 
+// get a set of landclasses the are sea
+std::set<int> SGMaterialLib::getSeaLandclasses()
+{
+    std::set<int> seaLandclasses;
+    for (const auto& [key, value] : landclasslib) {
+        if (value._sea) seaLandclasses.insert(key);
+    }
+
+    return seaLandclasses;
+}
+
 // find a material record by material name and tile center
 SGMaterial *SGMaterialLib::find( const string& material, const SGVec2f center ) const
 {

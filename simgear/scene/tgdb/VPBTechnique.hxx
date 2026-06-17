@@ -56,6 +56,7 @@ class VPBTechnique : public TerrainTechnique
         virtual SGSphered computeBoundingSphere() const;
 
         virtual void cleanSceneGraph();
+        osg::ref_ptr<BufferData> getCurrentBufferData() { return _currentBufferData; }
 
         void setFilterBias(float filterBias);
         float getFilterBias() const { return _filterBias; }
@@ -77,6 +78,9 @@ class VPBTechnique : public TerrainTechnique
         void setFilterMatrixAs(FilterType filterType);
 
         void setOptions(const SGReaderWriterOptions* options);
+        SGReaderWriterOptions* getOptions() { return _options; };
+
+        void buildBVHGeometry(osg::Geode* geode) const;
 
         /** If State is non-zero, this function releases any associated OpenGL objects for
         * the specified graphics context. Otherwise, releases OpenGL objects
@@ -109,12 +113,12 @@ class VPBTechnique : public TerrainTechnique
 
             VertexNormalGenerator(Locator* masterLocator, const osg::Vec3d& centerModel, int numRows, int numColmns, float scaleHeight, float vtx_gap, bool createSkirt, bool useTessellation);
 
-            void populateCenter(osgTerrain::Layer* elevationLayer, osgTerrain::Layer* colorLayer, osg::ref_ptr<Atlas> atlas, osgTerrain::TerrainTile* tile, osg::Vec2Array* texcoords1, osg::Vec2Array* texcoords2);
+            void populateCenter(osgTerrain::Layer* elevationLayer, osgTerrain::Layer* colorLayer, osgTerrain::TerrainTile* tile, osg::Vec2Array* texcoords1, osg::Vec2Array* texcoords2);
             void populateSeaLevel();
-            void populateLeftBoundary(osgTerrain::Layer* elevationLayer, osgTerrain::Layer* colorLayer, osg::ref_ptr<Atlas> atlas);
-            void populateRightBoundary(osgTerrain::Layer* elevationLayer, osgTerrain::Layer* colorLayer, osg::ref_ptr<Atlas> atlas);
-            void populateAboveBoundary(osgTerrain::Layer* elevationLayer, osgTerrain::Layer* colorLayer, osg::ref_ptr<Atlas> atlas);
-            void populateBelowBoundary(osgTerrain::Layer* elevationLayer, osgTerrain::Layer* colorLayer, osg::ref_ptr<Atlas> atlas);
+            void populateLeftBoundary(osgTerrain::Layer* elevationLayer, osgTerrain::Layer* colorLayer);
+            void populateRightBoundary(osgTerrain::Layer* elevationLayer, osgTerrain::Layer* colorLayer);
+            void populateAboveBoundary(osgTerrain::Layer* elevationLayer, osgTerrain::Layer* colorLayer);
+            void populateBelowBoundary(osgTerrain::Layer* elevationLayer, osgTerrain::Layer* colorLayer);
 
             enum class Corner {
                 BOTTOM_LEFT,
@@ -122,7 +126,7 @@ class VPBTechnique : public TerrainTechnique
                 TOP_LEFT,
                 TOP_RIGHT
             };
-            void populateCorner(osgTerrain::Layer* elevationLayer, osgTerrain::Layer* colorLayer, osg::ref_ptr<Atlas> atlas, Corner corner);
+            void populateCorner(osgTerrain::Layer* elevationLayer, osgTerrain::Layer* colorLayer, Corner corner);
 
             void computeNormals();
 
@@ -366,6 +370,9 @@ class VPBTechnique : public TerrainTechnique
 
         inline static osg::ref_ptr<osg::Group>  _elevationConstraintGroup = new osg::Group();
         inline static std::shared_mutex _elevationConstraintMutex;  // protects the _elevationConstraintGroup;
+
+        inline static std::set<int> _seaLandclasses;
+        inline static std::shared_mutex _seaLandclassesMutex; // _seaLandclasses
 
         inline static std::mutex _stats_mutex; // Protects the loading statistics and other static properties
         typedef std::pair<unsigned int, float> LoadStat;

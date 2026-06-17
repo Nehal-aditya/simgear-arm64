@@ -5,10 +5,12 @@
 #  include <simgear_config.h>
 #endif
 
-#include "BVHTerrainTile.hxx"
 #include "BVHLineSegmentVisitor.hxx"
 #include "BVHSubTreeCollector.hxx"
+#include "BVHTerrainTile.hxx"
 #include "simgear/scene/tgdb/VPBTechnique.hxx"
+#include <simgear/scene/util/SGReaderWriterOptions.hxx>
+
 
 #include <algorithm>
 
@@ -51,11 +53,15 @@ void BVHTerrainTile::accept(BVHVisitor& visitor)
 SGSphered BVHTerrainTile::computeBoundingSphere() const {
     simgear::VPBTechnique* technique = dynamic_cast<simgear::VPBTechnique*>(_tile->getTerrainTechnique());
     if (technique) {
+        const SGReaderWriterOptions* sgopt = technique->getOptions();
+        if (sgopt && sgopt->getPluginStringData("SimGear::FGElev") == "true") {
+            // In fgelev, BVH is in centred coordinate space established by
+            // BVHPageNodeOSG::_NodeVisitor::setCenter() - compute sphere
+            // from children which are in that centred space
+            return BVHGroup::computeBoundingSphere();
+        }
         return technique->computeBoundingSphere();
-    } else {
-        return BVHGroup::computeBoundingSphere();
     }
+    return BVHGroup::computeBoundingSphere();
 }
-
-
 }
