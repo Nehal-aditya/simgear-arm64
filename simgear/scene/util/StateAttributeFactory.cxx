@@ -4,6 +4,8 @@
 #include "StateAttributeFactory.hxx"
 #include <simgear_config.h>
 
+#include <cstring>
+
 #include <osg/AlphaFunc>
 #include <osg/Array>
 #include <osg/BlendFunc>
@@ -99,6 +101,11 @@ StateAttributeFactory::StateAttributeFactory()
     _detailedVoxelTexture->setFilter(osg::Texture::MIN_FILTER, osg::Texture::LINEAR);
     _detailedVoxelTexture->setFilter(osg::Texture::MAG_FILTER, osg::Texture::LINEAR);
 
+
+    // By default OSG will de-reference the image data once it's loaded into OpenGL (and the GPU) to save memory.
+    // However we need the voxel data in subsequent frames to regenerate the shade texture.  So disable this.
+    _detailedVoxelTexture->setUnRefImageDataAfterApply(false);
+
     // Clamp to the a border of clear sky
     _detailedVoxelTexture->setWrap(osg::Texture::WRAP_S, osg::Texture::CLAMP_TO_BORDER);
     _detailedVoxelTexture->setWrap(osg::Texture::WRAP_T, osg::Texture::CLAMP_TO_BORDER);
@@ -114,6 +121,11 @@ StateAttributeFactory::StateAttributeFactory()
     _roughVoxelTexture->setImage(roughVoxelImage);
     _roughVoxelTexture->setFilter(osg::Texture::MIN_FILTER, osg::Texture::LINEAR);
     _roughVoxelTexture->setFilter(osg::Texture::MAG_FILTER, osg::Texture::LINEAR);
+
+    // By default OSG will de-reference the image data once it's loaded into OpenGL (and the GPU) to save memory.
+    // However we need the voxel data in subsequent frames to regenerate the shade texture.  So disable this.
+    _roughVoxelTexture->setUnRefImageDataAfterApply(false);
+
 
     // Clamp to the a border of clear sky
     _roughVoxelTexture->setWrap(osg::Texture::WRAP_S, osg::Texture::CLAMP_TO_BORDER);
@@ -276,11 +288,36 @@ osg::Texture3D* StateAttributeFactory::getCloudNoiseTexture(int s)
     return noiseTexture;
 }
 
-void StateAttributeFactory::setCloudVoxelImages(osg::ref_ptr<osg::Image> detailedVoxelImage, osg::ref_ptr<osg::Image> roughVoxelImage, osg::ref_ptr<osg::Image> voxelShadeImage, bool repeat)
+namespace {
+// Texture3D::setImage() (and dirtyTextureObject(), which it always calls internally)
+// tears down and recreates the GL texture object on every graphics context the next
+// time it's applied. That's the right tool when a texture's size/format actually
+// changes, but calling it on every update of a texture that's rebuilt frequently (the
+// cloud voxel/shade textures, especially the shade texture which can update many times
+// a second) hammers OSG's TextureObjectSet orphan-handling and has been observed to
+// crash there. When the new image is the same size/format as what's already assigned,
+// copy its pixels into the existing image in place and just bump its modified count
+// instead - OSG's normal apply() path then does a cheap glTexSubImage update reusing
+// the same GL texture object.
+void updateOrReplaceTextureImage(osg::Texture3D* texture, const osg::ref_ptr<osg::Image>& newImage)
 {
-    _detailedVoxelTexture->setTextureSize(detailedVoxelImage->s(), detailedVoxelImage->t(), detailedVoxelImage->r());
+    osg::Image* current = texture->getImage();
+    if (current &&
+        current->s() == newImage->s() && current->t() == newImage->t() && current->r() == newImage->r() &&
+        current->getPixelFormat() == newImage->getPixelFormat() && current->getDataType() == newImage->getDataType()) {
+        memcpy(current->data(), newImage->data(), newImage->getTotalSizeInBytes());
+        current->dirty();
+    } else {
+        texture->setTextureSize(newImage->s(), newImage->t(), newImage->r());
+        texture->setImage(newImage);
+    }
+}
+} // namespace
+
+void StateAttributeFactory::setCloudVoxelImages(osg::ref_ptr<osg::Image> detailedVoxelImage, osg::ref_ptr<osg::Image> roughVoxelImage, bool repeat)
+{
     _detailedVoxelTexture->setInternalFormat(GL_RGBA32F);
-    _detailedVoxelTexture->setImage(detailedVoxelImage);
+    updateOrReplaceTextureImage(_detailedVoxelTexture.get(), detailedVoxelImage);
     if (repeat) {
         // Repeating texture is set to mirrored so that the SDF is correct across UV boundaries
         _detailedVoxelTexture->setWrap(osg::Texture::WRAP_S, osg::Texture::MIRROR);
@@ -303,18 +340,17 @@ void StateAttributeFactory::setCloudVoxelImages(osg::ref_ptr<osg::Image> detaile
         _cloudVoxelShadeTexture->setWrap(osg::Texture3D::WRAP_R, osg::Texture3D::CLAMP_TO_BORDER);
         _cloudVoxelShadeTexture->setBorderColor(osg::Vec4f(0.0f, 0.0f, 0.0f, 0.0f));
     }
-    _detailedVoxelTexture->dirtyTextureObject();
 
-
-    _roughVoxelTexture->setTextureSize(roughVoxelImage->s(), roughVoxelImage->t(), roughVoxelImage->r());
     _roughVoxelTexture->setInternalFormat(GL_RGBA32F);
-    _roughVoxelTexture->setImage(roughVoxelImage);
-    _roughVoxelTexture->dirtyTextureObject();
+    updateOrReplaceTextureImage(_roughVoxelTexture.get(), roughVoxelImage);
+}
 
-    _cloudVoxelShadeTexture->setTextureSize(voxelShadeImage->s(), voxelShadeImage->t(), voxelShadeImage->r());
+void StateAttributeFactory::setCloudShadeImage(osg::ref_ptr<osg::Image> voxelShadeImage)
+{
+    if (!voxelShadeImage) return;
+
     _cloudVoxelShadeTexture->setInternalFormat(GL_RGBA32F);
-    _cloudVoxelShadeTexture->setImage(voxelShadeImage);
-    _cloudVoxelShadeTexture->dirtyTextureObject();
+    updateOrReplaceTextureImage(_cloudVoxelShadeTexture.get(), voxelShadeImage);
 }
 
 osg::Texture* StateAttributeFactory::getBufferTexture(const std::string& name)

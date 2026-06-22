@@ -46,7 +46,8 @@ public:
     osg::Texture3D* getRoughCloudVoxelTexture() { return _roughVoxelTexture.get(); }
     osg::Texture3D* getCloudVoxelShadeTexture() { return _cloudVoxelShadeTexture.get(); }
     osg::Texture1D* getCloudWindOffsetTexture() { return _cloudWindOffsetTexture.get(); }
-    void setCloudVoxelImages(osg::ref_ptr<osg::Image> detailedVoxelImage, osg::ref_ptr<osg::Image> retailedVoxelImage, osg::ref_ptr<osg::Image> voxelShadeImage, bool repeat);
+    void setCloudVoxelImages(osg::ref_ptr<osg::Image> detailedVoxelImage, osg::ref_ptr<osg::Image> retailedVoxelImage, bool repeat);
+    void setCloudShadeImage(osg::ref_ptr<osg::Image> voxelShadeImage);
     void setCloudWindOffsetImage(osg::ref_ptr<osg::Image> cloudWindOffsetImage);
 
     // cull front and back facing polygons
