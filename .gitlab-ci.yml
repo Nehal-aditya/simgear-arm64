@@ -16,7 +16,7 @@ variables:
   # create a root dir *above* the Simgear checkout, otherwise CMake
   # complains about INTERFACE_INCLUDE_DIRECTORIES being the source dir
   WIN_FG_DIR: $CI_BUILDS_DIR\flightgear
-  MAC_IMAGE: macos-14-xcode-15
+  MAC_IMAGE: macos-26-xcode-26
   OSG_REF: next
   BRANCH_REF: next
   BRANCH_REF_SLUG: next # cache:key is not allowed to contain '/' characters
