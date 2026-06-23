@@ -16,13 +16,13 @@ variables:
   # create a root dir *above* the Simgear checkout, otherwise CMake
   # complains about INTERFACE_INCLUDE_DIRECTORIES being the source dir
   WIN_FG_DIR: $CI_BUILDS_DIR\flightgear
-  MAC_IMAGE: macos-14-xcode-15
   OSG_REF: release/2024-build
   # cache:key is not allowed to contain '/' characters
   BRANCH_REF_SLUG: release-2024-1
+  MAC_IMAGE: macos-26-xcode-26
 
 # do not run pipelines on forks
-# build merge requests, tags and the protected branches 
+# build merge requests, tags and the protected branches
 workflow:
   rules:
     - if: $CI_PROJECT_NAMESPACE != "flightgear"
@@ -285,7 +285,7 @@ staging:
     project: flightgear/flightgear
     branch: $CI_MERGE_REQUEST_TARGET_BRANCH_NAME
     strategy: depend
-  inherit: 
+  inherit:
     variables: false
 
 # if we're NOT building a merge-request, build the
@@ -302,5 +302,5 @@ staging:
     project: flightgear/flightgear
     branch: $CI_COMMIT_BRANCH
     strategy: depend
-  inherit: 
+  inherit:
     variables: false
