@@ -50,8 +50,19 @@ public:
 
     /**
      * Retrieve the current thread id.
+     * Retrieve the current thread id.
      */
     static long current( void );
+
+    /**
+     * Retrieve the main thread id.
+     */
+    static long getMainThreadId(void);
+
+    /**
+     * Check if the caller is on the main thread.
+     */
+    static bool isMainThread(void);
 
     /**
      * Retrieve the main thread id.
