@@ -302,9 +302,7 @@ namespace {
 void updateOrReplaceTextureImage(osg::Texture3D* texture, const osg::ref_ptr<osg::Image>& newImage)
 {
     osg::Image* current = texture->getImage();
-    if (current &&
-        current->s() == newImage->s() && current->t() == newImage->t() && current->r() == newImage->r() &&
-        current->getPixelFormat() == newImage->getPixelFormat() && current->getDataType() == newImage->getDataType()) {
+    if (current->isSameStorageAs(newImage)) {
         memcpy(current->data(), newImage->data(), newImage->getTotalSizeInBytes());
         current->dirty();
     } else {
