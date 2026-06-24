@@ -130,6 +130,29 @@ class VPBTechnique : public TerrainTechnique
 
             void computeNormals();
 
+            // Apply any constraints for this and surrounding points.  This avoids problems where
+            // there is a big elevation difference between two adjacent points, only one of which is covered
+            // by the AirportKeep.  Note that this requires that _elevationConstraints has been populated.
+            void applyElevationConstraints(int i, int j, osg::Vec3d* ndc)
+            {
+                for (int jj = -1; jj < 2; ++jj) {
+                    for (int ii = -1; ii < 2; ++ii) {
+                        const int row = j + jj;
+                        const int col = i + ii;
+
+                        if ((row < 0) || (row >= _numRows) || (col < 0) || (col >= _numColumns)) {
+                            // Out of range
+                            continue;
+                        }
+
+                        if (ndc->z() > _elevationConstraints[row * _numColumns + col]) {
+                            // Constrain the elevation
+                            ndc->z() = _elevationConstraints[row * _numColumns + col];
+                        }
+                    }
+                }
+            }
+
             //  Convert NDC coordinates into the model coordinates, which centered on the model center and are Z-up
             osg::Vec3d convertLocalToModel(osg::Vec3d ndc)
             {

@@ -491,20 +491,7 @@ void VPBTechnique::VertexNormalGenerator::populateCenter(osgTerrain::Layer* elev
                     }
                 }
 
-                // Check against the constraints of this and surrounding points.  This avoids problems where
-                // there is a big elevation difference between two adjacent points, only one of which is covered
-                // by the AirportKeep
-                for (int jj = -1; jj < 2; ++jj) {
-                    for (int ii = -1; ii < 2; ++ii) {
-                        int row = j + jj;
-                        int col = i + ii;
-                        if ((row > -1) && (row < _numRows) &&
-                            (col > -1) && (col < _numColumns) &&
-                            (ndc.z() > _elevationConstraints[row * _numColumns + col])) {
-                            ndc.z() = _elevationConstraints[row * _numColumns + col];
-                        }
-                    }
-                }
+                applyElevationConstraints(i, j, &ndc);
 
                 if (_useTessellation) {
                     // compute the model coordinates
@@ -592,6 +579,8 @@ void VPBTechnique::VertexNormalGenerator::populateLeftBoundary(osgTerrain::Layer
                 }
             }
 
+            applyElevationConstraints(i, j, &ndc);
+
             if (validValue)
             {
                 osg::Vec3d model = convertLocalToModel(ndc);
@@ -652,6 +641,8 @@ void VPBTechnique::VertexNormalGenerator::populateRightBoundary(osgTerrain::Laye
                     _hasSea = true;
                 }
             }
+
+            applyElevationConstraints(i, j, &ndc);
 
             if (validValue)
             {
@@ -714,6 +705,9 @@ void VPBTechnique::VertexNormalGenerator::populateAboveBoundary(osgTerrain::Laye
                 }
             }
 
+            applyElevationConstraints(i, j, &ndc);
+
+
             if (validValue)
             {
                 osg::Vec3d model = convertLocalToModel(ndc);
@@ -773,6 +767,8 @@ void VPBTechnique::VertexNormalGenerator::populateBelowBoundary(osgTerrain::Laye
                     ndc.set(ndc.x(), ndc.y(), 0.0f);
                 }
             }
+
+            applyElevationConstraints(i, j, &ndc);
 
             if (validValue)
             {
