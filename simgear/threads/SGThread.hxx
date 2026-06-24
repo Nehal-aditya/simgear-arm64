@@ -19,8 +19,8 @@
 #include <thread>
 
 
-    // backwards compatibility, just needs a recompile
-    #define SGMutex	std::mutex
+// backwards compatibility, just needs a recompile
+#define SGMutex		std::mutex
 
 
 /**
@@ -52,8 +52,19 @@ public:
 
     /**
      * Retrieve the current thread id.
+     * Retrieve the current thread id.
      */
     static long current( void );
+
+    /**
+     * Retrieve the main thread id.
+     */
+    static long getMainThreadId(void);
+
+    /**
+     * Check if the caller is on the main thread.
+     */
+    static bool isMainThread(void);
 
     /**
      * Retrieve the main thread id.
@@ -92,6 +103,8 @@ private:
     std::thread _thread;
     std::string _name;
     bool _started = false;
+
+    inline static long _mainThreadId = SGThread::current();
 };
 
 
