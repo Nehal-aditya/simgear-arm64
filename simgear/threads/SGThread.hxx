@@ -48,7 +48,7 @@ public:
     void join();
 
     /**
-     *Retrieve the current thread id.
+     * Retrieve the current thread id.
      */
     static long current( void );
 
@@ -89,6 +89,8 @@ private:
     std::thread _thread;
     std::string _name;
     bool _started = false;
+
+    inline static long _mainThreadId = SGThread::current();
 };
 
 
