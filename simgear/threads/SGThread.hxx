@@ -43,15 +43,25 @@ public:
     bool start();
 
     /**
-     * Suspends the exection of the calling thread until this thread
+     * Suspends the execution of the calling thread until this thread
      * terminates.
      */
     void join();
 
     /**
-     *Retreive the current thread id.
+     * Retrieve the current thread id.
      */
     static long current( void );
+
+    /**
+     * Retrieve the main thread id.
+     */
+    static long getMainThreadId(void);
+
+    /**
+     * Check if the caller is on the main thread.
+     */
+    static bool isMainThread(void);
 
 protected:
     /**
@@ -79,6 +89,8 @@ private:
 
     std::thread _thread;
     bool _started = false;
+
+    inline static long _mainThreadId = SGThread::current();
 };
 
 
