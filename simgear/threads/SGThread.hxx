@@ -43,6 +43,7 @@ public:
 
     /**
      * Suspends the execution of the calling thread until this thread
+     * Suspends the execution of the calling thread until this thread
      * terminates.
      */
     void join();
