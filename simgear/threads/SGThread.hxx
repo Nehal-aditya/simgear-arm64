@@ -15,8 +15,7 @@
 #include <mutex>
 #include <simgear/compiler.h>
 #include <simgear/timing/timestamp.hxx>
-#include <string>
-#include <thread>
+
 
 // backwards compatibility, just needs a recompile
 #define SGMutex		std::mutex
@@ -42,15 +41,13 @@ public:
     bool start();
 
     /**
-     * Suspends the execution of the calling thread until this thread
-     * Suspends the execution of the calling thread until this thread
+     * Suspends the exection of the calling thread until this thread
      * terminates.
      */
     void join();
 
     /**
-     * Retrieve the current thread id.
-     * Retrieve the current thread id.
+     *Retreive the current thread id.
      */
     static long current( void );
 
