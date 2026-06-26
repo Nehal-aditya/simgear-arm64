@@ -43,14 +43,12 @@ public:
 
     /**
      * Suspends the execution of the calling thread until this thread
-     * Suspends the execution of the calling thread until this thread
      * terminates.
      */
     void join();
 
     /**
-     * Retrieve the current thread id.
-     * Retrieve the current thread id.
+     *Retrieve the current thread id.
      */
     static long current( void );
 
