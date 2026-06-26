@@ -30,7 +30,7 @@
 #endif
 
 
-SGThread::SGThread()
+SGThread::SGThread(const std::string& name) : _name(name)
 {
 }
 
@@ -93,6 +93,30 @@ bool SGThread::isMainThread()
 void* SGThread::start_routine(void* data)
 {
     SGThread* thread = reinterpret_cast<SGThread*>(data);
+
+    // Apply the thread name from within the new thread so that all
+    // platforms (including macOS, which only allows naming the calling
+    // thread) are handled correctly.
+    if (!thread->_name.empty()) {
+#if defined(_WIN32)
+        typedef HRESULT(WINAPI * PFN_SetThreadDescription)(HANDLE, PCWSTR);
+        static const auto pfnSetThreadDescription =
+            reinterpret_cast<PFN_SetThreadDescription>(
+                GetProcAddress(GetModuleHandleW(L"KernelBase.dll"),
+                               "SetThreadDescription"));
+        if (pfnSetThreadDescription) {
+            std::wstring wname(thread->_name.begin(), thread->_name.end());
+            pfnSetThreadDescription(GetCurrentThread(), wname.c_str());
+        }
+#elif defined(__APPLE__)
+        pthread_setname_np(thread->_name.c_str());
+#else
+        // Linux: thread name max is 15 chars + NUL.
+        std::string truncated = thread->_name.substr(0, 15);
+        pthread_setname_np(pthread_self(), truncated.c_str());
+#endif
+    }
+
     thread->run();
     return 0;
 }

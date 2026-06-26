@@ -71,7 +71,7 @@ private:
     };
 
 public:
-    LogStreamPrivate()
+    LogStreamPrivate() : SGThread("SGLog")
     {
         bool doLogToStderr = !global_disableStderrLogging;
         _consoleLevels.set(SG_ALL, SG_ALERT);

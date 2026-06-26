@@ -8,15 +8,15 @@
  * @brief Simple pthread class wrappers
  */
 
-#ifndef SGTHREAD_HXX_INCLUDED
-    #define SGTHREAD_HXX_INCLUDED 1
+#pragma once
 
-    #include <atomic>
-    #include <condition_variable>
-    #include <mutex>
-    #include <simgear/compiler.h>
-    #include <simgear/timing/timestamp.hxx>
-    #include <thread>
+#include <atomic>
+#include <condition_variable>
+#include <mutex>
+#include <simgear/compiler.h>
+#include <simgear/timing/timestamp.hxx>
+#include <string>
+#include <thread>
 
 
     // backwards compatibility, just needs a recompile
@@ -33,8 +33,9 @@ public:
      * Create a new thread object.
      * When a SGThread object is created it does not begin execution
      * immediately.  It is started by calling the start() member function.
+     * @param name Optional name shown in debuggers and crash reports.
      */
-    SGThread();
+    SGThread(const std::string& name = {});
 
     /**
      * Start the underlying thread of execution.
@@ -43,6 +44,7 @@ public:
     bool start();
 
     /**
+     * Suspends the execution of the calling thread until this thread
      * Suspends the execution of the calling thread until this thread
      * terminates.
      */
@@ -88,6 +90,7 @@ private:
     SGThread& operator=(const SGThread&);
 
     std::thread _thread;
+    std::string _name;
     bool _started = false;
 };
 
@@ -188,5 +191,3 @@ public:
     void ensure_running();
     bool is_running();
 };
-
-#endif /* SGTHREAD_HXX_INCLUDED */
