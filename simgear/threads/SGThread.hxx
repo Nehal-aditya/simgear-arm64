@@ -19,8 +19,8 @@
 #include <thread>
 
 
-// backwards compatibility, just needs a recompile
-#define SGMutex		std::mutex
+    // backwards compatibility, just needs a recompile
+    #define SGMutex		std::mutex
 
 
 /**
