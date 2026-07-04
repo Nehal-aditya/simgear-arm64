@@ -9,18 +9,18 @@
  */
 
 #ifndef SGTHREAD_HXX_INCLUDED
-#define SGTHREAD_HXX_INCLUDED 1
+    #define SGTHREAD_HXX_INCLUDED 1
 
-#include <thread>
-#include <mutex>
-#include <condition_variable>
-#include <atomic>
-#include <simgear/compiler.h>
-#include <simgear/timing/timestamp.hxx>
+    #include <atomic>
+    #include <condition_variable>
+    #include <mutex>
+    #include <simgear/compiler.h>
+    #include <simgear/timing/timestamp.hxx>
+    #include <thread>
 
 
-// backwards compatibility, just needs a recompile
-#define SGMutex		std::mutex
+    // backwards compatibility, just needs a recompile
+    #define SGMutex		std::mutex
 
 
 /**
