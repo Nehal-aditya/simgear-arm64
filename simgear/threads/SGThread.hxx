@@ -17,8 +17,8 @@
 #include <simgear/timing/timestamp.hxx>
 
 
-// backwards compatibility, just needs a recompile
-#define SGMutex		std::mutex
+    // backwards compatibility, just needs a recompile
+    #define SGMutex		std::mutex
 
 /**
  * Encapsulate generic threading methods.
