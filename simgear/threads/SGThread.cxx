@@ -78,6 +78,8 @@ long SGThread::current( void )
 #endif
 }
 
+static long _mainThreadId = SGThread::current();
+
 long SGThread::getMainThreadId()
 {
     return _mainThreadId;

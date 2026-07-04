@@ -103,8 +103,6 @@ private:
     std::thread _thread;
     std::string _name;
     bool _started = false;
-
-    inline static long _mainThreadId = SGThread::current();
 };
 
 
