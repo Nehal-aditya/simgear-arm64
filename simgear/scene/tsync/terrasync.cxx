@@ -378,8 +378,7 @@ public:
     mutable std::mutex _stateLock;
 };
 
-SGTerraSync::WorkerThread::WorkerThread() : SGThread("TerraSync"),
-                                            _stop(false),
+SGTerraSync::WorkerThread::WorkerThread() : _stop(false),
                                             _running(false),
                                             _isAutomaticServer(true)
 {
