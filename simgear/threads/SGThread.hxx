@@ -20,7 +20,7 @@
 
 
     // backwards compatibility, just needs a recompile
-    #define SGMutex		std::mutex
+    #define SGMutex	std::mutex
 
 
 /**
