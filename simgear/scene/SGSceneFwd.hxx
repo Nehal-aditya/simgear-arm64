@@ -15,6 +15,7 @@ namespace osg {
 class Geometry;
 class Group;
 class Node;
+class Image;
 } // namespace osg
 
 /// Convenience alias: osg_ref<T> is shorthand for osg::ref_ptr<T>.
@@ -27,6 +28,7 @@ using osg_ref = osg::ref_ptr<T>;
 
 namespace simgear {
 class SGReaderWriterOptions;
+class Effect;
 }
 
 class SGMaterialLib;

@@ -256,8 +256,8 @@ ModelRegistry::readImage(const string& fileName,
     }
 
     bool cache_active = SGSceneFeatures::instance()->getTextureCacheActive();
-    bool compress_solid = SGSceneFeatures::instance()->getTextureCacheCompressionActive();
-    bool compress_transparent = SGSceneFeatures::instance()->getTextureCacheCompressionActiveTransparent();
+    const bool compress_solid = SGSceneFeatures::instance()->getTextureCacheCompressionActive();
+    const bool compress_transparent = SGSceneFeatures::instance()->getTextureCacheCompressionActiveTransparent();
 
     //
     // heuristically less than 2048 is more likely to be a badly reported size rather than
@@ -281,22 +281,28 @@ ModelRegistry::readImage(const string& fileName,
     ReaderWriter::ReadResult res;
 
     const SGReaderWriterOptions* sgoptC = dynamic_cast<const SGReaderWriterOptions*>(opt);
+    if (sgoptC) {
+        // disable caching based on origin hint
+        const auto hint = sgoptC->getLoadOriginHint();
+        if (hint == SGReaderWriterOptions::LoadOriginHint::ORIGIN_SPLASH_SCREEN || hint == SGReaderWriterOptions::LoadOriginHint::ORIGIN_MATERIAL_ATLAS || hint == SGReaderWriterOptions::LoadOriginHint::ORIGIN_CANVAS) {
+            cache_active = false;
+        }
+    }
+
+    if ((fileExtension == "dds" || fileExtension == "gz")) {
+        // disable caching for existing DDS and GZ textures
+        cache_active = false;
+    }
 
     simgear::ErrorReportContext ec;
     if (sgoptC && sgoptC->getModelData()) {
         ec.addFromMap(sgoptC->getModelData()->getErrorContext());
     }
 
-    // only do this if the cache is active, the filename isn't already in dds or compressed with gzip
-    // and providing that the load origin hint permits the usage of the cache.
-    if (cache_active && fileExtension != "dds" && fileExtension != "gz" &&
-        (!sgoptC
-            || (sgoptC->getLoadOriginHint() != SGReaderWriterOptions::LoadOriginHint::ORIGIN_SPLASH_SCREEN
-                && sgoptC->getLoadOriginHint() != SGReaderWriterOptions::LoadOriginHint::ORIGIN_MATERIAL_ATLAS
-                && sgoptC->getLoadOriginHint() != SGReaderWriterOptions::LoadOriginHint::ORIGIN_CANVAS))) {
+    if (cache_active) {
         std::string root = getPathRoot(absFileName);
         std::string prr = getPathRelative(root, absFileName);
-        std::string cache_root = SGSceneFeatures::instance()->getTextureCompressionPath().c_str();
+        std::string cache_root = SGSceneFeatures::instance()->getTextureCompressionPath().utf8Str();
         std::string newName = cache_root + "/" + prr;
 
         SGPath file(absFileName);
@@ -575,8 +581,7 @@ ModelRegistry::readImage(const string& fileName,
     //}
     srcImage1->setFileName(originalFileName);
 
-    if(cache_active && getFileExtension(absFileName) != "dds"&& getFileExtension(absFileName) != "gz")
-    {
+    if (cache_active) {
         // In testing the internal mipmap generation works better than the external nvtt one
         // (less artefacts); it might be that there are flags we can use to make this better
         // but for now we'll just using the built in one

@@ -1,22 +1,7 @@
-// Copyright (C) 2010  Frederic Bouvier
-//
-// This library is free software; you can redistribute it and/or
-// modify it under the terms of the GNU Library General Public
-// License as published by the Free Software Foundation; either
-// version 2 of the License, or (at your option) any later version.
-//
-// This library is distributed in the hope that it will be useful,
-// but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
-// Library General Public License for more details.
-//
-// You should have received a copy of the GNU General Public License
-// along with this program; if not, write to the Free Software
-// Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
+// SPDX-License-Identifier: LGPL-2.1-or-later
+// SPDX-FileCopyrightText: 2010 Frederic Bouvier
 
-#ifdef HAVE_CONFIG_H
-#  include <simgear_config.h>
-#endif
+#include <simgear_config.h>
 
 #include "mipmap.hxx"
 #include "EffectBuilder.hxx"
@@ -106,8 +91,8 @@ void setColor(unsigned char *ptr, GLenum pixelFormat, GLenum dataType, osg::Vec4
     }
 }
 
-template <typename T>    
-osg::Vec4 _readColor(GLenum pixelFormat, T* data,float scale)
+template <typename T>
+osg::Vec4 _readColor(GLenum pixelFormat, T* data, float scale)
 {
     switch(pixelFormat)
     {
@@ -153,7 +138,7 @@ osg::Vec4::value_type computeAverage( int c, osg::Vec4 colors[2][2][2], bool col
 
     if (nb != 0)
         return r / nb;
-    
+
     return nb;
 }
 
@@ -273,7 +258,7 @@ osg::Image* computeMipmap( osg::Image* image, MipMapTuple attrs )
     int t = image->t();
     if ( (s & (s - 1)) || (t & (t - 1)) ) // power of two test
     {
-        SG_LOG(SG_IO, SG_DEV_ALERT, "mipmapping: texture size not a power-of-two: " + image->getFileName());
+        SG_LOG(SG_IO, SG_DEV_WARN, "mipmapping: texture size not a power-of-two: " + image->getFileName());
     }
     else if ( std::get<0>(attrs) != AUTOMATIC &&
         ( std::get<1>(attrs) != AUTOMATIC || nbComponents < 2 ) &&
@@ -397,9 +382,9 @@ osg::Image* computeMipmap( osg::Image* image, MipMapTuple attrs )
             r = nr;
         }
         //dumpMipmap( image->getFileName(), image->s(), image->t(), image->r(), osg::Image::computeNumComponents(image->getPixelFormat()), data, mipmapOffsets );
-        mipmaps->setImage( image->s(), image->t(), image->r(), 
-            image->getInternalTextureFormat(), image->getPixelFormat(),
-            image->getDataType(), data, osg::Image::USE_NEW_DELETE, image->getPacking() );
+        mipmaps->setImage(image->s(), image->t(), image->r(),
+                          image->getInternalTextureFormat(), image->getPixelFormat(),
+                          image->getDataType(), data, osg::Image::USE_NEW_DELETE, image->getPacking());
         mipmaps->setMipmapLevels( mipmapOffsets );
         mipmaps->setName(image->getName());
         mipmaps->setFileName(image->getFileName());
