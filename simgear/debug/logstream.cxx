@@ -945,7 +945,7 @@ namespace simgear
 {
 
 void requestConsole(bool ignoreErrors)
-{ 
+{
     sglog().requestConsole(ignoreErrors);
 }
 

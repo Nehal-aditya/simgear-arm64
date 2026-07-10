@@ -106,7 +106,7 @@ void setColor(unsigned char *ptr, GLenum pixelFormat, GLenum dataType, osg::Vec4
     }
 }
 
-template <typename T>    
+template <typename T>
 osg::Vec4 _readColor(GLenum pixelFormat, T* data,float scale)
 {
     switch(pixelFormat)
@@ -153,7 +153,7 @@ osg::Vec4::value_type computeAverage( int c, osg::Vec4 colors[2][2][2], bool col
 
     if (nb != 0)
         return r / nb;
-    
+
     return nb;
 }
 
@@ -273,7 +273,7 @@ osg::Image* computeMipmap( osg::Image* image, MipMapTuple attrs )
     int t = image->t();
     if ( (s & (s - 1)) || (t & (t - 1)) ) // power of two test
     {
-        SG_LOG(SG_IO, SG_DEV_ALERT, "mipmapping: texture size not a power-of-two: " + image->getFileName());
+        SG_LOG(SG_IO, SG_DEV_WARN, "mipmapping: texture size not a power-of-two: " + image->getFileName());
     }
     else if ( std::get<0>(attrs) != AUTOMATIC &&
         ( std::get<1>(attrs) != AUTOMATIC || nbComponents < 2 ) &&
@@ -397,7 +397,7 @@ osg::Image* computeMipmap( osg::Image* image, MipMapTuple attrs )
             r = nr;
         }
         //dumpMipmap( image->getFileName(), image->s(), image->t(), image->r(), osg::Image::computeNumComponents(image->getPixelFormat()), data, mipmapOffsets );
-        mipmaps->setImage( image->s(), image->t(), image->r(), 
+        mipmaps->setImage( image->s(), image->t(), image->r(),
             image->getInternalTextureFormat(), image->getPixelFormat(),
             image->getDataType(), data, osg::Image::USE_NEW_DELETE, image->getPacking() );
         mipmaps->setMipmapLevels( mipmapOffsets );
