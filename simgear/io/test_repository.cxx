@@ -341,7 +341,7 @@ void setupRepoRoutes()
 
         std::string repoPath = req.matches[1];
         bool lookingForDir = false;
-        std::string::size_type suffix = repoPath.find(".dirindex");
+        std::string::size_type suffix = repoPath.find("dirindex.txt");
         if (suffix != std::string::npos) {
             lookingForDir = true;
             if (suffix > 0) {
@@ -812,7 +812,8 @@ void testRetryAfterSocketFailure(HTTP::Client *cl) {
   int aaFailsRemaining = 2;
   int subdirBAFailsRemaining = 2;
   const std::string fileAA_url = testServer.url("/repo/dirA/fileAA");
-  const std::string subdirBA_url = testServer.url("/repo/dirB/subdirA/.dirindex");
+  const std::string subdirBA_url = testServer.url("/repo/dirB/subdirA/dirindex.txt");
+
   TestApi::setResponseDoneCallback(
       cl, [&aaFailsRemaining, &subdirBAFailsRemaining, fileAA_url, subdirBA_url](int curlResult,
                                                                                  HTTP::Request_ptr req) {

@@ -52,6 +52,10 @@ using namespace std::string_literals;
 
 namespace {
 
+const auto DIR_INDEX_FILENAME = "dirindex.txt"s;
+const auto LEGACY_DIR_INDEX_FILENAME = ".dirindex"s;
+const auto DIR_HASH_FILENAME = ".dirhash"s;
+
 std::string innerResultCodeAsString(HTTPRepository::ResultCode code) {
   switch (code) {
   case HTTPRepository::REPO_NO_ERROR:
@@ -219,9 +223,7 @@ public:
 
         didCheck();
 
-        SGPath fpath(absolutePath());
-        fpath.append(".dirindex");
-        updatedFileContents(fpath, hash);
+        updatedFileContents(indexFilePath(true), hash);
 
         children.clear();
         parseDirIndex(children);
@@ -229,6 +231,22 @@ public:
 
         _repository->updatedChildSuccessfully(_relativePath);
         _repository->lastUpdatedDir = _relativePath;
+    }
+
+    SGPath indexFilePath(bool forceNewName) const
+    {
+        SGPath p = absolutePath() / DIR_INDEX_FILENAME;
+        if (forceNewName) {
+            return p;
+        }
+
+        if (p.exists()) {
+            return p;
+        }
+
+        // legacy file name
+        p = absolutePath() / LEGACY_DIR_INDEX_FILENAME;
+        return p;
     }
 
     void failedToUpdate(HTTPRepository::ResultCode status, const std::string& details)
@@ -408,7 +426,7 @@ public:
                 _repository->scheduleUpdateOfChildren(childDir);
             }
         }
-      } // of repository-defined (well, .dirIndex) children iteration
+      } // of repository-defined (well, dirIndex) children iteration
 
       // allow the filtering of orphans; this is important so that a filter
       // can be used to preserve non-repo files in a directory,
@@ -461,8 +479,9 @@ public:
     void removeOrphans(const PathList orphans)
     {
         for (const auto& o : orphans) {
-            if (o.file() == ".dirindex"s) continue;
-            if (o.file() == ".dirhash"s) continue;
+            if (o.file() == DIR_INDEX_FILENAME) continue;
+            if (o.file() == LEGACY_DIR_INDEX_FILENAME) continue;
+            if (o.file() == DIR_HASH_FILENAME) continue;
             removeChild(o);
         }
     }
@@ -739,8 +758,7 @@ private:
 
     bool parseDirIndex(ChildInfoList& children)
     {
-        SGPath p(absolutePath());
-        p.append(".dirindex");
+        const auto p = indexFilePath(false);
         if (!p.exists()) {
             return false;
         }
@@ -766,13 +784,13 @@ private:
 
             if( typeData == "version" ) {
                 if( tokens.size() < 2 ) {
-                    SG_LOG(SG_TERRASYNC, SG_WARN, "malformed .dirindex file: missing version number in line '" << line << "'"
-                           << "\n\tparsing:" << p.utf8Str());
+                    SG_LOG(SG_TERRASYNC, SG_WARN, "malformed dirindex file: missing version number in line '" << line << "'"
+                                                                                                              << "\n\tparsing:" << p.utf8Str());
                     break;
                 }
                 if( tokens[1] != "1" ) {
-                    SG_LOG(SG_TERRASYNC, SG_WARN, "invalid .dirindex file: wrong version number '" << tokens[1] << "' (expected 1)"
-                           << "\n\tparsing:" << p.utf8Str());
+                    SG_LOG(SG_TERRASYNC, SG_WARN, "invalid dirindex file: wrong version number '" << tokens[1] << "' (expected 1)"
+                                                                                                  << "\n\tparsing:" << p.utf8Str());
                     break;
                 }
                 continue; // version is good, continue
@@ -783,27 +801,27 @@ private:
             }
 
             if( typeData == "time" && tokens.size() > 1 ) {
-               // SG_LOG(SG_TERRASYNC, SG_INFO, ".dirindex at '" << p.str() << "' timestamp: " << tokens[1] );
+                // SG_LOG(SG_TERRASYNC, SG_INFO, "dirindex at '" << p.str() << "' timestamp: " << tokens[1] );
                 continue;
             }
 
             if( tokens.size() < 3 ) {
-                SG_LOG(SG_TERRASYNC, SG_WARN, "malformed .dirindex file: not enough tokens in line '" << line << "' (ignoring line)"
-                       << "\n\tparsing:" << p.utf8Str());
+                SG_LOG(SG_TERRASYNC, SG_WARN, "malformed dirindex file: not enough tokens in line '" << line << "' (ignoring line)"
+                                                                                                     << "\n\tparsing:" << p.utf8Str());
                 continue;
             }
 
             if (typeData != "f" && typeData != "d"  && typeData != "t" ) {
-                SG_LOG(SG_TERRASYNC, SG_WARN, "malformed .dirindex file: invalid type in line '" << line << "', expected 't', 'd' or 'f', (ignoring line)"
-                       << "\n\tparsing:" << p.utf8Str());
+                SG_LOG(SG_TERRASYNC, SG_WARN, "malformed dirindex file: invalid type in line '" << line << "', expected 't', 'd' or 'f', (ignoring line)"
+                                                                                                << "\n\tparsing:" << p.utf8Str());
                 continue;
             }
 
             // security: prevent writing outside the repository via ../../.. filenames
-            // (valid filenames never contain / - subdirectories have their own .dirindex)
+            // (valid filenames never contain / - subdirectories have their own dirindex)
             if ((tokens[1] == "..") || (tokens[1].find_first_of("/\\") != std::string::npos)) {
-                SG_LOG(SG_TERRASYNC, SG_WARN, "malformed .dirindex file: invalid filename in line '" << line << "', (ignoring line)"
-                       << "\n\tparsing:" << p.utf8Str());
+                SG_LOG(SG_TERRASYNC, SG_WARN, "malformed dirindex file: invalid filename in line '" << line << "', (ignoring line)"
+                                                                                                    << "\n\tparsing:" << p.utf8Str());
                 continue;
             }
 
@@ -848,7 +866,10 @@ private:
     {
       SGPath p(child.path);
       if (child.type == HTTPRepository::DirectoryType) {
-          p.append(".dirindex");
+          p.append(DIR_INDEX_FILENAME);
+          if (!p.exists()) {
+              p = child.path / LEGACY_DIR_INDEX_FILENAME;
+          }
       }
       return hashForPath(p);
     }
@@ -1344,6 +1365,16 @@ void HTTPRepoGetRequest::cancel()
                 _directory->didCheck();
                 _directory->updateChildrenAfterRefresh();
             } else if (responseCode() == 404) {
+                // temporary, remove once all servers / mirrors have the new names for the index files
+                if (!_didTryLegacyName) {
+                    _didTryLegacyName = true;
+                    // go around again, with the fallback URL
+                    setUrl(_directory->url() + "/" + LEGACY_DIR_INDEX_FILENAME);
+                    SG_LOG(SG_TERRASYNC, SG_DEV_WARN, "TerraSync: falling back to legacy dir-index name for:" << url());
+                    _directory->repository()->finishedRequest(this, HTTPRepoPrivate::RequestFinish::Retry);
+                    return;
+                }
+
                 _directory->failedToUpdate(
                     HTTPRepository::REPO_ERROR_FILE_NOT_FOUND, "Server returned 404/NOT FOUND");
             } else if (responseCode() == 304) {
@@ -1358,36 +1389,38 @@ void HTTPRepoGetRequest::cancel()
               this, HTTPRepoPrivate::RequestFinish::Done);
         }
 
-        void onFail() override {
-          SG_LOG(SG_TERRASYNC, SG_ALERT, "onFail(): url()=" << url() << " _directory=" << _directory
-                << " responseCode()=" << responseCode());
-          HTTPRepository::ResultCode code = HTTPRepository::REPO_ERROR_SOCKET;
-          if (responseCode() == -1) {
-            code = HTTPRepository::REPO_ERROR_CANCELLED;
-          }
+        void onFail() override
+        {
+            const auto rc = responseCode();
+            SG_LOG(SG_TERRASYNC, SG_ALERT, "onFail(): url()=" << url() << " _directory=" << _directory << " responseCode()=" << rc);
+            HTTPRepository::ResultCode code = HTTPRepository::REPO_ERROR_SOCKET;
+            if (rc == -1) {
+                code = HTTPRepository::REPO_ERROR_CANCELLED;
+            }
 
-          if (_directory) {
-              _directory->failedToUpdate(code, "HTTP layer failed request for:"s + url());
-              const auto doRetry = HTTPRepoPrivate::RequestFinish::Done;
-              _directory->repository()->finishedRequest(this, doRetry);
-          }
+            if (_directory) {
+                _directory->failedToUpdate(code, "HTTP layer failed request for:"s + url());
+                const auto doRetry = HTTPRepoPrivate::RequestFinish::Done;
+                _directory->repository()->finishedRequest(this, doRetry);
+            }
         }
 
     private:
         static std::string makeUrl(HTTPDirectory* d)
         {
-            return d->url() + "/.dirindex";
+            return d->url() + "/" + DIR_INDEX_FILENAME;
         }
 
         SGPath pathInRepo() const
         {
-            SGPath p(_directory->absolutePath());
-            p.append(".dirindex");
-            return p;
+            // always use the new name, not the legacy name here, so we write
+            // downloaded data to the correct location.
+            return _directory->indexFilePath(true);
         }
 
         simgear::sha1nfo hashContext;
         std::string body;
+        bool _didTryLegacyName = false;
         bool _isRootDir; ///< is this the repository root?
         std::string _targetHash;
     };
