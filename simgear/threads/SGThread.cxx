@@ -78,6 +78,16 @@ long SGThread::current( void )
 #endif
 }
 
+long SGThread::getMainThreadId()
+{
+    return _mainThreadId;
+}
+
+bool SGThread::isMainThread()
+{
+    return _mainThreadId == SGThread::current();
+}
+
 void *SGThread::start_routine(void* data)
 {
     SGThread* thread = reinterpret_cast<SGThread*>(data);

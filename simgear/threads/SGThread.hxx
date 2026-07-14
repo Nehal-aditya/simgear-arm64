@@ -54,6 +54,16 @@ public:
      */
     static long current( void );
 
+    /**
+     * Retrieve the main thread id.
+     */
+    static long getMainThreadId(void);
+
+    /**
+     * Check if the caller is on the main thread.
+     */
+    static bool isMainThread(void);
+
 protected:
     /**
      * Destroy a thread object.
@@ -81,6 +91,8 @@ private:
     std::thread _thread;
     std::string _name;
     bool _started = false;
+
+    inline static long _mainThreadId = SGThread::current();
 };
 
 
