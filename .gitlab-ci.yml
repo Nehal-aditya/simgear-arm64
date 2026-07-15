@@ -172,7 +172,7 @@ linux-qt5-build:
     - !reference [.ccache-stats, after_script]
   needs:
     - project: flightgear/openscenegraph
-      job: linux-build
+      job: linux-stable-build
       ref: $OSG_REF
       artifacts: true
   artifacts:
