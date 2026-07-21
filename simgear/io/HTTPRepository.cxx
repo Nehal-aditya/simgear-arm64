@@ -479,6 +479,12 @@ public:
     void removeOrphans(const PathList orphans)
     {
         for (const auto& o : orphans) {
+            // Never treat either index-file name as an orphan: during the
+            // migration period a directory may have both 'dirindex.txt' (newly
+            // written) and '.dirindex' (left over from an older client) present
+            // at the same time.  Deleting the legacy file here would be safe,
+            // but is deliberately deferred so that the transition can be rolled
+            // back without data loss.
             if (o.file() == DIR_INDEX_FILENAME) continue;
             if (o.file() == LEGACY_DIR_INDEX_FILENAME) continue;
             if (o.file() == DIR_HASH_FILENAME) continue;
@@ -1370,7 +1376,7 @@ void HTTPRepoGetRequest::cancel()
                     _didTryLegacyName = true;
                     // go around again, with the fallback URL
                     setUrl(_directory->url() + "/" + LEGACY_DIR_INDEX_FILENAME);
-                    SG_LOG(SG_TERRASYNC, SG_DEV_WARN, "TerraSync: falling back to legacy dir-index name for:" << url());
+                    SG_LOG(SG_TERRASYNC, SG_INFO, "TerraSync: falling back to legacy dir-index name for:" << url());
                     _directory->repository()->finishedRequest(this, HTTPRepoPrivate::RequestFinish::Retry);
                     return;
                 }
@@ -1420,6 +1426,11 @@ void HTTPRepoGetRequest::cancel()
 
         simgear::sha1nfo hashContext;
         std::string body;
+        // Tracks whether we have already retried this request with the legacy
+        // '.dirindex' URL after a 404 on 'dirindex.txt'.  Not reset by
+        // prepareForRetry() intentionally: on a socket-failure retry the URL
+        // is preserved as-is, so a subsequent 404 on the legacy URL correctly
+        // reports NOT_FOUND rather than triggering another fallback attempt.
         bool _didTryLegacyName = false;
         bool _isRootDir; ///< is this the repository root?
         std::string _targetHash;

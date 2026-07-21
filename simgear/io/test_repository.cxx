@@ -303,6 +303,62 @@ void verifyFileNotPresent(const SGPath& fsRoot, const std::string& relPath)
     }
 }
 
+// Check that a directory within a local repo clone has the expected index file
+// name. Pass expectNewName=true to assert 'dirindex.txt' is present, or false
+// to assert the legacy '.dirindex' is present.
+void verifyIndexFileName(const SGPath& fsRoot, const std::string& relDir, bool expectNewName)
+{
+    SGPath dirPath(fsRoot);
+    if (!relDir.empty()) {
+        dirPath.append(relDir);
+    }
+
+    const SGPath newNamePath = dirPath / "dirindex.txt";
+    const SGPath oldNamePath = dirPath / ".dirindex";
+    const std::string label = relDir.empty() ? "(root)" : relDir;
+
+    if (expectNewName) {
+        if (!newNamePath.exists()) {
+            throw sg_error("Expected dirindex.txt but not found in dir", label);
+        }
+    } else {
+        if (!oldNamePath.exists()) {
+            throw sg_error("Expected .dirindex but not found in dir", label);
+        }
+        // Also assert the new name has NOT been written, so that tests which
+        // check "this directory was not re-fetched" are not vacuously satisfied
+        // by a bug that writes dirindex.txt everywhere.
+        if (newNamePath.exists()) {
+            throw sg_error("Found unexpected dirindex.txt in dir expected to keep legacy name", label);
+        }
+    }
+}
+
+// Recursively rename every 'dirindex.txt' to '.dirindex' and delete every
+// '.dirhash' under 'path'.  Used to simulate a local clone that was last
+// written by an older client that stored index files with the legacy name.
+void convertToLegacyIndexFiles(const SGPath& path)
+{
+    SGPath newIndex = path / "dirindex.txt";
+    SGPath oldIndex = path / ".dirindex";
+    SGPath hashFile = path / ".dirhash";
+
+    if (newIndex.exists()) {
+        if (!newIndex.rename(oldIndex)) {
+            throw sg_io_exception("convertToLegacyIndexFiles: failed to rename dirindex.txt", path);
+        }
+    }
+    if (hashFile.exists()) {
+        hashFile.remove();
+    }
+
+    simgear::Dir d(path);
+    PathList subdirs = d.children(Dir::TYPE_DIR | Dir::NO_DOT_OR_DOTDOT);
+    for (const auto& subdir : subdirs) {
+        convertToLegacyIndexFiles(subdir);
+    }
+}
+
 void verifyRequestCount(const std::string& relPath, int count)
 {
     TestRepoEntry* entry = global_repo->findEntry(relPath);
@@ -334,6 +390,10 @@ void createFile(const SGPath& basePath, const std::string& relPath, int revision
 
 TestServer testServer;
 
+enum class DirIndexServerMode { NewStyle,
+                                LegacyStyle };
+DirIndexServerMode g_serverMode = DirIndexServerMode::NewStyle;
+
 void setupRepoRoutes()
 {
     testServer.svr.Get(R"(/repo/(.*))", [](const httplib::Request& req, httplib::Response& res) {
@@ -341,13 +401,37 @@ void setupRepoRoutes()
 
         std::string repoPath = req.matches[1];
         bool lookingForDir = false;
+
+        // Check for new-style index filename
         std::string::size_type suffix = repoPath.find("dirindex.txt");
         if (suffix != std::string::npos) {
+            if (g_serverMode == DirIndexServerMode::LegacyStyle) {
+                res.status = 404;
+                res.set_content("legacy server: not serving dirindex.txt", "text/plain");
+                return;
+            }
             lookingForDir = true;
             if (suffix > 0) {
                 suffix--; // trim the preceding '/'
             }
             repoPath = repoPath.substr(0, suffix);
+        }
+
+        // Check for legacy-style index filename
+        if (!lookingForDir) {
+            std::string::size_type legacySuffix = repoPath.find(".dirindex");
+            if (legacySuffix != std::string::npos) {
+                if (g_serverMode == DirIndexServerMode::NewStyle) {
+                    res.status = 404;
+                    res.set_content("new server: not serving .dirindex", "text/plain");
+                    return;
+                }
+                lookingForDir = true;
+                if (legacySuffix > 0) {
+                    legacySuffix--; // trim the preceding '/'
+                }
+                repoPath = repoPath.substr(0, legacySuffix);
+            }
         }
 
         if (repoPath.find("/") == 0) {
@@ -852,6 +936,180 @@ void testRetryAfterSocketFailure(HTTP::Client *cl) {
   verifyRequestCount("dirB/subdirA/fileBAC", 1);
 }
 
+// Scenario 1: old server (serves .dirindex), new client code, fresh clone.
+// The client falls back from the new name to the legacy name on the wire, but
+// always persists the downloaded index under the new 'dirindex.txt' name.
+void testLegacyServerFreshClone(HTTP::Client* cl)
+{
+    global_repo->clearRequestCounts();
+    global_repo->clearFailFlags();
+
+    SGPath p(simgear::Dir::current().path());
+    p.append("http_repo_legacy_server_fresh");
+    simgear::Dir pd(p);
+    if (pd.exists()) {
+        pd.removeChildren();
+    }
+
+    g_serverMode = DirIndexServerMode::LegacyStyle;
+
+    std::unique_ptr<HTTPRepository> repo(new HTTPRepository(p, cl));
+    repo->setBaseUrl(testServer.url("/repo"));
+    repo->update();
+    waitForUpdateComplete(cl, repo.get());
+
+    // Reset the server mode before any assertions that can throw, so that a
+    // test failure here doesn't leave g_serverMode in LegacyStyle and corrupt
+    // the remaining tests.
+    g_serverMode = DirIndexServerMode::NewStyle;
+
+    if (repo->failure() != HTTPRepository::REPO_NO_ERROR) {
+        throw sg_exception("Legacy server fresh clone failed with error: " +
+                           HTTPRepository::resultCodeAsString(repo->failure()));
+    }
+
+    verifyFileState(p, "fileA");
+    verifyFileState(p, "dirB/subdirA/fileBAA");
+    verifyFileState(p, "dirC/subdirA/subsubA/fileCAAA");
+
+    // Even though the server only served .dirindex, the client must save the
+    // index under the new name at all directory levels.
+    verifyIndexFileName(p, "", true);
+    verifyIndexFileName(p, "dirA", true);
+    verifyIndexFileName(p, "dirB", true);
+    verifyIndexFileName(p, "dirB/subdirA", true);
+    verifyIndexFileName(p, "dirC", true);
+
+    std::cout << "Passed test: legacy server fresh clone uses new local index file names" << std::endl;
+}
+
+// Scenario 2: existing local clone that has old-style '.dirindex' files.
+// After an update in which some directories change, those directories have
+// their index file migrated to the new name; unchanged directories keep the
+// legacy name.
+void testLegacyLocalFilesUpdate(HTTP::Client* cl)
+{
+    global_repo->clearRequestCounts();
+    global_repo->clearFailFlags();
+
+    SGPath p(simgear::Dir::current().path());
+    p.append("http_repo_legacy_local_update");
+    simgear::Dir pd(p);
+    if (pd.exists()) {
+        pd.removeChildren();
+    }
+
+    // Step 1: fresh clone with new-style server to populate the local tree.
+    {
+        std::unique_ptr<HTTPRepository> repo(new HTTPRepository(p, cl));
+        repo->setBaseUrl(testServer.url("/repo"));
+        repo->update();
+        waitForUpdateComplete(cl, repo.get());
+
+        if (repo->failure() != HTTPRepository::REPO_NO_ERROR) {
+            throw sg_exception("Initial clone in legacy local files test failed");
+        }
+    }
+    cl->clearAllConnections();
+
+    // Step 2: simulate a clone that was last written by an old client by
+    // renaming all index files to the legacy name and clearing hash caches.
+    // Without clearing the caches the stale entries for 'dirindex.txt' would
+    // make every directory look out-of-date regardless of actual content.
+    convertToLegacyIndexFiles(p);
+
+    verifyIndexFileName(p, "", false);
+    verifyIndexFileName(p, "dirA", false);
+    verifyIndexFileName(p, "dirB/subdirA", false);
+
+    // Step 3: modify a subset of the server-side repo.
+    global_repo->findEntry("dirB/subdirA/fileBAA")->revision++;
+    global_repo->defineFile("dirC/fileCX");
+    global_repo->clearRequestCounts();
+
+    // Step 4: update using the legacy server.  The client first tries
+    // 'dirindex.txt' (404), then falls back to '.dirindex' (200) for every
+    // directory it actually fetches.  The downloaded content is always saved
+    // under the new name.
+    g_serverMode = DirIndexServerMode::LegacyStyle;
+
+    {
+        std::unique_ptr<HTTPRepository> repo(new HTTPRepository(p, cl));
+        repo->setBaseUrl(testServer.url("/repo"));
+        repo->update();
+        waitForUpdateComplete(cl, repo.get());
+
+        // Reset before any assertions that can throw.
+        g_serverMode = DirIndexServerMode::NewStyle;
+
+        if (repo->failure() != HTTPRepository::REPO_NO_ERROR) {
+            throw sg_exception("Update in legacy local files test failed");
+        }
+    }
+
+    // Clean up the repo entry added for this test before the assertions so it
+    // also runs on failure paths where assertions throw.  Note: verifyFileState
+    // reads from global_repo, so fileCX must still be present when we call it.
+    // We verify it first, then clean up.
+    verifyFileState(p, "dirB/subdirA/fileBAA");
+    verifyFileState(p, "dirC/fileCX");
+
+    // Directories whose content changed were re-fetched and must now have the
+    // new index file name.
+    verifyIndexFileName(p, "", true);             // root: dirB and dirC hashes changed
+    verifyIndexFileName(p, "dirB", true);         // subdirA hash changed
+    verifyIndexFileName(p, "dirB/subdirA", true); // fileBAA was bumped
+    verifyIndexFileName(p, "dirC", true);         // fileCX was added
+
+    // Directories that were not touched keep the legacy name (and must NOT
+    // have had dirindex.txt written — verifyIndexFileName checks both sides
+    // when expectNewName=false).
+    verifyIndexFileName(p, "dirA", false);
+    verifyIndexFileName(p, "dirB/subdirB", false);
+
+    // Clean up the repo entry added for this test to avoid polluting later tests.
+    global_repo->findEntry("dirC")->removeChild("fileCX");
+
+    std::cout << "Passed test: update with legacy local index files migrates changed dirs to new name" << std::endl;
+}
+
+// Scenario 3: new server (serves dirindex.txt), fresh clone.  The happy path:
+// index files must be stored under the new name at every level.
+void testNewServerFreshClone(HTTP::Client* cl)
+{
+    global_repo->clearRequestCounts();
+    global_repo->clearFailFlags();
+
+    SGPath p(simgear::Dir::current().path());
+    p.append("http_repo_new_server_fresh");
+    simgear::Dir pd(p);
+    if (pd.exists()) {
+        pd.removeChildren();
+    }
+
+    // g_serverMode is already NewStyle
+    std::unique_ptr<HTTPRepository> repo(new HTTPRepository(p, cl));
+    repo->setBaseUrl(testServer.url("/repo"));
+    repo->update();
+    waitForUpdateComplete(cl, repo.get());
+
+    if (repo->failure() != HTTPRepository::REPO_NO_ERROR) {
+        throw sg_exception("New server fresh clone failed");
+    }
+
+    verifyFileState(p, "fileA");
+    verifyFileState(p, "dirB/subdirA/fileBAA");
+    verifyFileState(p, "dirC/subdirA/subsubA/fileCAAA");
+
+    verifyIndexFileName(p, "", true);
+    verifyIndexFileName(p, "dirA", true);
+    verifyIndexFileName(p, "dirB", true);
+    verifyIndexFileName(p, "dirB/subdirA", true);
+    verifyIndexFileName(p, "dirC", true);
+
+    std::cout << "Passed test: new server fresh clone uses new index file names" << std::endl;
+}
+
 void testPersistentSocketFailure(HTTP::Client *cl) {
   global_repo->clearRequestCounts();
   global_repo->clearFailFlags();
@@ -933,6 +1191,12 @@ int main(int argc, char* argv[])
     testAbandonMissingFiles(&cl);
 
     testAbandonCorruptFiles(&cl);
+
+    cl.clearAllConnections();
+
+    testLegacyServerFreshClone(&cl);
+    testLegacyLocalFilesUpdate(&cl);
+    testNewServerFreshClone(&cl);
 
     cl.clearAllConnections();
 
