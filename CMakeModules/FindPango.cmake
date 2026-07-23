@@ -17,15 +17,18 @@ else ()
     find_path(PANGO_INCLUDE_DIR NAMES pango/pango.h PATH_SUFFIXES pango-1.0/)
     find_path(GLIB_INCLUDE_DIR NAMES glib.h PATH_SUFFIXES glib-2.0/)
     find_path(HARFBUZZ_INCLUDE_DIR NAMES hb.h PATH_SUFFIXES harfbuzz/)
+    find_path(GLIB_CONFIG_INCLUDE_DIR NAMES glibconfig.h PATH_SUFFIXES lib/glib-2.0/include)
+
     find_library(PANGO_LIBRARY NAMES pango-1.0)
     find_library(GLIB_LIBRARY NAMES glib-2.0)
     find_library(GOBJECT_LIBRARY NAMES gobject-2.0)
     find_library(HARFBUZZ_LIBRARY NAMES harfbuzz)
 
-    if (PANGO_INCLUDE_DIR AND GLIB_INCLUDE_DIR AND HARFBUZZ_INCLUDE_DIR AND PANGO_LIBRARY AND GLIB_LIBRARY AND GOBJECT_LIBRARY AND HARFBUZZ_LIBRARY)
+    if (PANGO_INCLUDE_DIR AND GLIB_INCLUDE_DIR AND HARFBUZZ_INCLUDE_DIR AND PANGO_LIBRARY AND GLIB_LIBRARY AND GOBJECT_LIBRARY AND HARFBUZZ_LIBRARY AND GLIB_CONFIG_INCLUDE_DIR)
       set(PANGO_INCLUDE_DIRS
         ${PANGO_INCLUDE_DIR}
         ${GLIB_INCLUDE_DIR}
+        ${GLIB_CONFIG_INCLUDE_DIR}
         ${HARFBUZZ_INCLUDE_DIR}
       )
       set(PANGO_LIBRARIES
@@ -37,8 +40,11 @@ else ()
       set(PANGO_FOUND TRUE)
       message(STATUS "Found Pango: ${PANGO_LIBRARY}")
     else ()
+      set(PANGO_FOUND FALSE)
       message(FATAL_ERROR "Could not find Pango")
     endif ()
+
+    message(STATUS "Glib config include dir: ${GLIB_CONFIG_INCLUDE_DIR}")
 
     # show the PANGO_INCLUDE_DIRS and PANGO_LIBRARIES variables only in the advanced view
     mark_as_advanced(PANGO_INCLUDE_DIRS PANGO_LIBRARIES)
@@ -50,12 +56,12 @@ else ()
       add_library(GLib::GLib UNKNOWN IMPORTED)
       set_target_properties(GLib::GLib PROPERTIES
         IMPORTED_LOCATION "${GLIB_LIBRARY}"
-        INTERFACE_INCLUDE_DIRECTORIES "${GLIB_INCLUDE_DIR}"
+        INTERFACE_INCLUDE_DIRECTORIES "${GLIB_INCLUDE_DIR};${GLIB_CONFIG_INCLUDE_DIR}"
       )
       add_library(GObject::GObject UNKNOWN IMPORTED)
       set_target_properties(GObject::GObject PROPERTIES
         IMPORTED_LOCATION "${GOBJECT_LIBRARY}"
-        INTERFACE_INCLUDE_DIRECTORIES "${GLIB_INCLUDE_DIR}"
+        INTERFACE_INCLUDE_DIRECTORIES "${GLIB_INCLUDE_DIR};${GLIB_CONFIG_INCLUDE_DIR}"
         INTERFACE_LINK_LIBRARIES GLib::GLib
       )
       add_library(HarfBuzz::HarfBuzz UNKNOWN IMPORTED)
@@ -67,8 +73,7 @@ else ()
       set_target_properties(Pango::Pango PROPERTIES
         IMPORTED_LOCATION "${PANGO_LIBRARY}"
         INTERFACE_INCLUDE_DIRECTORIES "${PANGO_INCLUDE_DIRS}"
-        INTERFACE_LINK_LIBRARIES
-          GObject::GObject GLib::GLib HarfBuzz::HarfBuzz
+        INTERFACE_LINK_LIBRARIES "GObject::GObject;GLib::GLib;HarfBuzz::HarfBuzz"
       )
     endif()
   endif()
